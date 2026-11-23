@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "name": "robust-location-demo",
+  "question": "Can a robust estimator reduce location error under positive contamination?",
+  "baseline": "baseline.py",
+  "search_evaluator": "search_evaluator.py",
+  "final_evaluator": "final_evaluator.py",
+  "search_seeds": [11, 22],
+  "final_seeds": [101, 202],
+  "direction": "maximize",
+  "rubrics": {
+    "finite": "Return a finite numeric estimate for every sample.",
+    "robust": "Mean absolute location error is below 0.5 on the evaluator workload."
+  },
+  "budget": {"cycles": 3, "agent_calls": 9, "search_evaluations": 8, "final_evaluations": 4},
+  "timeout_seconds": 10
+}
