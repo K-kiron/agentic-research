@@ -1,0 +1,9 @@
+SYNTHETIC FIXTURE NOTE - NOT A PUBLISHED PAPER
+
+This authored demonstration corpus is not a real literature search. The example.org URL is a placeholder identifying a local fixture, not a retrieved publication. No empirical finding is attributed to an actual paper or author.
+
+The arithmetic mean uses every observation's magnitude, whereas the sample median depends on order statistics.
+
+This mathematical contrast motivates a possible sensitivity difference when unusually large positive values are added. It does not establish the size or reliability of any gain on the bundled workload. A real research project would review primary literature on robust location estimation, estimator efficiency, contamination models, and existing benchmarks before making a literature-gap or novelty claim.
+
+The median is an established estimator; this demonstration makes no novelty claim.

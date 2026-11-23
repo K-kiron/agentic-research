@@ -6,8 +6,8 @@
 </p>
 
 <p align="center">
-  <strong>A local research loop with explicit contracts and traceable evidence.</strong><br>
-  Formulate a hypothesis, test a candidate, inspect the result, and decide what comes next.
+  <strong>A local research workflow with explicit contracts and traceable evidence.</strong><br>
+  Select questions, review a supplied corpus, design experiments, and inspect evidence-linked answers.
 </p>
 
 <p align="center">
@@ -28,13 +28,15 @@
 
 ---
 
-Agentic Research keeps the experiment and its evidence together. You define the question,
-baseline, evaluation protocol, and budget. The harness coordinates separate ideation,
-implementation, and review calls around measured results.
+Agentic Research connects a **Study** research workflow to bounded **Campaign** experiments.
+A study records question selection, source-grounded literature review, gaps, expected
+contributions, hypotheses, experiment design, execution, and synthesis. Each experiment
+uses the existing campaign loop with its own baseline, evaluation protocol, and budget.
 
 > **Prototype, with a working offline example.** The demo uses scripted agent decisions
-> and real evaluator processes. It demonstrates the research workflow; live model
-> integrations and autonomous research quality have not been validated.
+> and real evaluator processes. The study demo also uses explicitly synthetic source
+> notes. These fixtures demonstrate orchestration; live model integrations, literature
+> retrieval, novelty, and autonomous research quality have not been validated.
 
 ## Quickstart
 
@@ -44,6 +46,17 @@ From a source checkout:
 
 ```console
 python -m pip install -e .
+agentic-research study-demo --directory ../study-demo
+```
+
+Open **`../study-demo/study-report.html`** for the complete research narrative, question
+answers, contribution assessments, limitations, and links to final observations.
+`conclusion.json` retains the validated synthesis. Choose a new destination directory
+for each demo and keep generated runs outside the repository.
+
+To inspect the original experiment loop on its own:
+
+```console
 agentic-research demo --directory ../research-demo
 ```
 
@@ -63,6 +76,26 @@ The selected candidate and baseline then run on separate final seeds. This is a 
 numerical fixture, not a claim of scientific discovery.
 
 ## The research loop
+
+The outer study asks whether a question is worth pursuing before creating experiments.
+It uses six structured research calls; the eight reasoning steps separate question
+importance from selection and expected contributions from hypotheses. Experiments
+execute between design and synthesis.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/research-workflow-dark.svg">
+    <img src="docs/assets/research-workflow-light.svg" alt="A supplied topic and dated source corpus feed question selection, importance, literature, gap, expected contributions, hypotheses, design, bounded campaign experiments, and evidence-linked synthesis. Rejected or insufficient plans stop before execution." width="960">
+  </picture>
+</p>
+
+The corpus comes from an operator or external adapter. Exact quote checks bind
+literature responses to supplied text; they do not perform live retrieval or verify a
+complete, current bibliography. Gap and synthesis validators check structure and
+traceability, while scientific judgment remains open to review.
+[Run your own study →](docs/research-workflow.md)
+
+Within each experiment, the campaign keeps its original search and finalization boundary:
 
 A task contract fixes the question, candidate interface, evaluators, seed lists, rubrics,
 and limits. Search can continue within that budget. Final evaluation begins only after
@@ -96,6 +129,13 @@ Every campaign retains its hypotheses, candidate sources, review decisions, per-
 results, and failures. The report links numerical observations to result files instead
 of treating agent prose as experimental evidence.
 
+The study adds accepted stage requests/responses, source snapshots, an execution
+registry, and a readable `study-report.html`. Answers must account for every planned
+test of their hypotheses, including failed or conflicting experiments. Supported or
+not-supported answers require completed, correct final tests and references to all
+their final observations. These rules enforce an evidence trail, not the truth of the
+answer. Audit failure blocks reporting.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/evidence-dark.svg">
@@ -115,6 +155,11 @@ Changed tracked artifacts block acceptance or reporting; interrupted work is not
 replayed. [Read the persistence contract →](docs/architecture.md#persistence-interruption-and-final-selection)
 
 ## Bring your own task
+
+For an outer study, supply a dated brief and local UTF-8 source corpus, then connect an
+adapter for the six research roles and the three experiment roles. The
+[study workflow guide](docs/research-workflow.md) includes executable commands and the
+[protocol guide](docs/protocol.md#study-agent-interface) describes the additional roles.
 
 Supply a task JSON, a baseline Python file, and search/final evaluator programs. Connect
 an agent command through the [JSON protocol](docs/protocol.md): one request on stdin,
@@ -159,11 +204,13 @@ a subprocess. Remove it explicitly when intending to continue a stopped search.
 
 | Available in this prototype | Outside the current scope |
 | :--- | :--- |
-| Serial cycles and one Python candidate file | Parallel workers and multi-file candidate editing |
+| Serial study stages and bounded campaign experiments | Parallel workers and multi-file candidate editing |
+| Question, gap, hypothesis, design, and synthesis contracts | Automatic proof of novelty, feasibility, or scientific validity |
+| Local source snapshots, exact quote checks, and coverage limits | Live literature retrieval or verified complete/current bibliographies |
 | Self-contained Python evaluators and explicit seed lists | External dataset/dependency snapshots and GPU scheduling |
 | Persisted call/evaluation budgets and per-process timeouts | Token or dollar limits inside an external agent |
 | Hash checks and a sealed final-selection phase | Container isolation, network restrictions, or hostile-code protection |
-| HTML reports and observation-to-evidence links | Literature retrieval, automated ablation design, or manuscript generation |
+| HTML study/campaign reports and observation-to-evidence links | Manuscript generation or research-quality guarantees |
 
 **Run trusted, cooperative code only.** Agent commands and evaluators run with the host
 account's permissions. Final fields are omitted from agent requests, but the files remain
@@ -177,6 +224,7 @@ costs, and real model/provider trials are not part of the software checks.
 
 | Guide | Start here when you want to… |
 | :--- | :--- |
+| [Research workflow](docs/research-workflow.md) | Run a study from question selection to evidence-linked answers. |
 | [Architecture](docs/architecture.md) | Understand the state machine, recovery behavior, and trust boundary. |
 | [Task and agent protocol](docs/protocol.md) | Write an evaluator or connect an agent. |
 | [Research basis](docs/research-basis.md) | Trace the design to the paper and inspected upstream code. |

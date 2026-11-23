@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agentic-research"
-version = "0.1.0"
+version = "0.2.0"
 description = "A local experimental research loop with explicit contracts and traceable evidence"
 requires-python = ">=3.11"
 readme = "README.md"
@@ -22,7 +22,7 @@ agentic-research = "agentic_research.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-agentic_research = ["fixtures/*.py", "fixtures/*.json"]
+agentic_research = ["fixtures/*.py", "fixtures/*.json", "fixtures/*.txt"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

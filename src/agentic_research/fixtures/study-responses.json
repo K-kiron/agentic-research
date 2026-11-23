@@ -1,0 +1,140 @@
+{
+  "questions": {
+    "candidates": [
+      {
+        "id": "RQ1",
+        "question": "Does the sample median reduce mean absolute location error versus the arithmetic mean on the prespecified positively contaminated synthetic workloads?",
+        "importance": "Large positive observations can distort a location estimate. This bounded comparison provides a concrete decision about which estimator to use for the bundled workload and demonstrates how a research question reaches measured evidence.",
+        "feasibility": "The repository includes standalone estimators and deterministic local evaluators with separate search and final seeds. One fixed comparison fits the declared execution budget.",
+        "decision": "pursue",
+        "reason": "An executable workload and explicit effect threshold allow a falsifiable, narrowly scoped answer. Scientific novelty and external validity remain outside this demonstration."
+      },
+      {
+        "id": "RQ2",
+        "question": "Is the sample median the best location estimator for every contamination process?",
+        "importance": "A universal guarantee would affect many estimation decisions.",
+        "feasibility": "The supplied corpus and one synthetic workload cannot cover every distribution or compare every estimator.",
+        "decision": "reject",
+        "reason": "The question exceeds the evidence and budget; no universal or state-of-the-art claim is justified."
+      }
+    ],
+    "selected_rq_ids": ["RQ1"]
+  },
+  "literature": {
+    "works": [
+      {
+        "source_id": "synthetic_background",
+        "role": "other",
+        "method": "Read an authored synthetic background note describing how two established estimators use observations. This is not an external publication or foundational-literature verification.",
+        "findings": "The note identifies an estimator-level contrast that motivates testing sensitivity to positive contamination; it supplies no measured effect size.",
+        "limitations": "No real papers, bibliographic verification, search coverage, novelty evidence, or empirical findings are present in this fixture note.",
+        "quote": "The arithmetic mean uses every observation's magnitude, whereas the sample median depends on order statistics."
+      },
+      {
+        "source_id": "synthetic_protocol",
+        "role": "other",
+        "method": "Read an authored synthetic protocol note describing the bundled generator and missing controls.",
+        "findings": "The proposed workload permits a local held-out performance comparison. The note explicitly lacks an executed comparison and a contamination-removal ablation.",
+        "limitations": "The protocol note does not establish actual outcomes, causal mechanism, external validity, or superiority to other robust estimators.",
+        "quote": "The fixture notes contain no executed mean-versus-median comparison and no contamination-removal ablation."
+      }
+    ],
+    "coverage": "sufficient",
+    "coverage_limits": [
+      "Sufficient only to proceed with this explicitly synthetic workflow demonstration; no real literature search has been performed.",
+      "Both works are authored local fixture notes with example.org placeholder URLs, not published research. Dates and identity are supplied provenance, not network-verified metadata.",
+      "No claim of exhaustive or latest coverage, a scientific literature gap, or novelty is made. A real study needs external primary sources and independent scientific review."
+    ],
+    "search_queries": [
+      "Planned but not executed: robust location estimation mean median positive contamination primary research",
+      "Planned but not executed: contamination model location estimator efficiency robustness benchmark"
+    ]
+  },
+  "gap": {
+    "decision": "proceed",
+    "rationale": "Proceed only with the local performance comparison. The supplied synthetic corpus motivates it but leaves its outcome unmeasured; this is a gap in the demonstration's local evidence, not an asserted gap in scientific literature.",
+    "gaps": [
+      {
+        "id": "G1",
+        "rq_id": "RQ1",
+        "statement": "The supplied fixture notes do not contain a held-out measurement of the mean-versus-median error difference on the declared workload.",
+        "source_ids": ["synthetic_background", "synthetic_protocol"],
+        "insufficiency": "Estimator descriptions motivate a hypothesis but do not supply numerical results. Local execution with sealed selection and final observations is needed.",
+        "counterevidence": "The median is established and the contamination model favors resistance to large positive values. Any positive result could be a predictable property of the chosen generator; it would not show novelty or general superiority."
+      }
+    ]
+  },
+  "proposal": {
+    "hypotheses": [
+      {
+        "id": "H1",
+        "rq_id": "RQ1",
+        "gap_id": "G1",
+        "statement": "The selected median candidate will have mean absolute error at most 0.5 and at least 0.5 lower than the arithmetic-mean baseline, averaged over the prespecified final seeds.",
+        "mechanism": "A minority of large positive observations directly shifts the arithmetic mean, whereas the median depends on middle ranks. This is a plausible explanation to be investigated, not a mechanism established by the proposed comparison.",
+        "assumptions": [
+          "The synthetic generator and its known target location represent the bounded workload of interest.",
+          "Independent final seeds and a prespecified outlier-size range provide a held-out local comparison after selection.",
+          "Estimator implementations satisfy the evaluator's numeric correctness contract."
+        ],
+        "alternatives": [
+          "The selected generator and its positive outlier magnitudes may explain the gain without establishing broad robustness.",
+          "A trimmed mean or another established robust estimator may perform as well or better; none is tested here.",
+          "Random sampling variation or search selection can contribute to observed differences."
+        ],
+        "falsification": "With valid complete final evaluations, the hypothesis fails if selected mean absolute error exceeds 0.5 or its reduction against baseline is below 0.5. Invalid or incomplete evidence makes the answer inconclusive.",
+        "contribution": "Expected contribution: a reproducible, traceable comparison on the bundled synthetic workload. It is not an expected novel estimator, general robustness result, or causal mechanism demonstration."
+      }
+    ]
+  },
+  "design": {
+    "experiments": [
+      {
+        "id": "location_comparison",
+        "hypothesis_ids": ["H1"],
+        "purpose": "comparison",
+        "comparison": "Arithmetic-mean baseline versus the candidate selected by the fixed three-cycle search (invalid-output control, median, restored-mean control), evaluated after selection is sealed. The fixed script is not autonomous discovery.",
+        "metric": "Mean absolute location error over 30 generated samples per final seed; lower is better. The Campaign score is its negative.",
+        "analysis_plan": "Compute the arithmetic average of per-seed mean absolute errors separately for baseline and selected candidate, then baseline minus selected. Include every final seed for both candidates, report correctness, and retain failed and nonimproving search controls. Treat seed differences descriptively; perform no significance test or population inference.",
+        "success_rule": "All final observations are valid and correct, selected mean absolute error is at most 0.5, and baseline-minus-selected mean error is at least 0.5.",
+        "failure_rule": "With valid complete final observations, selected mean error above 0.5 or mean reduction below 0.5 means not supported. Missing, invalid, or failed final evaluations mean inconclusive.",
+        "controls": [
+          "Both estimators receive identical generated values for each final seed.",
+          "The generator, metric, sample count, positive-contamination rate, and final seed schedule are fixed before execution.",
+          "Only search evidence selects the candidate; the final evaluator and final seeds are omitted from search-agent payloads.",
+          "An invalid-output candidate exercises the correctness rejection path; the restored mean is a nonimproving search control, not a causal ablation."
+        ],
+        "ablation": "A contamination-removal or rate-sweep ablation is not performed. The restored-mean search control does not isolate contamination's effect. A causal mechanism conclusion therefore remains inconclusive.",
+        "uncertainty": "Two final seeds and 30 generated samples per seed provide a small deterministic fixture comparison. No confidence interval, broad distributional inference, or estimator-ranking claim is justified.",
+        "confounders": [
+          "The chosen positive-outlier generator may favor the median and does not represent symmetric, negative, or majority contamination.",
+          "Selection occurs among scripted candidates; the search is not a representative estimator search.",
+          "The workload changes outlier sizes between search and final but does not test clean-sample efficiency or other robust alternatives."
+        ],
+        "task": {
+          "version": 1,
+          "name": "study-robust-location-comparison",
+          "question": "Does the sample median reduce mean absolute location error versus the arithmetic mean on the prespecified positively contaminated synthetic workloads?",
+          "baseline": "baseline.py",
+          "search_evaluator": "search_evaluator.py",
+          "final_evaluator": "final_evaluator.py",
+          "search_seeds": [11, 22],
+          "final_seeds": [101, 202],
+          "direction": "maximize",
+          "rubrics": {
+            "finite": "Return a finite numeric estimate for every sample.",
+            "robust": "Mean absolute location error is below 0.5 on the evaluator workload."
+          },
+          "budget": {"cycles": 3, "agent_calls": 9, "search_evaluations": 8, "final_evaluations": 4},
+          "timeout_seconds": 10
+        },
+        "sources": {}
+      }
+    ],
+    "limitations": [
+      "This synthetic demonstration establishes no research novelty, comprehensive literature coverage, or real-world estimator quality.",
+      "A contamination-removal ablation and broader alternatives are unperformed; any proposed mechanism remains unverified.",
+      "The comparison applies only to the measured generated workload, fixed implementation choices, and final seeds."
+    ]
+  }
+}

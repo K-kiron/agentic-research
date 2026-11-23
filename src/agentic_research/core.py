@@ -95,13 +95,14 @@ class _IntegrityError(RuntimeError):
 
 
 class Campaign:
-    def __init__(self, run_dir):
+    def __init__(self, run_dir, stop_check=None):
         self.directory = Path(run_dir).resolve()
         self.run_dir = self.directory
         self.state_path = self.directory / "state.json"
+        self._stop_check = stop_check
 
     @classmethod
-    def create(cls, spec_path, run_dir):
+    def create(cls, spec_path, run_dir, research_context=None):
         spec_path = Path(spec_path).resolve()
         spec = validate_spec(_load(spec_path))
         # Read everything before creating output; the task consists of three
@@ -117,6 +118,13 @@ class Campaign:
             except SyntaxError as exc:
                 raise ValueError(f"Invalid Python source: {key}: {exc}") from exc
             sources[key] = content
+        context_text = None
+        if research_context is not None:
+            if not isinstance(research_context, dict):
+                raise ValueError("Research context must be a JSON object")
+            context_text = _json(research_context)
+            if len(context_text.encode("utf-8")) > 1_048_576:
+                raise ValueError("Research context exceeds size limit")
         destination = Path(run_dir).absolute()
         if destination.is_symlink() or destination.exists() and any(destination.iterdir()):
             raise ValueError("Run directory must be new or empty")
@@ -132,6 +140,8 @@ class Campaign:
             campaign._artifact("spec.json", _json(spec))
             for key, content in sources.items():
                 campaign._artifact(f"sources/{key}.py", content)
+            if context_text is not None:
+                campaign._artifact("research-context.json", context_text)
             campaign._save()
         return campaign
 
@@ -205,6 +215,8 @@ class Campaign:
 
     def _reserve(self, resource, phase, cycle=None):
         self._verify()
+        if self._stop_check is not None:
+            self._stop_check()
         if (self.directory / "STOP").exists():
             raise _Stopped("STOP file prevents further execution")
         if self.state["used"][resource] >= self.spec["budget"][resource]:
@@ -224,8 +236,11 @@ class Campaign:
         history = [{"id": item["id"], "status": item["status"], "idea": item.get("idea"),
                     "score": item.get("search", {}).get("score"), "promoted": item.get("promoted", False)}
                    for item in self.state["cycles"] if item["id"] < cycle]
-        return {"task": public_task, "cycle": cycle, "history": history,
-                "best_source": self._path(self.state["best"]["candidate"]).read_text(encoding="utf-8")}
+        payload = {"task": public_task, "cycle": cycle, "history": history,
+                   "best_source": self._path(self.state["best"]["candidate"]).read_text(encoding="utf-8")}
+        if "research-context.json" in self.state["artifacts"]:
+            payload["research_context"] = _load(self._path("research-context.json"))
+        return payload
 
     def _agent(self, driver, role, payload, cycle):
         self._reserve("agent_calls", role, cycle)
