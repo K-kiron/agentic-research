@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "synthetic-robust-location-study",
+  "topic": "Synthetic workflow demonstration: bounded mean-versus-median comparison, with no real literature search or novelty claim.",
+  "as_of": "2026-01-01",
+  "sources": [
+    {
+      "id": "synthetic_background",
+      "title": "Synthetic fixture note: estimator background (not a published paper)",
+      "url": "https://example.org/synthetic-fixtures/estimator-background",
+      "published": null,
+      "accessed": "2026-01-01",
+      "path": "study-background.txt"
+    },
+    {
+      "id": "synthetic_protocol",
+      "title": "Synthetic fixture note: workload and unresolved controls (not a published paper)",
+      "url": "https://example.org/synthetic-fixtures/workload-protocol",
+      "published": null,
+      "accessed": "2026-01-01",
+      "path": "study-protocol.txt"
+    }
+  ],
+  "budget": {"agent_calls": 6}
+}

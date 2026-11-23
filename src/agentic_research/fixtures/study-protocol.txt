@@ -1,0 +1,11 @@
+SYNTHETIC FIXTURE NOTE - NOT A PUBLISHED PAPER
+
+This is an authored description of the bundled local evaluator, not a report of real-paper findings. The example.org URL is a fixture placeholder. It supplies a deliberately bounded corpus for demonstrating source quotation and traceability only.
+
+The planned workload contains 90 Gaussian observations and 10 positive outliers in each sample of 100 values.
+
+The public search evaluator uses outlier offsets between 20 and 30. A separate final evaluator uses a prespecified range of offsets and independent seeds. Both emit mean absolute location error over 30 generated samples per seed. The evaluator knows the generating location; the estimator receives only the sample values. All comparisons must be executed locally before reporting a numerical result.
+
+The fixture notes contain no executed mean-versus-median comparison and no contamination-removal ablation.
+
+A held-out comparison can address performance on this workload. It cannot by itself establish why an estimator wins, performance without contamination, superiority over other robust estimators, broad robustness, or research novelty. Changing both estimator and workload would require further controls.
