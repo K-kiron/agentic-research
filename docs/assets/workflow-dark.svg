@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="590" viewBox="0 0 760 590" role="img" aria-labelledby="title desc">
+<title id="title">The research loop</title><desc id="desc">Task and baseline feed repeated hypothesis, implementation, evaluation and review cycles. Search ends by freezing selection, followed by final baseline and selected-candidate evaluation and an evidence report. Final results never return to search.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#8FDBC0"/></marker></defs>
+<style>text{font-family:'Segoe UI',Arial,sans-serif;fill:#ECF3EB}.muted{fill:#ADC5B9}.accent{fill:#8FDBC0}.label{font-size:12px;letter-spacing:2px;font-weight:700}.title{font-size:22px;font-weight:600}.detail{font-size:16px}.edge{fill:none;stroke:#8FDBC0;stroke-width:2;marker-end:url(#arrow)}.rule{fill:none;stroke:#3A5A4C;stroke-width:1}.node{fill:#19312A;stroke:#3A5A4C;stroke-width:1.3}</style>
+<rect width="760" height="590" rx="18" fill="#11231F"/>
+
+<rect x="180" y="30" width="400" height="76" rx="12" class="node"/>
+<text x="380" y="61" text-anchor="middle" class="title">Task contract + baseline</text>
+<text x="380" y="86" text-anchor="middle" class="detail muted">Question · evaluators · seeds · budgets</text>
+<path d="M380 106V130H132V211" class="edge"/>
+<rect x="45" y="151" width="670" height="214" rx="14" fill="none" stroke="#3A5A4C" stroke-dasharray="5 5"/>
+<text x="380" y="182" text-anchor="middle" class="label accent">SEARCH / REPEAT WITHIN BUDGET</text>
+<rect x="65" y="211" width="135" height="80" rx="10" class="node"/><text x="132.5" y="243" text-anchor="middle" font-size="19" font-weight="600">Hypothesis</text><text x="132.5" y="269" text-anchor="middle" font-size="12.5" class="muted">falsifiable idea</text><rect x="230" y="211" width="135" height="80" rx="10" class="node"/><text x="297.5" y="243" text-anchor="middle" font-size="19" font-weight="600">Implement</text><text x="297.5" y="269" text-anchor="middle" font-size="12.5" class="muted">candidate code</text><rect x="395" y="211" width="135" height="80" rx="10" class="node"/><text x="462.5" y="243" text-anchor="middle" font-size="19" font-weight="600">Evaluate</text><text x="462.5" y="269" text-anchor="middle" font-size="12.5" class="muted">fixed search seeds</text><rect x="560" y="211" width="135" height="80" rx="10" class="node"/><text x="627.5" y="243" text-anchor="middle" font-size="19" font-weight="600">Review</text><text x="627.5" y="269" text-anchor="middle" font-size="12.5" class="muted">separate invocation</text>
+<path d="M200 251H230" class="edge"/><path d="M365 251H395" class="edge"/><path d="M530 251H560" class="edge"/>
+<path d="M627 291V333H132V291" class="edge"/>
+<rect x="221" y="317" width="318" height="28" fill="#11231F"/>
+<text x="380" y="336" text-anchor="middle" font-size="15" class="muted">Retain evidence. Start the next cycle.</text>
+<path d="M695 251H735V396H155V430" class="edge"/>
+<text x="456" y="388" text-anchor="middle" font-size="14" class="muted">When search ends</text>
+<rect x="65" y="430" width="180" height="84" rx="12" fill="#3D3828" stroke="#3A5A4C"/>
+<text x="155" y="462" text-anchor="middle" font-size="21" font-weight="600">Freeze selection</text>
+<text x="155" y="489" text-anchor="middle" font-size="15" class="muted">Search is sealed</text>
+<path d="M245 472H285" class="edge"/>
+<rect x="285" y="430" width="220" height="84" rx="12" class="node"/>
+<text x="395" y="462" text-anchor="middle" font-size="21" font-weight="600">Final evaluation</text>
+<text x="395" y="489" text-anchor="middle" font-size="15" class="muted">Baseline + selected candidate</text>
+<path d="M505 472H545" class="edge"/>
+<rect x="545" y="430" width="150" height="84" rx="12" fill="#203C30" stroke="#3A5A4C"/>
+<text x="620" y="462" text-anchor="middle" font-size="21" font-weight="600">Report</text>
+<text x="620" y="489" text-anchor="middle" font-size="15" class="muted">Linked evidence</text>
+<text x="380" y="559" text-anchor="middle" font-size="16" class="accent">Final results do not return to search.</text>
+
+</svg>
