@@ -1,67 +1,133 @@
-# Agentic Research
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
+    <img src="docs/assets/hero-light.svg" alt="Agentic Research — Run research loops. Keep the evidence." width="1200">
+  </picture>
+</p>
 
-A local experimental research loop: formulate a hypothesis, implement a candidate,
-measure it against a fixed evaluator, review the evidence, and retain the result.
+<p align="center">
+  <strong>A local research loop with explicit contracts and traceable evidence.</strong><br>
+  Formulate a hypothesis, test a candidate, inspect the result, and decide what comes next.
+</p>
 
-Agentic Research combines the persistent control ideas in
-[DutyLoop](https://github.com/K-kiron/dutyloop) with the contract and evidence workflow
-in [The Agentic Scientist](https://arxiv.org/abs/2610.18933). It is an independent,
-small Python implementation, not a fork or a reproduction of that system.
+<p align="center">
+  <a href="#current-scope"><img src="https://img.shields.io/badge/status-experimental-DCC795?style=flat-square&amp;labelColor=263D34" alt="Status: experimental prototype"></a>
+  <a href="#quickstart"><img src="https://img.shields.io/badge/Python-3.11%2B-8BCBB5?style=flat-square&amp;labelColor=263D34" alt="Python 3.11 or later"></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/runtime_dependencies-0-8BCBB5?style=flat-square&amp;labelColor=263D34" alt="Zero runtime package dependencies"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8BCBB5?style=flat-square&amp;labelColor=263D34" alt="MIT license"></a>
+</p>
 
-**Status: experimental prototype.** The bundled demonstration uses scripted agent
-decisions and real local evaluator processes. No model credentials are needed.
-The command adapter is a documented integration protocol; compatibility with any
-particular model or coding-agent CLI has not been validated.
+<p align="center">
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#the-research-loop">Research loop</a> ·
+  <a href="#follow-the-evidence">Evidence</a> ·
+  <a href="#bring-your-own-task">Custom tasks</a> ·
+  <a href="#current-scope">Scope</a> ·
+  <a href="#documentation">Docs</a>
+</p>
 
-## Try the offline example
+---
 
-Requires Python 3.11 or newer. From this checkout:
+Agentic Research keeps the experiment and its evidence together. You define the question,
+baseline, evaluation protocol, and budget. The harness coordinates separate ideation,
+implementation, and review calls around measured results.
+
+> **Prototype, with a working offline example.** The demo uses scripted agent decisions
+> and real evaluator processes. It demonstrates the research workflow; live model
+> integrations and autonomous research quality have not been validated.
+
+## Quickstart
+
+**Python 3.11+ · No model credentials · No runtime package dependencies**
+
+From a source checkout:
 
 ```console
 python -m pip install -e .
 agentic-research demo --directory ../research-demo
 ```
 
-The destination must be new. Open `../research-demo/run/report.html` to inspect the
-run, candidates, per-seed metrics, failed attempts, hashes, and budget accounting.
-The installed wheel also includes the demonstration files.
+Open **`../research-demo/run/report.html`** to inspect the experiment. Choose a new
+destination directory for each demo; keep generated runs outside the repository.
 
-The task compares an arithmetic mean with a median on synthetic samples containing
-positive outliers. Three scripted cycles exercise an invalid candidate, an improved
-candidate, and a negative comparison. This checks orchestration behavior; it does
-not demonstrate autonomous scientific discovery or novelty.
+The example compares a mean and a median on synthetic samples with positive outliers.
+Three fixed cycles make the controls visible:
 
-## What it does
+| Cycle | Candidate | What the demo exercises |
+| :--- | :--- | :--- |
+| 01 | Nonfinite estimate | Retain an invalid result without promotion. |
+| 02 | Median estimator | Evaluate and select an improved candidate. |
+| 03 | Arithmetic-mean control | Retain a correct result that does not improve the selected score. |
 
-- Snapshots a research question, baseline, two evaluator programs, seed lists, rubrics,
-  score direction, and execution limits.
-- Separates `ideate`, `implement`, and `review` into recorded agent invocations.
-- Runs evaluator-owned correctness, score, and rubric checks for every search seed.
-- Records contract completion separately from candidate promotion. Promotion requires
-  a correct result, review acceptance, and a strictly better search score.
-- Persists reservations before work and retains errors and interrupted attempts.
-- Seals selection before final evaluation; final results cannot feed another search
-  cycle in that campaign.
-- Audits hashes of tracked sources and evidence before reporting, with direct
-  observation-to-result links in HTML and JSON.
+The selected candidate and baseline then run on separate final seeds. This is a small
+numerical fixture, not a claim of scientific discovery.
 
-```text
-Task + baseline -> hypothesis -> implementation -> search evaluation -> review
-                         ^                                     |
-                         +------ retained evidence / budget ---+
-                                      |
-                                freeze selection
-                                      |
-                      final baseline + selected evaluation
-                                      |
-                              evidence report
-```
+## The research loop
 
-## Run your own task
+A task contract fixes the question, candidate interface, evaluators, seed lists, rubrics,
+and limits. Search can continue within that budget. Final evaluation begins only after
+selection is frozen.
 
-Prepare the task JSON and Python sources described in [the protocol guide](docs/protocol.md).
-Candidates expose the interface required by your evaluator; the harness itself does
-not assume a particular scientific domain.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workflow-dark.svg">
+    <img src="docs/assets/workflow-light.svg" alt="Task and baseline feed a bounded hypothesis, implementation, evaluation and review loop. Freezing selection ends search; final evaluation compares baseline and selection before reporting." width="760">
+  </picture>
+</p>
+
+**The final stage is a one-way boundary.** Final results cannot feed another search
+cycle in the same campaign, including after a failed final evaluation.
+
+Three outcomes stay separate:
+
+| Outcome | What it means |
+| :--- | :--- |
+| **Correct result** | The evaluator accepted the candidate on the declared workload. |
+| **Contract complete** | The result is correct, the review accepts it, and the idea's target rubrics pass. |
+| **Candidate promoted** | The result is correct, the review accepts it, and its search score strictly improves. |
+
+Passing a rubric, improving a score, and supporting a scientific conclusion are different
+judgments. A fresh review invocation makes the decision inspectable; it does not establish
+independent scientific validation.
+
+## Follow the evidence
+
+Every campaign retains its hypotheses, candidate sources, review decisions, per-seed
+results, and failures. The report links numerical observations to result files instead
+of treating agent prose as experimental evidence.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/evidence-dark.svg">
+    <img src="docs/assets/evidence-light.svg" alt="Task and code, measured results, and ideas and reviews are recorded in a SHA-256 artifact manifest. Audited files support the report and observation-to-evidence map." width="760">
+  </picture>
+</p>
+
+| Open this artifact | To inspect |
+| :--- | :--- |
+| `report.html` | Search history, final correctness, scores, budgets, and evidence links. |
+| `claims.json` | Numerical observations mapped to result paths and hashes. |
+| `state.json` | Campaign state, reservations, candidate selection, and the artifact manifest. |
+| Retained source and result files | The code, per-seed measurements, captured logs, and error records. |
+
+Reservations are saved **before execution**. Failed and uncertain attempts remain charged.
+Changed tracked artifacts block acceptance or reporting; interrupted work is not silently
+replayed. [Read the persistence contract →](docs/architecture.md#persistence-interruption-and-final-selection)
+
+## Bring your own task
+
+Supply a task JSON, a baseline Python file, and search/final evaluator programs. Connect
+an agent command through the [JSON protocol](docs/protocol.md): one request on stdin,
+one response on stdout, with separate `ideate`, `implement`, and `review` roles.
+
+The adapter defines an integration contract, not native compatibility with a specific
+model or coding tool. An adapter may route the review role to a different backend.
+
+<details>
+<summary><strong>Initialize, run, inspect, and finalize a campaign</strong></summary>
+
+Replace the paths below with your own. The `run` and `finalize` commands execute trusted
+local code and require `--allow-execution`.
 
 ```console
 agentic-research init --task /absolute/task/task.json --run-dir /absolute/runs/study-01
@@ -72,40 +138,53 @@ agentic-research audit /absolute/runs/study-01
 agentic-research report /absolute/runs/study-01
 ```
 
-Use absolute script paths because each driver invocation has a fresh temporary working
-directory. JSON argument quoting depends on the shell. The adapter receives one JSON
-request on stdin and returns one JSON object on stdout. It can route roles to separate
-models or tools; it must adapt their actual interfaces to this protocol.
+Use absolute adapter paths: every invocation starts in a fresh temporary working
+directory. JSON argument quoting varies by shell.
 
-Call `run` again to continue a healthy campaign within its original budget. A failed
-or uncertain reservation remains charged. Finalization permanently ends search,
-including when final evaluation fails. It is not a preview or an automatic repair
-loop. Start a separately documented study when the scientific protocol changes.
+Call `run` again to continue a healthy campaign within its original budget.
+**`finalize` permanently ends search**, even when final evaluation fails.
 
-`agentic-research stop RUN_DIR` writes a `STOP` sentinel, observed between bounded
-operations. It does not instantly interrupt a subprocess. Remove that file explicitly
-when intending to continue a stopped search.
+To request a stop:
 
-## Scope and limits
+```console
+agentic-research stop /absolute/runs/study-01
+```
 
-This version supports **one Python candidate file**, serial cycles, self-contained
-Python evaluators, and trusted cooperative local processes. It has no container
-sandbox, network isolation, dataset access control, GPU scheduling, parallel workers,
-literature retrieval, automated ablation design, or manuscript generation. Imported
-external packages/data are not snapshotted; use self-contained fixtures for complete
-provenance in this version.
+The `STOP` file is observed between bounded operations; it does not instantly interrupt
+a subprocess. Remove it explicitly when intending to continue a stopped search.
 
-Final evaluator contents, final seeds, and final results are omitted from agent
-payloads. They remain files on the same host: this is a workflow boundary, not a
-defense against a malicious agent. Disjoint seed lists do not prove disjoint datasets.
-An evaluator can also be wrong; schema validation and hashing cannot establish the
-scientific validity of a metric, rubric, or hypothesis.
+</details>
 
-Limits count agent calls, per-seed evaluations, and per-process time. They are not
-token or dollar limits. External commands inherit the operator's environment and
-may incur costs. No real model/provider trial is included in the software checks.
+## Current scope
 
-## Development and design
+| Available in this prototype | Outside the current scope |
+| :--- | :--- |
+| Serial cycles and one Python candidate file | Parallel workers and multi-file candidate editing |
+| Self-contained Python evaluators and explicit seed lists | External dataset/dependency snapshots and GPU scheduling |
+| Persisted call/evaluation budgets and per-process timeouts | Token or dollar limits inside an external agent |
+| Hash checks and a sealed final-selection phase | Container isolation, network restrictions, or hostile-code protection |
+| HTML reports and observation-to-evidence links | Literature retrieval, automated ablation design, or manuscript generation |
+
+**Run trusted, cooperative code only.** Agent commands and evaluators run with the host
+account's permissions. Final fields are omitted from agent requests, but the files remain
+on the same machine.
+
+Disjoint seeds do not prove disjoint datasets. Hashes detect changes while the local
+manifest remains intact; they cannot validate the science. External agents may incur
+costs, and real model/provider trials are not part of the software checks.
+
+## Documentation
+
+| Guide | Start here when you want to… |
+| :--- | :--- |
+| [Architecture](docs/architecture.md) | Understand the state machine, recovery behavior, and trust boundary. |
+| [Task and agent protocol](docs/protocol.md) | Write an evaluator or connect an agent. |
+| [Research basis](docs/research-basis.md) | Trace the design to the paper and inspected upstream code. |
+| [Robust location example](examples/robust-location/README.md) | Understand the bundled offline experiment. |
+| [Contributing](CONTRIBUTING.md) | Develop and verify changes. |
+
+<details>
+<summary><strong>Local development commands</strong></summary>
 
 ```console
 python -m pip install -e ".[dev]"
@@ -115,7 +194,17 @@ python -m compileall -q src
 python -m build
 ```
 
-[Architecture](docs/architecture.md) · [Task and agent protocol](docs/protocol.md) ·
-[Research basis](docs/research-basis.md) · [Contributing](CONTRIBUTING.md)
+The [CI workflow](.github/workflows/ci.yml) exercises Windows, Linux, and macOS on
+Python 3.11 and 3.13. Check [actual run results](https://github.com/K-kiron/agentic-research/actions)
+for the commit you use.
 
-MIT licensed. No upstream implementation code is vendored.
+</details>
+
+---
+
+Inspired by [DutyLoop](https://github.com/K-kiron/dutyloop) and
+[The Agentic Scientist](https://arxiv.org/abs/2610.18933), with its
+[official open-source implementation](https://github.com/SakanaAI/AI-Scientist-v3).
+This is an independent implementation; no upstream code is vendored.
+
+[MIT License](LICENSE)
