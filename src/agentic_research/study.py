@@ -257,10 +257,10 @@ class Study:
 
     def _capture(self, experiment, campaign):
         with _lock(campaign.directory):
-            audit = campaign.audit()
+            state = campaign.status()
+            audit = campaign.audit(state=state)
             if not audit["ok"]:
                 raise _IntegrityError("Experiment evidence changed: " + "; ".join(audit["errors"]))
-            state = campaign.status()
             prefix = f"experiments/{experiment['id']}/run"
             for relative, digest in state["artifacts"].items():
                 self.state["artifacts"][f"{prefix}/{relative}"] = digest

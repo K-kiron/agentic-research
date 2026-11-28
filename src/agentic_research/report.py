@@ -32,7 +32,7 @@ def _evidence(summary):
 
 def render_report(campaign) -> Path:
     state = campaign.status()
-    audit = campaign.audit()
+    audit = campaign.audit(state=state)
     if not audit["ok"]:
         raise ValueError("Cannot report changed evidence: " + "; ".join(audit["errors"]))
     run_dir = campaign.run_dir
@@ -102,7 +102,8 @@ footer{{margin-top:40px;font-size:13px;color:var(--muted)}}pre{{white-space:pre-
 <div>Recorded cycles<strong>{len(state['cycles'])}</strong></div></div>
 <p class="note">These are observations from the configured evaluator. Contract completion, score improvement,
 and scientific support are different judgments. A scripted run demonstrates orchestration only.
-Hash checks detect changed tracked artifacts; they do not establish scientific validity or secure isolation.</p>
+Audit checks tracked artifacts and recomputes recorded evaluation summaries against the frozen seed lists.
+Scientific validity and execution isolation require separate evidence.</p>
 <h2>Search history</h2><div class="scroll"><table><thead><tr><th>Cycle</th><th>Idea</th><th>State</th>
 <th>Score</th><th>Correct</th><th>Contract complete</th><th>Promoted</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 <h2>Frozen final comparison</h2><p>Baseline: <b>{_score(final_baseline.get('score'))}</b> ·
