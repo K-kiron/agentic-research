@@ -41,6 +41,18 @@ These are source-level observations, not a reproduction of upstream experiments.
 Upstream availability, test files, and documentation do not prove runtime behavior
 in this project's environment.
 
+## Evidence consistency
+
+A [2026 PNAS study](https://pmc.ncbi.nlm.nih.gov/articles/PMC13663820/) found that
+execution traces improved detection of methodological pitfalls in its controlled
+audit dataset. The [Into the Unknown preprint](https://arxiv.org/abs/2610.19159)
+also documents discrepancies between reported numbers and recorded evidence.
+[Inspect](https://inspect.aisi.org.uk/eval-logs.html#recomputing-metrics) supports
+recomputing aggregate metrics from per-sample scores. Campaign audit applies that
+principle to retained per-seed evaluator outputs and verifies the aggregates before
+they appear in reports or enter Study evidence. The check establishes consistency
+within the configured evaluation.
+
 ## Local engineering influence
 
 [DutyLoop](https://github.com/K-kiron/dutyloop/tree/b42d235a78b983cc41eeea0e8db644d597cff55e)

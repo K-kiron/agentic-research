@@ -15,7 +15,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-from .contracts import (validate_evaluation, validate_idea, validate_implementation,
+from .contracts import (finite, validate_evaluation, validate_idea, validate_implementation,
                         validate_review, validate_spec, strict_loads)
 from .process import ProcessCleanupError, run_process
 
@@ -32,6 +32,12 @@ def _load(path):
 
 def _hash(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _aggregate(values, rubric_ids):
+    return {"correct": all(value["correct"] for value in values),
+            "score": math.fsum(value["score"] / len(values) for value in values),
+            "rubrics": {key: all(value["rubrics"][key] for value in values) for key in rubric_ids}}
 
 
 def _atomic(path, value):
@@ -149,20 +155,105 @@ class Campaign:
         """Read persisted state without executing or changing anything."""
         return _load(self.state_path)
 
-    def audit(self):
-        """Check every frozen artifact; the local state file is the trust root."""
+    def audit(self, *, state=None):
+        """Check frozen artifacts and replay summaries from their recorded results."""
         errors = []
         try:
-            state = self.status()
-            for relative, expected in state["artifacts"].items():
+            if state is None:
+                state = self.status()
+            artifacts = state["artifacts"]
+            if not isinstance(artifacts, dict):
+                raise ValueError("Artifact manifest must be an object")
+            for relative, expected in artifacts.items():
                 try:
                     if _hash(self._path(relative)) != expected:
                         errors.append(f"Artifact changed: {relative}")
                 except (OSError, ValueError) as exc:
                     errors.append(f"Artifact unavailable: {relative}: {exc}")
+            if not errors:
+                self._audit_summaries(state)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             errors.append(f"Invalid campaign state: {exc}")
         return {"ok": not errors, "errors": errors}
+
+    def _audit_summaries(self, state):
+        artifacts = state["artifacts"]
+        if "spec.json" not in artifacts:
+            raise ValueError("Frozen task spec.json is missing from the artifact manifest")
+        spec = validate_spec(_load(self._path("spec.json")))
+        baseline = state["baseline"]
+        selected = None
+        selected_cycle = None
+        if baseline is not None:
+            self._audit_summary(baseline["search"], spec, artifacts, "search", "baseline")
+            if baseline["search"]["correct"]:
+                selected, selected_cycle = baseline, 0
+        for cycle in state["cycles"]:
+            label = f"cycle-{cycle['id']}"
+            if "search" in cycle:
+                self._audit_summary(cycle["search"], spec, artifacts, "search", label)
+            elif cycle["status"] in {"promoted", "not_promoted"} or cycle["promoted"]:
+                raise ValueError(f"search/{label}: finished cycle is missing its summary")
+            if cycle["promoted"]:
+                selected, selected_cycle = cycle, cycle["id"]
+
+        best = state["best"]
+        if selected is not None:
+            label = f"cycle-{selected_cycle}" if selected_cycle else "baseline"
+            candidate = f"cycles/{selected_cycle}/candidate.py" if selected_cycle else "sources/baseline.py"
+            if selected["candidate"] != candidate or candidate not in artifacts or selected["sha256"] != artifacts[candidate]:
+                raise ValueError(f"search/{label}: selected candidate does not match the artifact manifest")
+            expected = {"cycle": selected_cycle, "candidate": selected["candidate"],
+                        "sha256": selected["sha256"], "score": selected["search"]["score"]}
+            if not isinstance(best, dict) or not finite(best.get("score")) or best != expected:
+                raise ValueError(f"search/{label}: selected search score or reference does not match audited evidence")
+        elif best is not None:
+            raise ValueError("search/selected: selected search record has no audited summary")
+
+        final = state["final"]
+        if state["sealed"] is not (final is not None):
+            raise ValueError("final/selected: selection seal does not match final state")
+        if final is not None and (best is None or final["selection"] != best or final["selected_sha256"] != best["sha256"]):
+            raise ValueError("final/selected: frozen candidate does not match the audited search selection")
+        for label in ("baseline", "selected"):
+            summary = final[label] if final is not None else None
+            if summary is not None:
+                self._audit_summary(summary, spec, artifacts, "final", label)
+            elif state["status"] == "complete":
+                raise ValueError(f"final/{label}: complete campaign is missing its summary")
+
+    def _audit_summary(self, summary, spec, artifacts, phase, label):
+        location = f"{phase}/{label}"
+        if not isinstance(summary, dict):
+            raise ValueError(f"{location}: missing or invalid evaluation summary")
+        seeds = spec[f"{phase}_seeds"]
+        records = summary.get("evaluations")
+        if not isinstance(records, list) or len(records) != len(seeds):
+            raise ValueError(f"{location}: expected one evaluation record per contracted seed")
+        values = []
+        for seed, record in zip(seeds, records, strict=True):
+            path = f"evaluations/{location}/{seed}/result.json"
+            if not isinstance(record, dict) or type(record.get("seed")) is not int or record["seed"] != seed:
+                raise ValueError(f"{location}: evaluation record does not match contracted seed {seed}")
+            if record.get("result") != path:
+                raise ValueError(f"{location}: unexpected result path for seed {seed}")
+            if path not in artifacts or record.get("result_sha256") != artifacts[path]:
+                raise ValueError(f"{location}: result digest does not match the manifest for seed {seed}")
+            if f"evaluations/{location}/{seed}/error.txt" in artifacts:
+                raise ValueError(f"{location}: seed {seed} is recorded as failed")
+            try:
+                values.append(validate_evaluation(_load(self._path(path)), spec["rubrics"]))
+            except (OSError, ValueError) as exc:
+                raise ValueError(f"{location}: invalid result for seed {seed}: {exc}") from exc
+        expected = _aggregate(values, spec["rubrics"])
+        if not finite(summary.get("score")) or summary["score"] != expected["score"]:
+            raise ValueError(f"{location}: score does not match retained results")
+        if summary.get("correct") is not expected["correct"]:
+            raise ValueError(f"{location}: correctness does not match retained results")
+        rubrics = summary.get("rubrics")
+        if (not isinstance(rubrics, dict) or rubrics.keys() != expected["rubrics"].keys()
+                or any(rubrics[key] is not value for key, value in expected["rubrics"].items())):
+            raise ValueError(f"{location}: rubrics do not match retained results")
 
     def _path(self, relative):
         path = Path(relative)
@@ -303,10 +394,7 @@ class Campaign:
                 if isinstance(exc, ProcessCleanupError):
                     raise _IntegrityError("Evaluator cleanup is uncertain; dispatch blocked") from exc
                 raise
-        return {"correct": all(value["correct"] for value in values),
-                "score": math.fsum(value["score"] / len(values) for value in values),
-                "rubrics": {key: all(value["rubrics"][key] for value in values) for key in self.spec["rubrics"]},
-                "evaluations": results}
+        return {**_aggregate(values, self.spec["rubrics"]), "evaluations": results}
 
     def _enough(self, **counts):
         for key, count in counts.items():

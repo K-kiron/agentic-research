@@ -114,6 +114,111 @@ def test_final_observations_link_to_the_hashed_evaluator_results(completed_demo)
         assert claim["value"] == pytest.approx(sum(scores) / len(scores))
 
 
+@pytest.fixture
+def copied_demo(completed_demo, tmp_path):
+    campaign, _, _ = completed_demo
+    return Campaign(shutil.copytree(campaign.run_dir, tmp_path / "run"))
+
+
+def assert_audit_and_report_reject(campaign, state, context, field):
+    campaign.state_path.write_text(json.dumps(state), encoding="utf-8")
+    reports = {name: (campaign.run_dir / name).read_bytes() for name in ("report.html", "claims.json")}
+
+    audit = campaign.audit()
+    assert audit["ok"] is False, audit
+    assert any(context in error and field in error.lower() for error in audit["errors"]), audit
+    with pytest.raises(ValueError, match="Cannot report changed evidence"):
+        render_report(campaign)
+    for name, existing in reports.items():
+        assert (campaign.run_dir / name).read_bytes() == existing
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("score", 42),
+        ("correct", False),
+        ("correct", 1),
+        ("rubrics", {"finite": True, "robust": False}),
+        ("rubrics", {"finite": True, "robust": 1}),
+    ],
+    ids=["wrong-score", "wrong-correctness", "numeric-correctness", "wrong-rubric", "numeric-rubric"],
+)
+def test_audit_replays_summary_fields_from_retained_results(copied_demo, field, value):
+    state = copied_demo.status()
+    state["final"]["selected"][field] = value
+    assert_audit_and_report_reject(copied_demo, state, "final/selected", field)
+
+
+@pytest.mark.parametrize(
+    ("change", "field"),
+    [("phase", "path"), ("candidate", "path"), ("seed", "seed"), ("hash", "digest"), ("missing", "seed")],
+)
+def test_audit_binds_each_declared_seed_to_its_result(copied_demo, change, field):
+    state = copied_demo.status()
+    evaluations = state["final"]["selected"]["evaluations"]
+    if change in ("phase", "candidate"):
+        other = (state["baseline"]["search"] if change == "phase" else state["final"]["baseline"])
+        result = other["evaluations"][0]
+        evaluations[0].update(result=result["result"], result_sha256=result["result_sha256"])
+    elif change == "seed":
+        evaluations[0]["seed"] = evaluations[1]["seed"]
+    elif change == "hash":
+        evaluations[0]["result_sha256"] = "0" * 64
+    elif change == "missing":
+        evaluations.pop()
+    assert_audit_and_report_reject(copied_demo, state, "final/selected", field)
+
+
+def test_audit_checks_cached_selected_search_score(copied_demo):
+    state = copied_demo.status()
+    state["best"]["score"] = 42
+    assert_audit_and_report_reject(copied_demo, state, f"search/cycle-{state['best']['cycle']}", "score")
+
+
+def test_audit_checks_the_frozen_candidate_attributed_to_final_results(copied_demo):
+    state = copied_demo.status()
+    state["final"]["selected_sha256"] = state["baseline"]["sha256"]
+    assert_audit_and_report_reject(copied_demo, state, "final/selected", "candidate")
+
+
+def test_report_checks_the_state_snapshot_it_renders(copied_demo, monkeypatch):
+    original = copied_demo.status()
+    changed = copied_demo.status()
+    changed["final"]["selected"]["score"] = 42
+    snapshots = iter([changed])
+    monkeypatch.setattr(copied_demo, "status", lambda: next(snapshots, original))
+
+    with pytest.raises(ValueError, match="Cannot report changed evidence"):
+        render_report(copied_demo)
+
+
+def test_report_preserves_partial_final_evidence_without_an_aggregate(tmp_path):
+    task = make_task(tmp_path / "task")
+    final_source = task.parent / "final_evaluator.py"
+    final_source.write_text(
+        final_source.read_text(encoding="utf-8") + "\n"
+        "    if Path(args.output).parent.parent.name == 'selected' and args.seed == 202:\n"
+        "        Path(args.output).write_text('malformed result', encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    campaign = Campaign.create(task, tmp_path / "run")
+    campaign.run(ScriptedDemoDriver(), cycles=0)
+
+    state = campaign.finalize()
+    assert state["status"] == "final_failed"
+    assert state["final"]["baseline"] is not None
+    assert state["final"]["selected"] is None
+    assert campaign.audit() == {"ok": True, "errors": []}
+    report = render_report(campaign)
+    links = Links()
+    links.feed(report.read_text(encoding="utf-8"))
+    assert "evaluations/final/selected/101/result.json" in links.hrefs
+    assert "evaluations/final/selected/202/result.json" in links.hrefs
+    claims = json.loads((campaign.run_dir / "claims.json").read_text(encoding="utf-8"))
+    assert {claim["id"] for claim in claims} == {"search_baseline", "final_baseline"}
+
+
 def test_command_driver_transmits_json_stdin_without_shell_interpretation(tmp_path):
     script = tmp_path / "agent with spaces.py"
     script.write_text(

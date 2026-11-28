@@ -156,6 +156,15 @@ and an operating-system-released lock serialize state changes. A stop file is
 checked between bounded operations rather than interrupting arbitrary code mid-write.
 
 Source hashes are checked around evaluation and before promotion/finalization.
+Campaign audit checks the artifact manifest and re-aggregates each recorded
+evaluation from validated result JSON, using the frozen task's seed order and
+rubric IDs. Each result reference must point to the expected phase, candidate
+role, and seed, with a matching manifest digest. The selected search record must
+agree with its audited summary and candidate artifact, and the frozen final
+selection must refer to that record. Campaign reports and Study evidence capture
+use the state snapshot they audit. Incomplete evaluations can retain artifacts
+without a score, and a measured correctness failure remains reportable.
+
 Finalization irreversibly ends search and freezes the selected candidate before
 running final seeds against both baseline and selection. Further search is refused,
 including after final-evaluation failure. Repeated finalization must not repeat
