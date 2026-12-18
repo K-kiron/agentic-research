@@ -169,3 +169,32 @@ def test_invalid_invocations_do_not_start(tmp_path, extra):
     path = tmp_path / "test"
     assert main(["research", "--directory", str(path), *extra]) == 1
     assert not path.exists()
+
+
+@pytest.mark.parametrize("phase", ["literature", "gap"])
+def test_cli_explains_revision_without_dispatching_experiments(tmp_path, capsys, monkeypatch, phase):
+    from agentic_research import research_cli
+
+    brief, adapter = replay_inputs()
+    original = adapter.respond
+
+    def respond(role, payload):
+        result = original(role, payload)
+        if role == phase:
+            if phase == "literature":
+                result.update(coverage="insufficient", coverage_limits=["No controlled comparisons"])
+            else:
+                result.update(decision="revise", rationale="Specify the outcome before testing")
+        return result
+
+    adapter.respond = respond
+    monkeypatch.setattr(research_cli, "_drivers", lambda args: (adapter, []))
+    run = tmp_path / "study"
+    assert main(["research", "--brief", str(brief), "--directory", str(run)]) == 0
+    output = json.loads(capsys.readouterr().out)
+    assert output["status"] == "revision_required" and output["question"]
+    assert output["suggested_queries"] and output["reason"] == (
+        "No controlled comparisons" if phase == "literature" else "Specify the outcome before testing")
+    assert not (run / "experiments").exists()
+    html = Path(output["report"]).read_text(encoding="utf-8")
+    assert '<details open>' in html and 'href="#source-rtaste"' in html

@@ -115,8 +115,19 @@ def handle_research(args):
     if chats:
         result["usage"] = {key: sum(chat.usage[key] for chat in chats) for key in chats[0].usage}
     if "agenda/decision.json" in state["artifacts"]:
-        result["selected"] = _load(report.parent / "agenda/decision.json")["selected"]
+        decision = _load(report.parent / "agenda/decision.json")
+        result["selected"] = decision["selected"]
         result["agenda_calls"] = state["agenda_calls"]
+        if result["selected"]:
+            cards = _load(report.parent / "agenda/cards.json")
+            result["question"] = next(c["question"] for c in cards if c["id"] == result["selected"])
+        else:
+            result["reason"] = decision["reason"]
+    if state["status"] in {"revision_required", "rejected"} and "literature" in state["documents"]:
+        literature = state["documents"]["literature"]
+        result["reason"] = (state["documents"]["gap"]["rationale"] if "gap" in state["documents"]
+                            else " ".join(literature["coverage_limits"]))
+        result["suggested_queries"] = literature["search_queries"]
     if "manuscript.md" in state["artifacts"]:
         result["manuscript"] = str(report.parent / "manuscript.md")
     if "synthesis" in state["documents"]:

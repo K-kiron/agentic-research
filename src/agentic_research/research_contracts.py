@@ -26,7 +26,11 @@ STAGE_INSTRUCTIONS = {
                   "limitations. Metadata is supplied provenance, not verified bibliography or exhaustive retrieval.",
     "gap": "Return decision (proceed, revise, stop), rationale and gaps "
            "[{id,rq_id,statement,source_ids,insufficiency,counterevidence}]. Reference selected questions and "
-           "accepted literature works. Proceed must cover every selected question. Discuss contrary evidence.",
+           "accepted literature works. Proceed must cover every selected question. Discuss contrary evidence. "
+           "This is a decision to DESIGN an experiment. It is not an endorsement of the hypothesis or a "
+           "deployment recommendation. Proceed if a meaningful open question can be tested with the given "
+           "resources. Revise if the question or inputs need changes before testing. Stop if the question is "
+           "already resolved or no useful test is possible. Explain any necessary change concretely.",
     "proposal": "Return hypotheses [{id,rq_id,gap_id,statement,mechanism,assumptions,alternatives,falsification,"
                 "contribution}]. Cover every selected question; match each gap's question. State expected "
                 "contributions and falsifiable mechanisms; these are proposals, not established results.",

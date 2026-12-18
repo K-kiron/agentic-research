@@ -91,11 +91,13 @@ def _overview(state, directory):
                   'cannot establish independent agreement.</p>')
     for card, row in zip(cards, decision["scores"], strict=True):
         label = "Selected" if card["id"] == decision["selected"] else "Deferred"
-        result.append(f'<details><summary>{label} · {_text(row["id"])} · {row["votes"]}/3 approvals'
+        expanded = " open" if label == "Selected" else ""
+        result.append(f'<details{expanded}><summary>{label} · {_text(row["id"])} · {row["votes"]}/3 approvals'
                       f' · ranks {_text(row["ranks"])}</summary><h3>{_text(card["question"])}</h3>')
         for key in ("importance", "gap", "mechanism", "alternative", "test", "consequence", "feasibility"):
             result.append(_paragraph(key.capitalize(), card[key]))
-        result.append('<blockquote>' + _text(card["quote"]) + "</blockquote></details>")
+        result.append('<blockquote>' + _text(card["quote"]) + "</blockquote><p>Sources · "
+                      + _references("source", card["source_ids"]) + "</p></details>")
     for index in (1, 2, 3):
         name = f"judge-{index}"
         vote = read(name + "-response")
