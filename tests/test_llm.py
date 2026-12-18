@@ -258,3 +258,22 @@ def test_agenda_excerpt_key_reconstructs_only_its_own_source(http):
     http.return_value.getresponse.return_value = reply('{"cards":[{"quote":"@2.2"}]}')
     with pytest.raises(ValueError, match="Unknown source excerpt"):
         driver.respond("agenda", payload)
+
+
+def test_chat_design_supports_a_single_evaluator_for_disjoint_seed_sets(http):
+    driver = ChatDriver(base_url=LOCAL, model="test")
+    files = {"search_evaluator": "metric = measure()", "final_evaluator": "@same_as_search"}
+    response = {"experiments": [{"sources": files, "task": {"final_evaluator": "final_evaluator.py"}}]}
+    http.return_value.getresponse.return_value = reply(json.dumps(response))
+    experiment = driver.respond("design", {})["experiments"][0]
+    assert experiment["task"]["final_evaluator"] == "final_evaluator.py"
+    assert experiment["sources"]["final_evaluator"] == files["search_evaluator"]
+
+
+def test_cycle_budget_is_derived_only_for_the_short_form():
+    task = {"search_seeds": [1, 2], "final_seeds": [3, 4, 5], "budget": {"cycles": 2}}
+    llm._derive_budget(task)
+    assert task["budget"] == {"cycles": 2, "agent_calls": 6, "search_evaluations": 6, "final_evaluations": 6}
+    task["budget"]["search_evaluations"] = 1
+    llm._derive_budget(task)
+    assert task["budget"]["search_evaluations"] == 1

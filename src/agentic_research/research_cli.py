@@ -36,6 +36,7 @@ def register_research(sub):
     run.add_argument("--judge-model", action="append", help="repeat three times for alternate judges at this endpoint")
     run.add_argument("--agent-timeout", type=float, default=120, help="timeout per adapter call (seconds)")
     run.add_argument("--seed", type=int, help="initial order for the blind panel (default 42)")
+    run.add_argument("--design-note", help="additional protocol requirements for the design stage only")
     run.add_argument("--max-cycles", type=int, help="total proposed search cycles across experiments (default 3)")
     run.add_argument("--max-evaluations", type=int, help="total evaluator invocations, including final (default 32)")
     run.add_argument("--patience", type=int, help="stop search after N cycles without promotion (0 disables)")
@@ -74,7 +75,7 @@ def _run(args, chats):
         return run_taste_study(args.directory, objective=args.objective)
     if (args.topic is not None) != (args.arxiv_query is not None) or (args.limit is not None and not args.topic):
         raise ValueError("Use --topic and --arxiv-query together, optionally with --limit")
-    controls = (args.max_cycles, args.max_evaluations, args.patience, args.seed, args.judge_model)
+    controls = (args.max_cycles, args.max_evaluations, args.patience, args.seed, args.judge_model, args.design_note)
     if (args.demo or args.resume) and any(v is not None for v in controls):
         raise ValueError("A replay or resume uses its fixed panel and limits")
     if args.demo:
@@ -105,7 +106,8 @@ def _run(args, chats):
                                limit=5 if args.limit is None else args.limit)
             retrieval = _load(brief.parent / "retrieval.json")
         return research(args.directory, driver, brief=brief, judges=judges, execute=execute,
-                        bounds=bounds, seed=42 if args.seed is None else args.seed, retrieval=retrieval)
+                        bounds=bounds, seed=42 if args.seed is None else args.seed, retrieval=retrieval,
+                        design_note=args.design_note)
 
 
 def handle_research(args):

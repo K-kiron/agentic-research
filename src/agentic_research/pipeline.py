@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
 from .agenda import screen
@@ -19,10 +20,25 @@ def limits(cycles=3, evaluations=32, patience=0):
             "max_seconds_per_evaluation": 30, "patience": patience}
 
 
+def _check_scores(source):
+    """Catch evaluators that copy an example numeric score instead of writing a measurement."""
+    scores = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Dict):
+            scores.extend(value for key, value in zip(node.keys, node.values, strict=True)
+                          if isinstance(key, ast.Constant) and key.value == "score")
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "dict":
+            scores.extend(k.value for k in node.keywords if k.arg == "score")
+    if scores and all(isinstance(node, ast.Constant) for node in scores):
+        raise ValueError("Evaluator only emits literal scores. Use the measured candidate performance")
+
+
 def check_workload(design, bounds):
     """Cap the complete proposed workload before accepting any generated programs."""
     total_cycles = total_evals = 0
     for exp in design["experiments"]:
+        for name in ("search_evaluator", "final_evaluator"):
+            _check_scores(exp["sources"][name])
         task = exp["task"]
         budget = task["budget"]
         cycles = budget["cycles"]
@@ -63,7 +79,8 @@ def _finish(study):
             study._save()
 
 
-def research(directory, driver, *, brief=None, judges=None, execute=False, bounds=None, seed=42, retrieval=None):
+def research(directory, driver, *, brief=None, judges=None, execute=False, bounds=None, seed=42,
+             retrieval=None, design_note=None):
     """Start from brief or resume a planned run. Resume never repeats the screening panel."""
     if brief is not None:
         panel = judges or [driver] * 3
@@ -72,6 +89,10 @@ def research(directory, driver, *, brief=None, judges=None, execute=False, bound
         bounds = bounds or limits()
         config = {"limits": bounds, "seed": seed, "proposer": driver.name,
                   "judges": [getattr(j, "model", j.name) for j in panel]}
+        if design_note is not None:
+            if not isinstance(design_note, str) or not design_note.strip() or len(design_note) > 4096:
+                raise ValueError("Use 1 to 4096 characters for a design note")
+            config["design_note"] = design_note
         if retrieval is not None:
             config["retrieval"] = retrieval
         study = Study.create(brief, directory)

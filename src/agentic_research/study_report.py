@@ -86,6 +86,8 @@ def _overview(state, directory):
     result.append('<section><h2>Research agenda</h2>' + _paragraph("Decision", decision["reason"]))
     if not cards:
         return "".join(result) + "</section>"
+    if config.get("design_note"):
+        result.append(_paragraph("Operator design note", config["design_note"]))
     result.append(_paragraph("Judges", " / ".join(config["judges"])))
     result.append('<p class="subtle">Separate votes with rotated labels. Repeated use of one model '
                   'cannot establish independent agreement.</p>')

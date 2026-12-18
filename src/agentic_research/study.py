@@ -158,7 +158,14 @@ class Study:
             cards = _load(self._path("agenda/cards.json"))
             selected = _load(self._path("agenda/decision.json"))["selected"]
             payload["selected_card"] = next(c for c in cards if c["id"] == selected)
-            payload["constraints"] = _load(self._path("agenda/config.json"))["limits"]
+            config = _load(self._path("agenda/config.json"))
+            payload["constraints"] = config["limits"]
+            if role == "design" and "design_note" in config:
+                payload["design_note"] = config["design_note"]
+                payload["instructions"] += (
+                    " Apply the operator's design_note when implementing the planned comparison. "
+                    "Preserve all budget, evidence, interface and safety requirements."
+                )
         if role == "synthesis":
             payload["evidence"] = self.state["execution"]
             if "constraints" in payload:

@@ -52,6 +52,7 @@ _EXAMPLES = {
                         "contribution": "what changes if confirmed or refuted"}],
     },
     "design": {
+        "limitations": ["scope of inference"],
         "experiments": [{
             "id": "E1", "hypothesis_ids": ["H1"], "purpose": "comparison",
             "comparison": "matched baseline and candidate", "metric": "quantity with units",
@@ -63,13 +64,12 @@ _EXAMPLES = {
                 "baseline": "baseline.py", "search_evaluator": "search_evaluator.py",
                 "final_evaluator": "final_evaluator.py", "search_seeds": [1, 2], "final_seeds": [3, 4],
                 "direction": "minimize|maximize", "rubrics": {"valid": "explicit criterion"},
-                "budget": {"cycles": 1, "agent_calls": 3, "search_evaluations": 4, "final_evaluations": 4},
+                "budget": {"cycles": 1},
                 "timeout_seconds": 10,
             },
             "sources": {"baseline": "Python source", "search_evaluator": "Python source",
                         "final_evaluator": "Python source"},
         }],
-        "limitations": ["scope of inference"],
     },
     "synthesis": {
         "answers": [{"rq_id": "Q1", "verdict": "supported|not_supported|inconclusive",
@@ -93,16 +93,39 @@ new question can be a gap. Do not require previous work to have run the exact pr
 If the premise, critical comparison or required data lack support, mark coverage insufficient.""",
     "gap": "If proceeding, reference only reviewed works and cover every selected question.",
     "proposal": "Prefer one testable hypothesis per selected question. Match gap and question IDs.",
-    "design": """Honor payload.constraints. Prefer one small experiment. Use disjoint search and final seeds.
-For C cycles, S search seeds and F final seeds, budget exactly 3*C agent calls, (C+1)*S search evaluations
-and 2*F final evaluations. Fit the combined cost within the limits. Supply three complete Python 3.11
+    "design": """First write the REQUIRED top-level limitations array, then experiments.
+Honor payload.constraints. Prefer one small experiment. Use disjoint search and final seeds.
+Only specify cycles inside task.budget, e.g. {"cycles": 1}. The client computes all other fields.
+For C cycles, S search seeds and F final seeds, cost is (C+1)*S + 2*F evaluations, including baseline.
+Fit the combined cost within the limits. Supply three complete Python 3.11
 files as strings. Use only the standard library. No placeholders, external services or subprocesses.
-Both evaluators must work standalone with argparse --candidate PATH --seed INT --output PATH.
-Load the candidate with runpy.run_path(args.candidate) and call the same function exposed by the baseline.
-Generate the matched workload with random.Random(args.seed). Write one UTF-8 JSON object to args.output:
-{"correct": true, "score": 1.0, "rubrics": {"valid": true}, "metrics": {"metric": 1.0}}.
-Compute actual finite numbers and booleans, with all declared rubric IDs. Correctness measures validity
-independently of performance. Never include final seeds or final-only details in the search program.""",
+The baseline is a small module defining exactly def solve(observations): and nothing else except
+imports and helpers. It must implement only the comparator. Both standalone evaluators parse
+--candidate PATH --seed INT --output PATH with argparse. Use runpy.run_path(args.candidate)["solve"]
+and invoke solve(observations) with one argument. Keep data generation, scoring and ground truth
+exclusively in the evaluator. Pass only observable inputs, as plain lists or dictionaries. Never pass
+the hidden answer. Use random.Random(args.seed) for matched trials. Both evaluators MUST implement
+the same intervention and control, with identical workload generation and solve API. Only seeds change.
+Write the evaluator once. Set sources.final_evaluator to the string "@same_as_search" to copy the
+search code verbatim. Keep task.final_evaluator set to the filename final_evaluator.py.
+Before returning the design, trace one trial through both arms. A policy must actually be able to
+apply the intervention. If comparing data collection protocols, let solve(observations) return a
+protocol name from an explicit set, and let the evaluator implement and score the chosen protocol.
+For example, for an ordering experiment the baseline can return "fixed" and the treatment can return
+"rotate". The evaluator must actually vary the order between repeats for rotate, hold it fixed for
+fixed, remap ratings to original item IDs, and average the same number of matched ratings per item in
+both arms. Use ONE shared loop over exactly the same number of repeats for BOTH policy names.
+Draw all matched noise and orders before selecting the policy. Index noise by trial, judge, item and
+repeat. Only the presentation permutation changes. Never change the noise scale, noise samples,
+observation count, scoring formula or any other parameter based on the policy. A fixed protocol still repeats the evaluation as
+many times as the treatment. Keep the program small. Never pass a single fixed observation if the
+treatment needs multiple observations.
+Reject invalid output. Use a simple rubric for interface validity based on the actual returned value.
+Document the intervention and API in the search evaluator. Provide no final-only data to search.
+Write a UTF-8 JSON object to args.output with exactly these fields: correct (boolean for output
+validity), score (computed scalar performance of the supplied policy), rubrics (map of all declared
+rubric IDs to booleans), metrics (map of measurement names to finite numbers). Write the measured score
+variable, NEVER a literal numeric score. Keep final seeds and final-only details out of search code.""",
     "synthesis": "Use evidence.experiments[].observations[].id. Account for each failed test and both arms "
                  "of every relevant completed test. Incomplete evidence requires inconclusive and unresolved.",
     "ideate": "Use unique task.rubrics keys. Inspect past cycles. Vary the approach if gains plateau.",
@@ -165,6 +188,18 @@ def _expand_quotes(role, result, excerpts):
             if quote not in excerpts.get(ids[0], {}):
                 raise ValueError("Excerpt ID must belong to the first referenced source")
             row["quote"] = excerpts[ids[0]][quote]
+
+
+def _derive_budget(task):
+    """Expand a cycle-only request. Explicit budgets remain subject to full validation."""
+    budget = task.get("budget")
+    if not isinstance(budget, dict) or set(budget) != {"cycles"}:
+        return
+    cycles = budget["cycles"]
+    search, final = task.get("search_seeds"), task.get("final_seeds")
+    if type(cycles) is int and isinstance(search, list) and isinstance(final, list):
+        budget.update(agent_calls=3 * cycles, search_evaluations=(cycles + 1) * len(search),
+                      final_evaluations=2 * len(final))
 
 
 class ChatDriver:
@@ -284,5 +319,15 @@ class ChatDriver:
         except (ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError):
             # Responses and provider errors can contain source material or credentials.
             raise ValueError("Chat endpoint must return one complete JSON object in message.content") from None
+        if role == "design" and isinstance(result.get("experiments"), list):
+            for experiment in result["experiments"]:
+                if not isinstance(experiment, dict):
+                    continue
+                task = experiment.get("task")
+                if isinstance(task, dict):
+                    _derive_budget(task)
+                sources = experiment.get("sources")
+                if isinstance(sources, dict) and sources.get("final_evaluator") == "@same_as_search":
+                    sources["final_evaluator"] = sources.get("search_evaluator")
         _expand_quotes(role, result, excerpts)
         return result

@@ -198,3 +198,29 @@ def test_cli_explains_revision_without_dispatching_experiments(tmp_path, capsys,
     assert not (run / "experiments").exists()
     html = Path(output["report"]).read_text(encoding="utf-8")
     assert '<details open>' in html and 'href="#source-rtaste"' in html
+
+
+@pytest.mark.parametrize("file", ["search_evaluator", "final_evaluator"])
+@pytest.mark.parametrize("output", ['{"score": 1.0}', 'dict(score=1)'])
+def test_numeric_example_copied_as_evaluator_score_is_blocked(file, output):
+    _, adapter = replay_inputs()
+    design = adapter.respond("design", {})
+    sources = design["experiments"][0]["sources"]
+    sources[file] = f"score = hits / trials\nreport = {output}\n"
+    with pytest.raises(ValueError, match="literal scores"):
+        check_workload(design, limits(4))
+    sources[file] += 'if valid:\n    report = {"score": score}\n'
+    check_workload(design, limits(4))
+
+
+def test_design_note_is_retained_and_scoped_to_design(tmp_path):
+    brief, adapter = replay_inputs()
+    note = "Match the number of observations in each arm."
+    state, _ = research(tmp_path, adapter, brief=brief, design_note=note, bounds=limits(4))
+    assert state["status"] == "planned"
+    assert _load(tmp_path / "agenda/config.json")["design_note"] == note
+    assert _load(tmp_path / "phases/design/request.json")["design_note"] == note
+    for name in ["agenda/proposal-request.json", "agenda/judge-1-request.json", "phases/proposal/request.json"]:
+        assert note not in (tmp_path / name).read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="design note"):
+        research(tmp_path / "invalid", adapter, brief=brief, design_note="  ")

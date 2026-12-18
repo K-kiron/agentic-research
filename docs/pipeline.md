@@ -62,11 +62,30 @@ limit either external adapter to planning. Custom adapters must implement
 `agenda` and `judge` using the instructions in their requests, plus the
 [remaining study and experiment roles](protocol.md#study-agent-interface).
 
+### Specify a control before planning
+
+Use `--design-note` for an additional protocol requirement, for example
+`--design-note "Use three judges, five items and exactly five ratings per judge per item in both arms. Assert 75 ratings per trial. Change only presentation order."`
+The text is recorded in `agenda/config.json` and sent with the design request.
+The panel does not see that note. Include any constraint that affects question
+selection in the topic too. The note is a request to the model. Independently
+check whether the resulting code implements it. If a plan needs correction,
+start a fresh run with the updated note. Resume preserves the accepted plan.
+
 ## Inspect and resume
 
 For a `planned` run, check `study-report.html`, then inspect every file under
 `experiments/*/input/`. Do the baseline, metric, controls, workloads and failure
-criteria actually test the chosen question? A changed plan needs a new run.
+criteria actually test the chosen question? Trace both arms on a single case.
+Check the candidate signature, that the treatment actually reaches the scorer,
+and that both arms receive the promised budget and matched random draws.
+A changed plan needs a new run.
+
+Planning rejects syntax errors and flags simple evaluators whose score fields
+are all literals, a failure seen when a model copied example output. That check
+can miss a constant stored in a variable or an invalid comparison. The chat
+driver can reuse the same evaluator source for both splits. Verify that separate
+seeds really do produce distinct evaluation data.
 
 **Execution runs local Python with your account's permissions.** Search can
 generate and execute additional candidates after planning. Use a dedicated,
@@ -128,6 +147,11 @@ tracks its four calls separately. The chat CLI reports `usage` for the current i
 `reported_requests` with `requests` before relying on `prompt_tokens` and
 `completion_tokens`. A provider may omit usage for some calls. The harness
 has no global dollar limit.
+
+When a chat model supplies just the cycle count for an experiment, the
+driver reserves three role calls per cycle, enough search evaluations for
+the baseline and each cycle, and two evaluations per final seed. Explicit
+full budgets must pass the same workload checks.
 
 Search records failed attempts and promotes only accepted, correct candidates
 that improve the score. Selection freezes before final evaluation. If the
