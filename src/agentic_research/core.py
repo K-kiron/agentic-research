@@ -325,7 +325,8 @@ class Campaign:
                        ("name", "question", "rubrics", "direction", "search_seeds")}
         public_task["search_evaluator"] = self._path("sources/search_evaluator.py").read_text(encoding="utf-8")
         history = [{"id": item["id"], "status": item["status"], "idea": item.get("idea"),
-                    "score": item.get("search", {}).get("score"), "promoted": item.get("promoted", False)}
+                    "score": item.get("search", {}).get("score"), "promoted": item.get("promoted", False),
+                    "review": item.get("review"), "error": item.get("error")}
                    for item in self.state["cycles"] if item["id"] < cycle]
         payload = {"task": public_task, "cycle": cycle, "history": history,
                    "best_source": self._path(self.state["best"]["candidate"]).read_text(encoding="utf-8")}
@@ -351,6 +352,21 @@ class Campaign:
                 raise _IntegrityError("Agent process cleanup is uncertain; dispatch blocked") from exc
             raise
 
+    def _execution_policy(self):
+        if "research-context.json" not in self.state["artifacts"]:
+            return {}
+        policy = _load(self._path("research-context.json")).get("execution_policy", {})
+        if not isinstance(policy, dict) or type(policy.get("patience", 0)) is not int or policy.get("patience", 0) < 0:
+            raise ValueError("Invalid campaign execution policy")
+        return policy
+
+    def _evaluator_env(self):
+        # Keep credentials out of generated evaluator processes. This is not a sandbox.
+        if not self._execution_policy().get("clean_environment"):
+            return None
+        allowed = {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMPDIR", "TMP", "LANG", "LC_ALL"}
+        return {k: v for k, v in os.environ.items() if k.upper() in allowed} | {"PYTHONUTF8": "1"}
+
     def _evaluate(self, candidate, phase, label, cycle=None):
         evaluator = f"sources/{phase}_evaluator.py"
         results = []
@@ -364,7 +380,7 @@ class Campaign:
             try:
                 process = run_process([sys.executable, "-B", str(self._path(evaluator)), "--candidate",
                                        str(self._path(candidate)), "--seed", str(seed), "--output", str(output)],
-                                      folder, self.spec["timeout_seconds"])
+                                      folder, self.spec["timeout_seconds"], env=self._evaluator_env())
                 for name in ("stdout", "stderr"):
                     self._artifact(f"{relative}/{name}.log", process[name])
                 self._verify()
@@ -431,7 +447,11 @@ class Campaign:
                     self._save()
                 remaining = self.spec["budget"]["cycles"] - len(self.state["cycles"])
                 count = remaining if cycles is None else min(remaining, cycles)
+                patience = self._execution_policy().get("patience", 0)
                 for _ in range(count):
+                    if patience and len(self.state["cycles"]) - self.state["best"]["cycle"] >= patience:
+                        self.state["stop_reason"] = f"No promotion in the last {patience} cycles"
+                        break
                     self._enough(agent_calls=3, search_evaluations=len(self.spec["search_seeds"]))
                     if (self.directory / "STOP").exists():
                         raise _Stopped("STOP file prevents further execution")
@@ -473,7 +493,8 @@ class Campaign:
                     except Exception as exc:
                         cycle.update(status="failed", error=str(exc))
                         self._save()
-                self.state["status"] = "search_complete" if len(self.state["cycles"]) >= self.spec["budget"]["cycles"] else "paused"
+                finished = self.state.get("stop_reason") or len(self.state["cycles"]) >= self.spec["budget"]["cycles"]
+                self.state["status"] = "search_complete" if finished else "paused"
                 self._save()
             except (_Limited, _Stopped, _IntegrityError) as exc:
                 self.state.update(status="limited" if isinstance(exc, _Limited) else "stopped" if isinstance(exc, _Stopped) else "blocked", error=str(exc))

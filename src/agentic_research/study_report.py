@@ -64,6 +64,53 @@ def _stage(directory, documents, role, title, content):
     return f'<section><h2>{_text(title)}</h2>{body}<p class="subtle">{links}</p></section>'
 
 
+def _overview(state, directory):
+    """Keep the verdict and full panel close to the top of a screened study."""
+    artifacts = state.get("artifacts", {})
+    if "agenda/decision.json" not in artifacts:
+        return ""
+
+    def read(name):
+        return json.loads((directory / "agenda" / (name + ".json")).read_text(encoding="utf-8"))
+
+    decision, config, cards = read("decision"), read("config"), read("cards")
+    links = " · ".join(_local_link(directory, path, label) for path, label in (
+        ("manuscript.md", "Working draft"), ("agenda/cards.json", "Proposal cards"),
+        ("agenda/decision.json", "Selection record"), ("evidence.json", "Measurements"),
+    ) if path in artifacts)
+    result = [f'<nav>{links}</nav>']
+    for answer in state["documents"].get("synthesis", {}).get("answers", []):
+        verdict = _text(answer["verdict"].replace("_", " ").capitalize())
+        result.append(f'<aside><span class="eyebrow">Finding · {_text(answer["rq_id"])}</span>'
+                      f'<h2>{verdict}</h2><p>{_text(answer["answer"])}</p></aside>')
+    result.append('<section><h2>Research agenda</h2>' + _paragraph("Decision", decision["reason"]))
+    if not cards:
+        return "".join(result) + "</section>"
+    if config.get("design_note"):
+        result.append(_paragraph("Operator design note", config["design_note"]))
+    result.append(_paragraph("Judges", " / ".join(config["judges"])))
+    result.append('<p class="subtle">Separate votes with rotated labels. Repeated use of one model '
+                  'cannot establish independent agreement.</p>')
+    for card, row in zip(cards, decision["scores"], strict=True):
+        label = "Selected" if card["id"] == decision["selected"] else "Deferred"
+        expanded = " open" if label == "Selected" else ""
+        result.append(f'<details{expanded}><summary>{label} · {_text(row["id"])} · {row["votes"]}/3 approvals'
+                      f' · ranks {_text(row["ranks"])}</summary><h3>{_text(card["question"])}</h3>')
+        for key in ("importance", "gap", "mechanism", "alternative", "test", "consequence", "feasibility"):
+            result.append(_paragraph(key.capitalize(), card[key]))
+        result.append('<blockquote>' + _text(card["quote"]) + "</blockquote><p>Sources · "
+                      + _references("source", card["source_ids"]) + "</p></details>")
+    for index in (1, 2, 3):
+        name = f"judge-{index}"
+        vote = read(name + "-response")
+        first = read(name + "-request")["cards"][vote["ranking"][0]]
+        result.append(f'<details><summary>Judge {index} · objection and next test</summary>'
+                      + _paragraph("Top question", first["question"])
+                      + _paragraph("Objection", vote["objection"]) + _paragraph("Test", vote["test"])
+                      + "</details>")
+    return "".join(result) + "</section>"
+
+
 def render_study_report(study) -> Path:
     """Render accepted reasoning and retained observations; refuse changed evidence."""
     state = study.status()
@@ -145,6 +192,14 @@ def render_study_report(study) -> Path:
                              ("failure_rule", "Failure rule"), ("ablation", "Ablation"),
                              ("uncertainty", "Uncertainty")]:
             design_text += _paragraph(label, experiment[field])
+        if "task" in experiment:
+            prefix = f"experiments/{experiment['id']}/input/"
+            design_text += _paragraph("Budget", experiment["task"]["budget"])
+            design_text += "<p>" + " · ".join(
+                _local_link(directory, prefix + name, label)
+                for name, label in (("task.json", "Task"), ("baseline.py", "Baseline"),
+                                    ("search_evaluator.py", "Search evaluator"), ("final_evaluator.py", "Final evaluator"))
+            ) + "</p>"
         design_text += "<h4>Controls</h4>" + _items(experiment["controls"])
         design_text += "<h4>Confounders</h4>" + _items(experiment["confounders"]) + "</article>"
     design_text += "<h3>Design limitations</h3>" + _items(design.get("limitations", []))
@@ -235,17 +290,22 @@ h1{{font-size:clamp(30px,5vw,48px);line-height:1.15}}h2{{margin-top:40px;font-si
 h4{{margin-bottom:6px}}article{{padding:12px 0;border-bottom:1px solid var(--line)}}p,li{{overflow-wrap:anywhere}}
 a{{color:var(--accent)}}.subtle,footer{{color:var(--muted)}}.note{{background:#e4eee5;padding:18px 22px}}
 .eyebrow{{font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:var(--accent)}}
+body{{overflow-wrap:anywhere}}nav{{margin:18px 0 26px}}summary{{cursor:pointer;font-weight:600}}
+details{{padding:12px 0;border-bottom:1px solid var(--line)}}summary:hover{{color:var(--accent)}}
+aside{{background:var(--ink);color:white;padding:24px 28px}}aside .eyebrow{{color:#b9dfc7}}
+aside h2{{margin:6px 0}}aside p{{margin-bottom:0}}nav a{{font-weight:600}}
 blockquote{{margin-left:0;padding-left:20px;border-left:3px solid var(--line)}}footer{{margin-top:40px}}
 </style></head><body><main><header><span class="eyebrow">Agentic Research / study evidence</span>
 <h1>{_text(state["name"])}</h1><p>{_text(state["topic"])}</p>
 <p><b>Status:</b> {_text(state["status"])} · <b>Driver:</b> {_text(state.get("driver") or "not started")}</p>
-<p><b>Research calls:</b> {_text(state.get("used", {}).get("agent_calls", 0))} /
+<p><b>Study stages charged:</b> {_text(state.get("used", {}).get("agent_calls", 0))} /
 {_text(state.get("budget", {}).get("agent_calls", "unknown"))}. Child campaigns have independent budgets.</p></header>
+{_overview(state, directory)}
 <p class="note">This is an audited record of accepted stage outputs and configured evaluator observations.
 Structural validation checks references, coverage of planned tests, and retained artifact identity; it is
 not scientific validation. A reported verdict is the synthesis author's interpretation. Inspect limitations,
 failed tests, alternative explanations, and source coverage before relying on it.</p>
-{_paragraph("Study error", state.get("error") or "none recorded")}
+{_paragraph("Study error", state["error"]) if state.get("error") else ""}
 {''.join(sections)}<footer>{links}<p>Local trusted-process prototype. No secure isolation, research quality,
 novelty, generalization, model-provider compatibility, token cost, or monetary cost is inferred.</p></footer>
 </main></body></html>'''

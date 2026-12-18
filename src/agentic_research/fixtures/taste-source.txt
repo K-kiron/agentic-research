@@ -1,0 +1,15 @@
+Art Kanke (2026). rTaste: Do Research Agents Have Taste? Evaluating Early Stage Research Judgment.
+https://arxiv.org/abs/2610.40488
+https://github.com/ArtKanke/rTaste/tree/641f2c6d23ce50da59f57e1bb36220cc98d38146/data
+License for this data and the derived taste-data.txt: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Adaptation for Agentic Research. The author of rTaste did not participate in this replay.
+
+The released data contains 83 groups of five registered experiments on seven seed papers.
+The same papers were used across multiple model and harness conditions. Ranks and probability
+forecasts were recorded before execution. Research quality labels come from models.
+
+This note summarizes the data documentation. The bundled CSV projection retains paper ID, condition,
+registration order, proposer rank and event forecast. It sums the six judge ranks, treats missing
+events as misses and keeps the good label plus fractional auditor credit. Two derived indicators
+are the conjunctions of good and bno_2of3, and of sound and informative_2of3.
+The CSV is split by paper during design. Search and final evaluators each embed only their own rows.

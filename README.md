@@ -7,7 +7,7 @@
 
 <p align="center">
   <strong>A local research workflow with explicit contracts and traceable evidence.</strong><br>
-  Select questions, review a supplied corpus, design experiments, and inspect evidence-linked answers.
+  Compare questions, test a hypothesis against a baseline, and trace each answer to its evidence.
 </p>
 
 <p align="center">
@@ -28,31 +28,50 @@
 
 ---
 
-Agentic Research connects a **Study** research workflow to bounded **Campaign** experiments.
-A study records question selection, source-grounded literature review, gaps, expected
-contributions, hypotheses, experiment design, execution, and synthesis. Each experiment
-uses the existing campaign loop with its own baseline, evaluation protocol, and budget.
+Which experiment is worth running if you can afford only one? The **research**
+command starts with a topic and dated sources. A panel compares three questions
+and can decline them all. A **Study** checks the literature, states a falsifiable
+hypothesis and designs a test. Each **Campaign** searches within a budget, freezes
+its choice, then compares it with a baseline on separate final seeds.
 
-> **Prototype, with a working offline example.** The demo uses scripted agent decisions
-> and real evaluator processes. The study demo also uses explicitly synthetic source
-> notes. These fixtures demonstrate orchestration; live model integrations, literature
-> retrieval, novelty, and autonomous research quality have not been validated.
+> **Experimental.** Start offline to see a negative result. With your own model,
+> planning stops before executing generated Python by default. Read the
+> [pipeline guide](docs/pipeline.md) before enabling execution.
 
 ## Quickstart
 
 **Python 3.11+ · No model credentials · No runtime package dependencies**
 
-From a source checkout:
+Run these commands from a source checkout. Choose a fresh directory for each run.
 
 ```console
 python -m pip install -e .
-agentic-research study-demo --directory ../study-demo
+agentic-research research --demo --directory ../taste-run
+agentic-research study-audit ../taste-run
 ```
 
-Open **`../study-demo/study-report.html`** for the complete research narrative, question
-answers, contribution assessments, limitations, and links to final observations.
-`conclusion.json` retains the validated synthesis. Choose a new destination directory
-for each demo and keep generated runs outside the repository.
+Open **`../taste-run/study-report.html`** to inspect the ballots and the final
+comparison. The working draft **`../taste-run/manuscript.md`** links back to
+the evidence. The offline demo uses scripted decisions and real local Python
+evaluators to replay 415 archived rTaste experiments across seven papers.
+
+The strongest development rule picks the proposal most likely to meet its
+registered target. On three held-out papers, it finds a valuable, non-obvious
+experiment **8.59%** of the time versus **11.36%** for uniform choice. Change
+the objective to meeting the registered target and run again.
+
+```console
+agentic-research research --demo --objective event --directory ../taste-event
+```
+
+The same rule now scores **68.43% versus 45.40%**. These descriptive results use
+a small public archive and model judgments. See the [rTaste benchmark](docs/taste-benchmark.md)
+for the split, label definitions, data license and limitations.
+
+[Plan your own study](docs/pipeline.md) using a local brief or an arXiv abstract
+search and a chat model, Codex CLI or custom adapter. The original
+`agentic-research study-demo --directory ../study-demo` remains available as a
+smaller synthetic fixture.
 
 To inspect the original experiment loop on its own:
 
@@ -77,10 +96,10 @@ numerical fixture, not a claim of scientific discovery.
 
 ## The research loop
 
-The outer study asks whether a question is worth pursuing before creating experiments.
-It uses six structured research calls; the eight reasoning steps separate question
-importance from selection and expected contributions from hypotheses. Experiments
-execute between design and synthesis.
+A study tracks six stages. The `research` command expands the first stage into
+a proposal and three ballots. Each card must identify the decision at stake, the
+remaining gap, an alternative explanation, a discriminating test and what would
+change after a negative result. Experiments run between design and synthesis.
 
 <p align="center">
   <picture>
@@ -89,11 +108,9 @@ execute between design and synthesis.
   </picture>
 </p>
 
-The corpus comes from an operator or external adapter. Exact quote checks bind
-literature responses to supplied text; they do not perform live retrieval or verify a
-complete, current bibliography. Gap and synthesis validators check structure and
-traceability, while scientific judgment remains open to review.
-[Run your own study →](docs/research-workflow.md)
+Use a dated local corpus or retrieve arXiv abstracts. Exact quote checks
+bind responses to saved text. Coverage, interpretation and novelty still need
+review. [Inspect the selection rules and stopping conditions →](docs/pipeline.md)
 
 Within each experiment, the campaign keeps its original search and finalization boundary:
 
@@ -156,8 +173,8 @@ replayed. [Read the persistence contract →](docs/architecture.md#persistence-i
 
 ## Bring your own task
 
-For an outer study, supply a dated brief and local UTF-8 source corpus, then connect an
-adapter for the six research roles and the three experiment roles. The
+For the lower-level `study-*` commands, supply a dated brief and local UTF-8 source
+corpus, then connect an adapter for six research roles and three experiment roles. The
 [study workflow guide](docs/research-workflow.md) includes executable commands and the
 [protocol guide](docs/protocol.md#study-agent-interface) describes the additional roles.
 
@@ -206,11 +223,11 @@ a subprocess. Remove it explicitly when intending to continue a stopped search.
 | :--- | :--- |
 | Serial study stages and bounded campaign experiments | Parallel workers and multi-file candidate editing |
 | Question, gap, hypothesis, design, and synthesis contracts | Automatic proof of novelty, feasibility, or scientific validity |
-| Local source snapshots, exact quote checks, and coverage limits | Live literature retrieval or verified complete/current bibliographies |
+| Local sources, arXiv abstracts and exact quote checks | Comprehensive literature coverage or citation verification |
 | Self-contained Python evaluators and explicit seed lists | External dataset/dependency snapshots and GPU scheduling |
-| Persisted call/evaluation budgets and per-process timeouts | Token or dollar limits inside an external agent |
+| Call and evaluation budgets, timeouts and optional chat output caps | A total spending limit across providers and external tools |
 | Hash checks and a sealed final-selection phase | Container isolation, network restrictions, or hostile-code protection |
-| HTML study/campaign reports and observation-to-evidence links | Manuscript generation or research-quality guarantees |
+| HTML reports and an evidence-linked Markdown draft | Submission-ready papers or research-quality guarantees |
 
 **Run trusted, cooperative code only.** Agent commands and evaluators run with the host
 account's permissions. Final fields are omitted from agent requests, but the files remain
@@ -224,6 +241,11 @@ costs, and real model/provider trials are not part of the software checks.
 
 | Guide | Start here when you want to… |
 | :--- | :--- |
+| [Research pipeline](docs/pipeline.md) | Compare questions, inspect a plan, then resume the experiment. |
+| [Model driver](docs/model-driver.md) | Connect a chat endpoint and configure credentials. |
+| [Retrieval](docs/retrieval.md) | Search arXiv abstracts or curate a snapshot before model use. |
+| [rTaste benchmark](docs/taste-benchmark.md) | Reproduce the archived proposal-selection comparison. |
+| [Tool handoffs](docs/handoffs.md) | Import an IdeaSpark proposal, prepare an Arena deck or launch P-Accept. |
 | [Research workflow](docs/research-workflow.md) | Run a study from question selection to evidence-linked answers. |
 | [Architecture](docs/architecture.md) | Understand the state machine, recovery behavior, and trust boundary. |
 | [Task and agent protocol](docs/protocol.md) | Write an evaluator or connect an agent. |
@@ -253,6 +275,6 @@ for the commit you use.
 Inspired by [DutyLoop](https://github.com/K-kiron/dutyloop) and
 [The Agentic Scientist](https://arxiv.org/abs/2610.18933), with its
 [official open-source implementation](https://github.com/SakanaAI/AI-Scientist-v3).
-This is an independent implementation; no upstream code is vendored.
-
-[MIT License](LICENSE)
+See [pipeline influences and optional integrations](docs/pipeline.md#optional-tools).
+The code uses the [MIT License](LICENSE). The [derived rTaste data](docs/taste-benchmark.md#attribution-and-reproduction)
+uses CC BY 4.0.

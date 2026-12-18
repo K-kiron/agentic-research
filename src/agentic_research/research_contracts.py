@@ -16,12 +16,21 @@ STAGE_INSTRUCTIONS = {
                  "Evaluate importance and feasibility; decision is pursue or reject. Select exactly all pursue IDs. "
                  "An empty selection rejects the study. Do not claim established research quality.",
     "literature": "Return works [{source_id,role,method,findings,limitations,quote}], coverage, coverage_limits, "
-                  "search_queries. Role is foundational, recent or other; coverage is sufficient or insufficient. "
+                  "search_queries. Role is foundational, recent or other. Coverage asks ONLY if prior work "
+                  "is adequate to formulate a bounded hypothesis and design a test within the proposed scope. "
+                  "Choose sufficient when it supports the motivating premise, a meaningful comparator and "
+                  "an operational measure. Choose insufficient if one of those is missing or unsupported. "
+                  "A missing direct answer is a potential research gap for the next stage, never by itself a "
+                  "reason for insufficient coverage. Describe it in coverage_limits. "
                   "Use only supplied sources; quote exact nonempty source substrings. Explain corpus and search "
                   "limitations. Metadata is supplied provenance, not verified bibliography or exhaustive retrieval.",
     "gap": "Return decision (proceed, revise, stop), rationale and gaps "
            "[{id,rq_id,statement,source_ids,insufficiency,counterevidence}]. Reference selected questions and "
-           "accepted literature works. Proceed must cover every selected question. Discuss contrary evidence.",
+           "accepted literature works. Proceed must cover every selected question. Discuss contrary evidence. "
+           "This is a decision to DESIGN an experiment. It is not an endorsement of the hypothesis or a "
+           "deployment recommendation. Proceed if a meaningful open question can be tested with the given "
+           "resources. Revise if the question or inputs need changes before testing. Stop if the question is "
+           "already resolved or no useful test is possible. Explain any necessary change concretely.",
     "proposal": "Return hypotheses [{id,rq_id,gap_id,statement,mechanism,assumptions,alternatives,falsification,"
                 "contribution}]. Cover every selected question; match each gap's question. State expected "
                 "contributions and falsifiable mechanisms; these are proposals, not established results.",

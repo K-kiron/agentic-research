@@ -154,8 +154,38 @@ class Study:
             experiment["sources"].pop("final_evaluator", None)
         payload = {"topic": self.brief["topic"], "as_of": self.brief["as_of"], "sources": self._sources(),
                    "documents": documents, "instructions": STAGE_INSTRUCTIONS[role]}
+        if "agenda/decision.json" in self.state["artifacts"]:
+            cards = _load(self._path("agenda/cards.json"))
+            selected = _load(self._path("agenda/decision.json"))["selected"]
+            payload["selected_card"] = next(c for c in cards if c["id"] == selected)
+            config = _load(self._path("agenda/config.json"))
+            payload["constraints"] = config["limits"]
+            if role == "design" and "design_note" in config:
+                payload["design_note"] = config["design_note"]
+                payload["instructions"] += (
+                    " Apply the operator's design_note when implementing the planned comparison. "
+                    "Preserve all budget, evidence, interface and safety requirements."
+                )
         if role == "synthesis":
             payload["evidence"] = self.state["execution"]
+            if "constraints" in payload:
+                payload["search_summary"] = {}
+                for entry in self.state["execution"]["experiments"]:
+                    run = _load(self._path(entry["state"]["path"]))
+                    chosen = (run.get("final") or {}).get("selection") or {}
+                    baseline = run.get("baseline") or {}
+                    distinct = bool(chosen and chosen["sha256"] != baseline.get("sha256"))
+                    payload["search_summary"][entry["id"]] = {
+                        "distinct_candidate": distinct, "selected_cycle": chosen.get("cycle"),
+                        "stop_reason": run.get("stop_reason"),
+                        "cycles": [{"id": c["id"], "status": c["status"],
+                                    "hypothesis": c.get("idea", {}).get("hypothesis"),
+                                    "review": c.get("review", {}).get("rationale")} for c in run["cycles"]],
+                    }
+                payload["instructions"] += (
+                    " Search history is exploratory. If any distinct_candidate is false or any test is invalid,"
+                    " return inconclusive with unresolved contributions. Never use a self-comparison as evidence."
+                )
         return payload
 
     def _call(self, driver, role):
@@ -180,6 +210,14 @@ class Study:
             self._save()
             result = validate_stage(role, response, self.state["documents"], self._sources(),
                                     self.state["execution"])
+            if role == "design" and "constraints" in payload:
+                from .pipeline import check_workload
+                check_workload(result, payload["constraints"])
+            if role == "synthesis" and any(not v["distinct_candidate"]
+                                           for v in payload.get("search_summary", {}).values()):
+                if (any(a["verdict"] != "inconclusive" for a in result["answers"]) or
+                        any(c["status"] != "unresolved" for c in result["contributions"])):
+                    raise ValueError("A baseline self-comparison cannot support a decisive research finding")
             self.state["documents"][role] = deepcopy(result)
             self.state["pending"] = None
             self._save()
@@ -250,10 +288,17 @@ class Study:
         hypothesis_ids = set(experiment["hypothesis_ids"])
         hypotheses = [h for h in documents["proposal"]["hypotheses"] if h["id"] in hypothesis_ids]
         rq_ids = {h["rq_id"] for h in hypotheses}
-        return {"questions": [q for q in documents["questions"]["candidates"] if q["id"] in rq_ids],
+        context = {"questions": [q for q in documents["questions"]["candidates"] if q["id"] in rq_ids],
                 "hypotheses": hypotheses,
                 "experiment": {key: value for key, value in experiment.items() if key not in {"task", "sources"}},
                 "instruction": "Implement candidates within this frozen research design; retain negative evidence."}
+
+        if "agenda/config.json" in self.state["artifacts"]:
+            context["execution_policy"] = {
+                "clean_environment": True,
+                "patience": _load(self._path("agenda/config.json"))["limits"]["patience"],
+            }
+        return context
 
     def _capture(self, experiment, campaign):
         with _lock(campaign.directory):

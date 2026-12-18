@@ -107,7 +107,8 @@ Do not emit markdown fences or surrounding commentary. Role response shapes:
 
 Review runs as a fresh invocation. Different reviewer models are optional; separate
 calls alone do not establish independent scientific judgment. An adapter can route
-`review` to a different configured backend. No native model integration is bundled.
+`review` to a different configured backend. For built-in model support, use the
+[research command](pipeline.md) with a [chat endpoint](model-driver.md) or Codex CLI.
 The command may use its existing environment, but never put credentials in task JSON,
 candidate sources, command arguments, logs or committed examples.
 
