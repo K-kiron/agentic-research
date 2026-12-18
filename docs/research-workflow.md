@@ -55,8 +55,8 @@ credentials. `published` can be unknown; other dates use `YYYY-MM-DD`.
 Source dates cannot exceed `as_of`, and publication cannot follow access.
 An empty corpus is accepted at initialization but cannot support sufficient literature.
 
-An operator or external adapter supplies the corpus. This version does not perform
-web retrieval, resolve citations, or verify source identities or dates. Exact quote
+For the study commands, supply the corpus yourself or use the [retrieval CLI](retrieval.md).
+The harness does not resolve citations or verify source identities or dates. Exact quote
 validation proves that a quoted passage occurs in the supplied text. It does not
 validate the interpretation or establish comprehensive, current coverage. Record
 coverage limits even when the literature stage reports `sufficient`.

@@ -120,7 +120,7 @@ class _WindowsJob:
                 self.handle = None
 
 
-def run_process(argv: list[str], cwd: Path, timeout: float, stdin: str | None = None):
+def run_process(argv: list[str], cwd: Path, timeout: float, stdin: str | None = None, *, env=None):
     """Return bounded text output; throw TimeoutError or an execution/capture error.
 
     Each output stream is capped at 1 MiB. Exceeding the cap fails the invocation.
@@ -139,7 +139,7 @@ def run_process(argv: list[str], cwd: Path, timeout: float, stdin: str | None = 
     started = time.monotonic()
     timed_out = False
     try:
-        options = {"cwd": str(cwd), "shell": False, "stdin": subprocess.PIPE,
+        options = {"cwd": str(cwd), "env": env, "shell": False, "stdin": subprocess.PIPE,
                    "stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
         if os.name == "nt":
             job = _WindowsJob()

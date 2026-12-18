@@ -16,7 +16,12 @@ STAGE_INSTRUCTIONS = {
                  "Evaluate importance and feasibility; decision is pursue or reject. Select exactly all pursue IDs. "
                  "An empty selection rejects the study. Do not claim established research quality.",
     "literature": "Return works [{source_id,role,method,findings,limitations,quote}], coverage, coverage_limits, "
-                  "search_queries. Role is foundational, recent or other; coverage is sufficient or insufficient. "
+                  "search_queries. Role is foundational, recent or other. Coverage asks ONLY if prior work "
+                  "is adequate to formulate a bounded hypothesis and design a test within the proposed scope. "
+                  "Choose sufficient when it supports the motivating premise, a meaningful comparator and "
+                  "an operational measure. Choose insufficient if one of those is missing or unsupported. "
+                  "A missing direct answer is a potential research gap for the next stage, never by itself a "
+                  "reason for insufficient coverage. Describe it in coverage_limits. "
                   "Use only supplied sources; quote exact nonempty source substrings. Explain corpus and search "
                   "limitations. Metadata is supplied provenance, not verified bibliography or exhaustive retrieval.",
     "gap": "Return decision (proceed, revise, stop), rationale and gaps "

@@ -11,11 +11,15 @@ from .core import Campaign
 from .demo import run_demo
 from .drivers import CommandDriver
 from .report import render_report
+from .handoffs import register_handoffs, handle_handoff
+from .research_cli import register_research, handle_research
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="agentic-research")
     sub = parser.add_subparsers(dest="command", required=True)
+    register_research(sub)
+    register_handoffs(sub)
     demo = sub.add_parser("demo", help="run the bundled offline scripted experiment")
     demo.add_argument("--directory", required=True, type=Path, help="new directory outside your source repository")
     init = sub.add_parser("init", help="validate and snapshot a task without executing it")
@@ -46,6 +50,10 @@ def main(argv=None):
             command.add_argument("--cycles", type=int, help="maximum additional cycles for this invocation")
     args = parser.parse_args(argv)
     try:
+        if args.command in {"research", "taste-demo"}:
+            return handle_research(args)
+        if args.command == "handoff":
+            return handle_handoff(args)
         if args.command.startswith("study-"):
             return _study_command(args, parser)
         if args.command == "demo":

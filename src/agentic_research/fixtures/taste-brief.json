@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "rTaste selector replay",
+  "topic": "Selecting one experiment from five on a fixed historical record. A scripted retrospective study with model-provided labels, no new inference and no prospective claim.",
+  "as_of": "2026-12-18",
+  "sources": [{
+    "id": "rtaste",
+    "title": "Art Kanke, rTaste (2026). Local adaptation of the dataset documentation, CC BY 4.0.",
+    "url": "https://github.com/ArtKanke/rTaste/tree/641f2c6d23ce50da59f57e1bb36220cc98d38146/data",
+    "published": null,
+    "accessed": "2026-12-18",
+    "path": "taste-source.txt"
+  }],
+  "budget": {"agent_calls": 6}
+}
