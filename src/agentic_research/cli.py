@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 from .core import Campaign
+from .ideate import handle_ideate, register_ideate
+from .taste_trial import handle_trial, register_trial
 from .demo import run_demo
 from .drivers import CommandDriver
 from .report import render_report
@@ -19,6 +21,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="agentic-research")
     sub = parser.add_subparsers(dest="command", required=True)
     register_research(sub)
+    register_ideate(sub)
+    register_trial(sub)
     register_handoffs(sub)
     demo = sub.add_parser("demo", help="run the bundled offline scripted experiment")
     demo.add_argument("--directory", required=True, type=Path, help="new directory outside your source repository")
@@ -50,6 +54,10 @@ def main(argv=None):
             command.add_argument("--cycles", type=int, help="maximum additional cycles for this invocation")
     args = parser.parse_args(argv)
     try:
+        if args.command == "ideate":
+            return handle_ideate(args)
+        if args.command == "taste-ablation":
+            return handle_trial(args)
         if args.command in {"research", "taste-demo"}:
             return handle_research(args)
         if args.command == "handoff":

@@ -1,0 +1,94 @@
+{
+  "peers": [
+    {
+      "id": "P1",
+      "title": "Beta calibration: a well-founded and easily implemented improvement on logistic calibration for binary classifiers",
+      "venue": "AISTATS",
+      "year": 2017,
+      "proof": "https://proceedings.mlr.press/v54/kull17a.html",
+      "url": "https://proceedings.mlr.press/v54/kull17a.html",
+      "abstract": "With few calibration examples, flexible isotonic regression can overfit. A standard logistic mapping imposes stronger assumptions and can worsen predictions when the class-specific score distributions are skewed. This paper derives a richer mapping from beta distributions that can also preserve already calibrated predictions. Its fitting procedure is comparable in complexity to logistic calibration. The authors demonstrate improvements over logistic calibration for naive Bayes and boosting classifiers. The binary formulation leaves extensions to more classes and other score distributions to be tested separately.",
+      "match": "A directly comparable small-sample recalibration method for classical probabilistic classifiers.",
+      "verified_main": true
+    },
+    {
+      "id": "P2",
+      "title": "Distribution-Free Calibration Guarantees for Histogram Binning without Sample Splitting",
+      "venue": "ICML",
+      "year": 2021,
+      "proof": "https://proceedings.mlr.press/v139/gupta21b.html",
+      "url": "https://proceedings.mlr.press/v139/gupta21b.html",
+      "abstract": "Histogram calibration usually groups predictions into bins containing similar numbers of examples. Reserving separate subsets for choosing boundaries and estimating event frequencies reduces the data available to each step. The authors demonstrate the practical cost of that split on credit default data and derive distribution-free guarantees when the two steps reuse observations. Their argument uses the structure of order statistics. They offer guidance on choosing the bin count and introduce plots that disclose details obscured by a single calibration estimate.",
+      "match": "Addresses limited calibration data and the effect of reusing observations in a tabular application.",
+      "verified_main": true
+    },
+    {
+      "id": "P3",
+      "title": "On Calibration of Modern Neural Networks",
+      "venue": "ICML",
+      "year": 2017,
+      "proof": "https://proceedings.mlr.press/v70/guo17a.html",
+      "url": "https://proceedings.mlr.press/v70/guo17a.html",
+      "abstract": "A modern neural classifier can be accurate while overstating the likelihood that a prediction is correct. The authors investigate how network depth, width, regularization and batch normalization relate to this discrepancy. They compare several ways to adjust probabilities after fitting the classifier on image and document tasks. A single learned temperature applied to logits performs well on most of the tested datasets. The result supports a low-complexity baseline, while its transfer to small tabular tasks remains an empirical question.",
+      "match": "Introduces a widely used low-parameter alternative that can be tested when calibration labels are scarce.",
+      "verified_main": true
+    },
+    {
+      "id": "P4",
+      "title": "Non-Parametric Calibration for Classification",
+      "venue": "AISTATS",
+      "year": 2020,
+      "proof": "https://proceedings.mlr.press/v108/wenger20a.html",
+      "url": "https://proceedings.mlr.press/v108/wenger20a.html",
+      "abstract": "A model can provide accurate labels and still give misleading estimates of predictive uncertainty. The proposed recalibration method uses a latent Gaussian process to learn a flexible adjustment for a multiclass classifier's confidence scores. The authors analyze how overconfidence and underconfidence relate to calibration and evaluate the method with multiple classifiers and benchmarks. They also explore active learning. Its general interface makes the approach relevant beyond neural networks, although its statistical and computational costs under very limited calibration data require separate evaluation.",
+      "match": "A flexible multiclass recalibration alternative with a classifier-independent input interface.",
+      "verified_main": true
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "title": "Evaluating model calibration in classification",
+      "venue": "AISTATS",
+      "year": 2019,
+      "proof": "https://proceedings.mlr.press/v89/vaicenavicius19a.html",
+      "url": "https://proceedings.mlr.press/v89/vaicenavicius19a.html",
+      "abstract": "A probabilistic prediction should describe how frequently classes actually occur among cases receiving similar probability assignments. The authors develop a probability-theoretic framework for assessing this relationship and use it to clarify what existing evaluation techniques measure. They also propose ways to quantify and visualize deviations, including multidimensional reliability diagrams. This distinction matters when successful calibration of the predicted class alone could conceal errors across the remaining classes. The choice of diagnostic determines what evidence can support a reliability claim.",
+      "match": "Helps separate confidence calibration from calibration of the full predictive distribution.",
+      "verified_main": true
+    },
+    {
+      "id": "S2",
+      "title": "Mitigating Bias in Calibration Error Estimation",
+      "venue": "AISTATS",
+      "year": 2022,
+      "proof": "https://proceedings.mlr.press/v151/roelofs22a.html",
+      "url": "https://proceedings.mlr.press/v151/roelofs22a.html",
+      "abstract": "Empirical calibration error depends on the grouping of confidence scores and the number of observations available for evaluation. The authors study estimator bias using synthetic model outputs that reproduce properties of neural predictions. Bins of similar size show less bias than equal-width bins in their experiments. They identify a debiased estimator and a method that chooses a fine partition while preserving monotonicity as useful alternatives. Their findings highlight that an apparent gain from recalibration can depend on the estimator used to detect it.",
+      "match": "Identifies a finite-sample measurement problem in comparing calibration procedures.",
+      "verified_main": true
+    },
+    {
+      "id": "S3",
+      "title": "Consistent and Asymptotically Unbiased Estimation of Proper Calibration Errors",
+      "venue": "AISTATS",
+      "year": 2024,
+      "proof": "https://proceedings.mlr.press/v238/popordanoska24a.html",
+      "url": "https://proceedings.mlr.press/v238/popordanoska24a.html",
+      "abstract": "A proper scoring rule can be separated into a component measuring calibration and another measuring refinement. The authors propose estimators for both components and establish consistency and asymptotic unbiasedness. They derive a calibration error associated with cross-entropy and study how refinement relates to information loss. Empirical results suggest that the preferred probability adjustment depends on which calibration discrepancy is being optimized. Asymptotic properties alone do not determine whether estimates will reliably distinguish methods on a small evaluation set.",
+      "match": "Motivates checking the sensitivity of a method comparison to the target probability score.",
+      "verified_main": true
+    },
+    {
+      "id": "S4",
+      "title": "PAC-Bayes Analysis for Recalibration in Classification",
+      "venue": "ICML",
+      "year": 2025,
+      "proof": "https://proceedings.mlr.press/v267/fujisawa25a.html",
+      "url": "https://proceedings.mlr.press/v267/fujisawa25a.html",
+      "abstract": "Theoretical understanding of how well calibration estimates generalize is limited for multiclass predictions and for many parametric recalibration algorithms. The authors apply a probabilistic generalization framework to calibration error and derive an upper bound that can serve as an optimization target. They use the bound to construct a recalibration procedure and report improvements to Gaussian process approaches across benchmark datasets and models. Evaluating whether this extra complexity helps in a low-data setting requires a comparison against simpler recalibration strategies.",
+      "match": "Connects choice of recalibration algorithm to generalization beyond the calibration sample.",
+      "verified_main": true
+    }
+  ]
+}

@@ -75,3 +75,10 @@ requests and decoded role results, so keep run directories private.
 The binding fingerprints the model ID, URL, credential variable name,
 timeout, proxy flag, token limit and adapter version. Model weights and provider behavior can change.
 Offline tests use a simulated transport and verify the workflow plumbing.
+
+## Design timeouts
+
+For chat designs the adapter supplies a 10-second timeout per evaluator when
+the model omits `task.timeout_seconds`. An explicit timeout still has to pass
+the contract and workload limit. The adapter never retries a blocked Study
+automatically. Inspect generated code before allowing any execution.

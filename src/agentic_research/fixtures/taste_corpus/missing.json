@@ -1,0 +1,94 @@
+{
+  "peers": [
+    {
+      "title": "A primer on linear classification with missing data",
+      "venue": "AISTATS",
+      "year": 2025,
+      "proof": "https://proceedings.mlr.press/v258/lobo25a.html",
+      "url": "https://proceedings.mlr.press/v258/lobo25a.html",
+      "abstract": "A classifier trained on complete observations may behave differently once some predictors become unavailable. The authors compare filling in missing entries before prediction with estimating a separate model for each observed pattern. They analyze the perceptron, logistic regression and linear discriminant analysis, primarily under random deletion. Both approaches can misspecify logistic models. Pattern-specific discriminant analysis admits finite-sample risk bounds, including extensions to high dimensions and nonrandom missingness. This analysis highlights the importance of the classifier family when choosing how to handle incomplete inputs.",
+      "verified_main": true,
+      "id": "P1",
+      "match": "Direct comparison of imputation and prediction strategies for classifiers with incomplete feature vectors."
+    },
+    {
+      "title": "Prediction models that learn to avoid missing values",
+      "venue": "ICML",
+      "year": 2025,
+      "proof": "https://proceedings.mlr.press/v267/stempfle25a.html",
+      "url": "https://proceedings.mlr.press/v267/stempfle25a.html",
+      "abstract": "Filling missing entries or adding binary indicators can make predictions hard to interpret. The authors modify the objectives of sparse linear and tree-based learners to discourage reliance on values that are likely to be unavailable at prediction time. Trees can adapt this penalty to the observed context. Across real datasets, these models reduce reliance on missing inputs while retaining performance comparable with unregularized alternatives. Their central benefit concerns what information predictions require. An improvement in accuracy alone would capture only part of that benefit.",
+      "verified_main": true,
+      "id": "P2",
+      "match": "Directly evaluates prediction under test-time missingness and provides an alternative to imputation or mask indicators."
+    },
+    {
+      "title": "Online and Batch Learning Algorithms for Data with Missing Features",
+      "venue": "UAI",
+      "year": 2011,
+      "proof": "https://proceedings.mlr.press/r9/rostamizadeh11a.html",
+      "url": "https://proceedings.mlr.press/r9/rostamizadeh11a.html",
+      "abstract": "The authors explore how classifiers can adapt to the particular features observed for each example. In an online formulation, the benchmark hypothesis can change with the available subset. In the batch formulation, a convex relaxation allows the learner to estimate a feature completion rule and classifier together. The paper supplies regret analysis for the online case and a complexity analysis for independent batch samples. Experiments on several UCI datasets favor the proposed techniques over their baselines, leaving open how well they transfer to other missingness mechanisms.",
+      "verified_main": true,
+      "id": "P3",
+      "match": "Provides a supervised alternative to fitting an imputer and classifier separately, with tabular benchmark experiments."
+    },
+    {
+      "title": "Classification with Low Rank and Missing Data",
+      "venue": "ICML",
+      "year": 2015,
+      "proof": "https://proceedings.mlr.press/v37/hazan15.html",
+      "url": "https://proceedings.mlr.press/v37/hazan15.html",
+      "abstract": "The paper asks when a predictor can recover the performance of a classifier that observes every feature, even though entries are missing. The central assumption is that complete examples lie in a low-dimensional linear space. The authors sidestep direct recovery of that space by allowing a richer prediction class and provide an efficient method with a guarantee relative to the best joint subspace and linear classifier. The analysis also discusses kernels. A dataset with weak or absent low-rank structure may offer less opportunity for this type of recovery.",
+      "verified_main": true,
+      "id": "P4",
+      "match": "Tests how recoverable structure in partially observed features affects classification against a full-information comparator."
+    }
+  ],
+  "sources": [
+    {
+      "title": "Missing Data Imputation using Optimal Transport",
+      "venue": "ICML",
+      "year": 2020,
+      "proof": "https://proceedings.mlr.press/v119/muzellec20a.html",
+      "url": "https://proceedings.mlr.press/v119/muzellec20a.html",
+      "abstract": "The authors treat agreement between random batches as a way to guide the filling of missing entries. An optimal transport distance measures how closely two completed batches resemble one another. Optimizing that distance yields methods that can work with or without parametric distribution assumptions. Experiments on UCI datasets examine several mechanisms for hiding values and report competitive imputation quality even when many entries are absent. Since the main objective is completion, a separate prediction experiment is needed to assess whether the reconstructed values preserve the information needed for classification.",
+      "verified_main": true,
+      "id": "S1",
+      "match": "Offers a distribution-based imputation baseline whose reconstruction objective can be contrasted with downstream accuracy."
+    },
+    {
+      "title": "Linear predictor on linearly-generated data with missing values: non consistency and solutions",
+      "venue": "AISTATS",
+      "year": 2020,
+      "proof": "https://proceedings.mlr.press/v108/morvan20a.html",
+      "url": "https://proceedings.mlr.press/v108/morvan20a.html",
+      "abstract": "Even if an outcome depends linearly on the complete features, the best predictor after some features disappear can be nonlinear. For Gaussian inputs the authors describe interactions between the observed values and combinations of missingness indicators. They study a simpler approximation, derive generalization bounds and identify conditions under which sample size changes the preferred model. They also analyze the potential of neural networks using rectified linear units. These results motivate testing interactions in limited data, although a linear response model does not directly establish classification performance.",
+      "verified_main": true,
+      "id": "S2",
+      "match": "Explains when a missingness indicator may need interactions with observed features, using a linear response model."
+    },
+    {
+      "title": "Near-optimal rate of consistency for linear models with missing values",
+      "venue": "ICML",
+      "year": 2022,
+      "proof": "https://proceedings.mlr.press/v162/ayme22a.html",
+      "url": "https://proceedings.mlr.press/v162/ayme22a.html",
+      "abstract": "Estimating a different prediction rule for every missingness pattern can create exponentially many small estimation problems. The authors study this difficulty in linear prediction. They first derive an excess-risk bound for an estimator based on least squares and identify its adverse dependence on dimension. They then use the distribution of missingness to construct an adaptive method with a minimax guarantee under their assumptions. Numerical results illustrate the benefit. The setting offers a reason to inspect rare patterns separately in a classification study, although its theory addresses a different loss.",
+      "verified_main": true,
+      "id": "S3",
+      "match": "Motivates accounting for how frequently missingness patterns occur when data for each pattern are sparse."
+    },
+    {
+      "title": "Density Ratio Estimation and Neyman Pearson Classification with Missing Data",
+      "venue": "AISTATS",
+      "year": 2023,
+      "proof": "https://proceedings.mlr.press/v206/givens23a.html",
+      "url": "https://proceedings.mlr.press/v206/givens23a.html",
+      "abstract": "Missingness that depends on unobserved values can bias conventional estimators of a ratio between two probability densities. This work adapts a density-ratio procedure to recover consistency in that setting and studies finite-sample error as the amount of missing information varies. It also builds a classifier designed to constrain the probability of a false positive while maintaining power. Experiments use simulated examples and real records with artificially removed entries. The guarantees concern a specified error-control objective, which can differ from the usual goal of maximizing overall classification accuracy.",
+      "verified_main": true,
+      "id": "S4",
+      "match": "Addresses informative missingness and shows why average classification accuracy can miss false-positive control failures."
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "peers": [
+    {
+      "title": "Optimal sampling in unbiased active learning",
+      "venue": "AISTATS",
+      "year": 2020,
+      "proof": "https://proceedings.mlr.press/v108/imberg20a.html",
+      "url": "https://proceedings.mlr.press/v108/imberg20a.html",
+      "abstract": "A pool-based learner can favor examples with highly uncertain labels while keeping its training objective unbiased. This study asks whether that sampling distribution actually produces the most accurate predictions. The authors derive acquisition schemes aimed at minimizing predictive error and compare them against alternatives on several benchmarks. In some datasets, ordinary random selection outperforms both randomized and deterministic forms of uncertainty sampling. The focus on unbiased learning matters when transferring the findings to a classifier that treats all queried points as equally representative.",
+      "verified_main": true,
+      "id": "P1",
+      "match": "Examines how acquisition probabilities influence classification performance in an unlabeled pool, including direct comparisons with uniform sampling."
+    },
+    {
+      "title": "Improved Algorithms for Agnostic Pool-based Active Classification",
+      "venue": "ICML",
+      "year": 2021,
+      "proof": "https://proceedings.mlr.press/v139/katz-samuels21a.html",
+      "url": "https://proceedings.mlr.press/v139/katz-samuels21a.html",
+      "abstract": "For binary classification, many active learners draw uniformly from the examples on which current hypotheses disagree. The authors instead use experimental design to choose a distribution over the unlabeled pool. They derive sample requirements that improve on standard disagreement-based guarantees in particular problem instances. The sampling rule avoids a parameter governing how aggressively the learner queries. The computational argument assumes access to an empirical risk minimization oracle. The evaluations involve image classifiers, so the gains on small structured datasets remain an empirical question.",
+      "verified_main": true,
+      "id": "P2",
+      "match": "Addresses binary pool-based acquisition without assuming a perfect classifier, with explicit label-complexity comparisons."
+    },
+    {
+      "title": "Achieving Minimax Rates in Pool-Based Batch Active Learning",
+      "venue": "ICML",
+      "year": 2022,
+      "proof": "https://proceedings.mlr.press/v162/gentile22a.html",
+      "url": "https://proceedings.mlr.press/v162/gentile22a.html",
+      "abstract": "Requesting several labels at once reduces the number of interactions with an annotator, but each query is chosen without seeing the answers to its batch companions. The authors analyze a staged greedy approach that balances how much information each example offers against how different it is from the rest of the batch. For a pool available in advance they establish worst-case rates under specified statistical assumptions with mild dependence on batch size. These guarantees leave open how useful the trade-off is at a particular small label budget.",
+      "verified_main": true,
+      "id": "P3",
+      "match": "Provides an explicit strategy for allocating labels to a batch when informativeness and diversity may conflict."
+    },
+    {
+      "title": "Active Learning on a Budget: Opposite Strategies Suit High and Low Budgets",
+      "venue": "ICML",
+      "year": 2022,
+      "proof": "https://proceedings.mlr.press/v162/hacohen22a.html",
+      "url": "https://proceedings.mlr.press/v162/hacohen22a.html",
+      "abstract": "The most useful examples to label may depend on how much annotation the learner can afford. A theoretical analysis suggests prioritizing typical examples when labels are scarce and less representative examples when many labels are available. The authors develop a clustering strategy aimed at the low-budget regime and report gains across image classification experiments in supervised and semi-supervised settings. Their findings motivate inspecting performance at multiple budgets. The image representation used for clustering may behave differently from distances between standardized tabular examples.",
+      "verified_main": true,
+      "id": "P4",
+      "match": "Directly examines how a small acquisition budget changes the choice between typical cases and unusual or uncertain examples."
+    }
+  ],
+  "sources": [
+    {
+      "title": "Convergence of Uncertainty Sampling for Active Learning",
+      "venue": "ICML",
+      "year": 2022,
+      "proof": "https://proceedings.mlr.press/v162/raj22a.html",
+      "url": "https://proceedings.mlr.press/v162/raj22a.html",
+      "abstract": "Estimating uncertainty is a design choice in active learning, especially when a classifier must distinguish more than two categories. The authors introduce a computationally efficient uncertainty estimator for binary prediction and extend it to multiclass tasks. They derive finite-sample convergence results for the associated sampling algorithm when the classes are linearly separable, then extend the analysis to situations with noisy labels. The theoretical results focus on the proposed estimator and its learning rule. An experiment with other uncertainty scores needs to measure their effects directly.",
+      "verified_main": true,
+      "id": "S1",
+      "match": "Provides formal support for investigating how a classifier's uncertainty measure affects acquisition under noisy and separable labels."
+    },
+    {
+      "title": "Constants Matter: The Performance Gains of Active Learning",
+      "venue": "ICML",
+      "year": 2022,
+      "proof": "https://proceedings.mlr.press/v162/mussmann22a.html",
+      "url": "https://proceedings.mlr.press/v162/mussmann22a.html",
+      "abstract": "The paper examines when adaptive labeling improves on uniform random acquisition. For correctly specified logistic regression with inputs uniformly distributed on a sphere, upper and lower bounds yield the same inverse dependence on label count for the expected excess error of both methods. A variant of uncertainty sampling can still improve the leading factor in a way related to irreducible error. These results motivate reporting finite-budget gains. Applying the theory to arbitrary feature distributions or misspecified classifiers requires care.",
+      "verified_main": true,
+      "id": "S2",
+      "match": "Explains why comparing actual performance at a matched label budget can reveal gains invisible in asymptotic analyses."
+    },
+    {
+      "title": "Discover-Then-Rank Unlabeled Support Vectors in the Dual Space for Multi-Class Active Learning",
+      "venue": "ICML",
+      "year": 2023,
+      "proof": "https://proceedings.mlr.press/v202/yu23d.html",
+      "url": "https://proceedings.mlr.press/v202/yu23d.html",
+      "abstract": "The authors identify unlabeled examples that could become support vectors for a kernel classifier. Bounds on changes in hinge loss motivate two acquisition rules based on evidence for each class. An early phase seeks regions where all classes have little support. A later phase targets disagreement near the current decision boundary. The algorithm changes phases automatically and reports improvements on several real datasets. The geometric argument relies on a particular margin-based model, so a shift from exploration to exploitation under other classifiers needs its own evaluation.",
+      "verified_main": true,
+      "id": "S3",
+      "match": "Motivates comparing coverage of unexplored regions with sampling near the decision boundary during multiclass acquisition."
+    },
+    {
+      "title": "Making Better Use of Unlabelled Data in Bayesian Active Learning",
+      "venue": "AISTATS",
+      "year": 2024,
+      "proof": "https://proceedings.mlr.press/v238/bickford-smith24a.html",
+      "url": "https://proceedings.mlr.press/v238/bickford-smith24a.html",
+      "abstract": "The authors argue that a model trained only on queried labels can ignore structure in the rest of the pool and make poor acquisition decisions. They introduce a semi-supervised framework for Bayesian active learning that uses unlabeled observations to help learn the model. In their experiments this combination improves on conventional Bayesian active learning and on a semi-supervised model receiving randomly selected labels. The result highlights the interaction between model training and acquisition. Comparing query rules while fixing a different learner isolates a narrower effect.",
+      "verified_main": true,
+      "id": "S4",
+      "match": "Highlights confounding between the representation of unlabeled examples and the query policy used to select them."
+    }
+  ]
+}
