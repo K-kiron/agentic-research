@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agentic-research"
-version = "0.3.0"
+version = "0.4.0"
 description = "A local experimental research loop with explicit contracts and traceable evidence"
 requires-python = ">=3.11"
 readme = "README.md"
@@ -13,6 +13,7 @@ authors = [{name = "Wenhao XU"}]
 dependencies = []
 
 [project.optional-dependencies]
+taste = ["numpy>=1.24", "scipy>=1.10", "scikit-learn>=1.4", "threadpoolctl>=3.1"]
 dev = ["pytest>=8", "ruff>=0.9", "build>=1"]
 
 [project.scripts]
@@ -22,7 +23,7 @@ agentic-research = "agentic_research.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-agentic_research = ["fixtures/*.py", "fixtures/*.json", "fixtures/*.txt"]
+agentic_research = ["fixtures/*.py", "fixtures/*.json", "fixtures/*.txt", "fixtures/taste_corpus/*.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

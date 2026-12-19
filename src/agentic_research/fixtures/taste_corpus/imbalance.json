@@ -1,0 +1,94 @@
+{
+  "peers": [
+    {
+      "id": "P1",
+      "title": "Latent Score-Based Reweighting for Robust Classification on Imbalanced Tabular Data",
+      "venue": "ICML",
+      "year": 2025,
+      "proof": "https://proceedings.mlr.press/v267/tong25c.html",
+      "url": "https://proceedings.mlr.press/v267/tong25c.html",
+      "abstract": "A classifier with strong average performance can fail on regions of tabular data poorly represented in training. The authors estimate local underrepresentation from similarities between neighboring score vectors learned from the joint distribution of inputs and labels. They increase the influence of examples from sparse regions without requiring predefined group labels. Experiments on tabular datasets under distribution shifts show improved robustness. Sparse regions can occur within either class, so this method addresses a broader form of imbalance than class counts alone.",
+      "match": "Provides a tabular reweighting strategy that can distinguish minority examples from sparse regions within a class.",
+      "verified_main": true
+    },
+    {
+      "id": "P2",
+      "title": "Balancing the Scales: A Theoretical and Algorithmic Framework for Learning from Imbalanced Data",
+      "venue": "ICML",
+      "year": 2025,
+      "proof": "https://proceedings.mlr.press/v267/cortes25a.html",
+      "url": "https://proceedings.mlr.press/v267/cortes25a.html",
+      "abstract": "Long-tailed class frequencies can leave underrepresented categories poorly learned even after resampling or changes to the cost function. The authors develop a margin loss for binary and multiclass imbalance and analyze its consistency relative to a hypothesis class. They derive generalization guarantees using a measure of model complexity that accounts for class differences. This analysis leads to learning procedures that incorporate confidence margins, with empirical comparisons to existing methods. Their applicability depends on the decision objective and hypothesis class selected.",
+      "match": "Provides a theoretically motivated margin-based alternative to simple class weighting or sampling.",
+      "verified_main": true
+    },
+    {
+      "id": "P3",
+      "title": "Beyond the ROC Curve: Classification Trees Using Cost-Optimal Curves, with Application to Imbalanced Datasets",
+      "venue": "ICML",
+      "year": 2024,
+      "proof": "https://proceedings.mlr.press/v235/gabidolla24a.html",
+      "url": "https://proceedings.mlr.press/v235/gabidolla24a.html",
+      "abstract": "In an imbalanced binary problem, a decision maker may care primarily about reducing missed positives while keeping false alarms below a specified limit. This paper links that constrained objective to weighted classification error and trains oblique decision trees directly for the resulting costs. An iterative procedure updates parameters across the tree while monotonically decreasing the weighted loss. Experiments report improvements over threshold-based comparisons, weighted impurity and resampling approaches. The benefit is tied to the operational cost constraint under evaluation.",
+      "match": "Connects class imbalance with classifier choice, thresholding and asymmetric error costs on binary problems.",
+      "verified_main": true
+    },
+    {
+      "id": "P4",
+      "title": "Minority Oversampling for Imbalanced Data via Class-Preserving Regularized Auto-Encoders",
+      "venue": "AISTATS",
+      "year": 2023,
+      "proof": "https://proceedings.mlr.press/v206/mondal23a.html",
+      "url": "https://proceedings.mlr.press/v206/mondal23a.html",
+      "abstract": "Interpolating between rare training examples risks creating samples whose class identity is uncertain. This work trains an autoencoder to organize examples in a latent representation where convex combinations preserve their class. A jointly learned linear classifier encourages this property and is reused for prediction after minority oversampling. The authors analyze the potential reduction in risk-estimate variance and report gains over existing oversampling approaches on benchmark datasets. Learning a useful latent representation with very few minority examples remains an important transfer consideration.",
+      "match": "Provides a model-based oversampling alternative to simple duplication or direct feature interpolation.",
+      "verified_main": true
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "title": "Sharp error bounds for imbalanced classification: how many examples in the minority class?",
+      "venue": "AISTATS",
+      "year": 2024,
+      "proof": "https://proceedings.mlr.press/v238/aghbalou24a.html",
+      "url": "https://proceedings.mlr.press/v238/aghbalou24a.html",
+      "abstract": "When one class becomes extremely rare, a large overall training set may still provide few observations for that class. The authors study balanced classification risk as the minority probability approaches zero. They derive finite-sample guarantees for constrained minimization of balanced empirical risk and a consistent upper bound for a balanced nearest-neighbor procedure. This analysis clarifies how class weighting interacts with scarce minority observations. It motivates checking the absolute minority sample count alongside the class ratio when studying generalization.",
+      "match": "Grounds comparisons of class weighting in the number of examples available for the rare class.",
+      "verified_main": true
+    },
+    {
+      "id": "S2",
+      "title": "Precision/Recall on Imbalanced Test Data",
+      "venue": "AISTATS",
+      "year": 2023,
+      "proof": "https://proceedings.mlr.press/v206/shang23a.html",
+      "url": "https://proceedings.mlr.press/v206/shang23a.html",
+      "abstract": "Limited annotation budgets make precision and recall hard to estimate when positive cases are rare. The authors study sampling extra examples from those predicted positive and derive adjusted confidence and Bayesian credible intervals for both metrics. Increasing the sampling rate can improve precision estimates, while recall admits an optimal allocation for interval width. Synthetic and real examples illustrate the method. This work concerns allocation of evaluation labels, so its findings cannot directly establish a benefit from modifying the training distribution.",
+      "match": "Provides a measurement perspective on minority outcomes that complements interventions in training.",
+      "verified_main": true
+    },
+    {
+      "id": "S3",
+      "title": "Generative Oversampling for Imbalanced Data via Majority-Guided VAE",
+      "venue": "AISTATS",
+      "year": 2023,
+      "proof": "https://proceedings.mlr.press/v206/ai23a.html",
+      "url": "https://proceedings.mlr.press/v206/ai23a.html",
+      "abstract": "Generating minority examples exclusively from a small number of minority observations risks overfitting. The authors train a variational autoencoder that draws on structure learned from majority examples to increase diversity in the generated minority data. Initial training on the majority class is followed by regularized adaptation to the minority class to reduce collapse. The reported experiments include image benchmarks and real tabular data. The approach relies on transfer of useful structure across the two classes and requires extra modeling work.",
+      "match": "Offers a generative comparison for minority oversampling when the two classes may share useful structure.",
+      "verified_main": true
+    },
+    {
+      "id": "S4",
+      "title": "A Theoretical Analysis of the Learning Dynamics under Class Imbalance",
+      "venue": "ICML",
+      "year": 2023,
+      "proof": "https://proceedings.mlr.press/v202/francazi23a.html",
+      "url": "https://proceedings.mlr.press/v202/francazi23a.html",
+      "abstract": "Class imbalance can slow gradient-based learning because the contributions of different classes compete during optimization. The authors analyze full-batch and stochastic updates and examine the effect of normalizing gradients separately by class. This normalization can address failure to reduce individual class losses during full-batch training. Under stochastic optimization, the direction of the minority gradient is noisier, limiting the benefit of normalization. The analysis helps explain when oversampling can improve learning dynamics, with direct relevance to models fitted by gradient descent.",
+      "match": "Suggests an optimization mechanism for different responses to weighting and oversampling.",
+      "verified_main": true
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "peers": [
+    {
+      "title": "Few-Sample Feature Selection via Feature Manifold Learning",
+      "venue": "ICML",
+      "year": 2023,
+      "proof": "https://proceedings.mlr.press/v202/cohen23b.html",
+      "url": "https://proceedings.mlr.press/v202/cohen23b.html",
+      "abstract": "With few labeled observations, ranking features independently can miss predictive relationships and fitting a flexible joint model can overfit. The authors construct a kernel for each class to describe associations among features, then combine the kernels using a geometric comparison to identify where those associations differ. A spectral score ranks the features. In illustrative problems and benchmark experiments the method recovers more informative features and improves classification on held-out examples. The benefits depend on having useful class-specific structure that can be estimated from limited observations.",
+      "verified_main": true,
+      "id": "P1",
+      "match": "Directly studies supervised feature selection with few samples and evaluates downstream classification on held-out data."
+    },
+    {
+      "title": "ProtoGate: Prototype-based Neural Networks with Global-to-local Feature Selection for Tabular Biomedical Data",
+      "venue": "ICML",
+      "year": 2024,
+      "proof": "https://proceedings.mlr.press/v235/jiang24c.html",
+      "url": "https://proceedings.mlr.press/v235/jiang24c.html",
+      "abstract": "In biomedical tables, the useful features for one patient may differ from those for another. Selecting a separate feature set for each example can obscure global predictors and allow the selector and classifier to adapt to each other's mistakes. This method combines shared and example-specific selection with prediction from representative examples. The authors evaluate both feature fidelity and predictive accuracy on real and synthetic datasets and report improvements over several alternatives. The design depends on meaningful clusters and addresses a more flexible task than selecting one fixed feature set.",
+      "verified_main": true,
+      "id": "P2",
+      "match": "Provides a direct comparator for selecting informative features in high-dimensional, small-sample tabular biomedical classification."
+    },
+    {
+      "title": "Supervised Feature Selection via Ensemble Gradient Information from Sparse Neural Networks",
+      "venue": "AISTATS",
+      "year": 2024,
+      "proof": "https://proceedings.mlr.press/v238/liu24f.html",
+      "url": "https://proceedings.mlr.press/v238/liu24f.html",
+      "abstract": "Using a densely connected neural network to rank predictors can consume substantial memory and computation before the final classifier is even fitted. The authors instead combine gradient information collected at different training iterations from sparse networks. The resulting scores summarize how sensitive predictions are to each input and guide selection of an informative subset. Tests across nine classification datasets indicate competitive selection with lower resource demands and advantages on noisy data. How much this helps a simpler downstream classifier under a fixed training budget remains a separate question.",
+      "verified_main": true,
+      "id": "P3",
+      "match": "Provides a supervised classification comparator for robustness to noisy features and the computational cost of selection."
+    },
+    {
+      "title": "End-to-end Feature Selection Approach for Learning Skinny Trees",
+      "venue": "AISTATS",
+      "year": 2024,
+      "proof": "https://proceedings.mlr.press/v238/ibrahim24a.html",
+      "url": "https://proceedings.mlr.press/v238/ibrahim24a.html",
+      "abstract": "Ranking features after training an ensemble can lead to a different subset than learning under a sparsity constraint from the start. The authors train differentiable trees while penalizing the number of features used across the ensemble. They schedule the penalty so training can move from dense models to sparse ones and analyze convergence of the optimization procedure. On synthetic and real benchmarks they report substantial compression and competitive performance at restricted feature budgets. Their results concern a particular tree architecture, leaving transfer of the selected features to other classifiers open.",
+      "verified_main": true,
+      "id": "P4",
+      "match": "Investigates classification performance under an explicit feature budget and compares joint selection with post-training importance methods."
+    }
+  ],
+  "sources": [
+    {
+      "title": "Feature Selection using Stochastic Gates",
+      "venue": "ICML",
+      "year": 2020,
+      "proof": "https://proceedings.mlr.press/v119/yamada20a.html",
+      "url": "https://proceedings.mlr.press/v119/yamada20a.html",
+      "abstract": "The authors introduce a neural network that learns which inputs to keep while fitting a classification or regression function. Each input receives a stochastic gate whose continuous approximation allows the model to learn inclusion probabilities by gradient descent. Penalizing the expected number of active gates encourages a compact set of predictors. The paper gives an information-theoretic motivation and reports gains on simulated and real datasets in both feature recovery and prediction. The joint objective leaves open whether its selected subset remains useful for a separately trained model.",
+      "verified_main": true,
+      "id": "S1",
+      "match": "Provides a nonlinear supervised baseline that can trade predictive performance against the number of retained inputs."
+    },
+    {
+      "title": "Naive Feature Selection: Sparsity in Naive Bayes",
+      "venue": "AISTATS",
+      "year": 2020,
+      "proof": "https://proceedings.mlr.press/v108/askari20a.html",
+      "url": "https://proceedings.mlr.press/v108/askari20a.html",
+      "abstract": "A sparse version of naive Bayes can identify a compact set of predictors while estimating the parameters of a classifier. The authors formulate subset selection through likelihood maximization and obtain an exact solution for binary observations. For multinomial data they derive a bound that tightens when new features contribute progressively less. Their experiments on large text datasets show accuracy competitive with several established selectors at much lower computational cost. The assumed discrete feature distributions limit direct conclusions about continuous predictors in small tabular datasets.",
+      "verified_main": true,
+      "id": "S2",
+      "match": "Provides an inexpensive supervised selector for high-dimensional sparse inputs, with explicit constraints on the data model."
+    },
+    {
+      "title": "Differentiable Feature Selection by Discrete Relaxation",
+      "venue": "AISTATS",
+      "year": 2020,
+      "proof": "https://proceedings.mlr.press/v108/sheth20a.html",
+      "url": "https://proceedings.mlr.press/v108/sheth20a.html",
+      "abstract": "The method estimates how learnable a prediction task is from a subset of the available features. The authors reformulate the estimate for iterative computation using small batches and relax discrete subset choices to continuous variables. Gradients can then guide the search while accounting for higher-order relationships among inputs and labels. The calculation scales linearly in the number of examples and features and supports settings where either dimension dominates. Experiments span several sizes, but computational scalability by itself does not establish how stable selections are across limited samples.",
+      "verified_main": true,
+      "id": "S3",
+      "match": "Provides an alternative to univariate filtering when interactions matter and predictors may outnumber examples."
+    },
+    {
+      "title": "Effective Nonlinear Feature Selection Method based on HSIC Lasso and with Variational Inference",
+      "venue": "AISTATS",
+      "year": 2022,
+      "proof": "https://proceedings.mlr.press/v151/koyama22a.html",
+      "url": "https://proceedings.mlr.press/v151/koyama22a.html",
+      "abstract": "The authors build an adaptive nonlinear selector that measures dependence using kernels and promotes sparsity with a family of prior distributions. Approximate variational inference supplies update rules that can be used with many observations and features. Experiments on constructed and real problems examine redundancy, computational cost and downstream accuracy. In some settings the method assigns positive importance only to the genuinely relevant variables. Those results motivate measuring feature recovery separately from prediction, particularly when several correlated subsets could support similar predictive performance.",
+      "verified_main": true,
+      "id": "S4",
+      "match": "Studies removal of irrelevant or redundant features while retaining nonlinear associations that matter for classification."
+    }
+  ]
+}

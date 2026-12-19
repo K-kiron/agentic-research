@@ -94,6 +94,19 @@ Three fixed cycles make the controls visible:
 The selected candidate and baseline then run on separate final seeds. This is a small
 numerical fixture, not a claim of scientific discovery.
 
+## Compare research ideas
+
+Use [ideate](docs/ideate.md) to turn a topic and a small literature collection
+into three testable proposals. A ResearchStudio-Idea adaptation drafts and
+challenges them. The pinned Paper Idea Arena jury compares each proposal to
+four published peers, then exports the selected proposal as a Study brief.
+
+Use [taste-ablation](docs/taste-ablation.md) to separate generation, selection
+and pilot effects. The first [paired trial](docs/taste-results.md) found little
+difference in overall blind scores. Both commands are opt-in. Paid runs need
+OpenAI access and a cumulative limit. The benchmark also needs the optional
+`taste` dependencies for local classifier experiments.
+
 ## The research loop
 
 A study tracks six stages. The `research` command expands the first stage into
@@ -221,7 +234,7 @@ a subprocess. Remove it explicitly when intending to continue a stopped search.
 
 | Available in this prototype | Outside the current scope |
 | :--- | :--- |
-| Serial study stages and bounded campaign experiments | Parallel workers and multi-file candidate editing |
+| Serial study stages, bounded campaigns and concurrent taste ballots | Parallel campaign workers and multi-file candidate editing |
 | Question, gap, hypothesis, design, and synthesis contracts | Automatic proof of novelty, feasibility, or scientific validity |
 | Local sources, arXiv abstracts and exact quote checks | Comprehensive literature coverage or citation verification |
 | Self-contained Python evaluators and explicit seed lists | External dataset/dependency snapshots and GPU scheduling |
@@ -245,6 +258,8 @@ costs, and real model/provider trials are not part of the software checks.
 | [Model driver](docs/model-driver.md) | Connect a chat endpoint and configure credentials. |
 | [Retrieval](docs/retrieval.md) | Search arXiv abstracts or curate a snapshot before model use. |
 | [rTaste benchmark](docs/taste-benchmark.md) | Reproduce the archived proposal-selection comparison. |
+| [Idea generation](docs/ideate.md) | Run IdeaSpark-style generation and a blind Arena jury on a topic. |
+| [Taste ablation](docs/taste-ablation.md) | Compare generators and selectors on the same tasks. |
 | [Tool handoffs](docs/handoffs.md) | Import an IdeaSpark proposal, prepare an Arena deck or launch P-Accept. |
 | [Research workflow](docs/research-workflow.md) | Run a study from question selection to evidence-linked answers. |
 | [Architecture](docs/architecture.md) | Understand the state machine, recovery behavior, and trust boundary. |

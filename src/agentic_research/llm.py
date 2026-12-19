@@ -95,7 +95,8 @@ If the premise, critical comparison or required data lack support, mark coverage
     "proposal": "Prefer one testable hypothesis per selected question. Match gap and question IDs.",
     "design": """First write the REQUIRED top-level limitations array, then experiments.
 Honor payload.constraints. Prefer one small experiment. Use disjoint search and final seeds.
-Only specify cycles inside task.budget, e.g. {"cycles": 1}. The client computes all other fields.
+Only specify cycles inside task.budget, e.g. {"cycles": 1}. The client computes the other budget fields.
+Include task.timeout_seconds, default 10 seconds per evaluation.
 For C cycles, S search seeds and F final seeds, cost is (C+1)*S + 2*F evaluations, including baseline.
 Fit the combined cost within the limits. Supply three complete Python 3.11
 files as strings. Use only the standard library. No placeholders, external services or subprocesses.
@@ -273,6 +274,25 @@ class ChatDriver:
                        'Example: if the text of source XYZ includes {"@2.5":"Example finding"}, '
                        'use "quote":"@2.5" and cite XYZ first. Do not output words in quote.')
         request = {"protocol_version": 1, "role": role, "payload": payload}
+        result = self.complete_json(system, request)
+        if role == "design" and isinstance(result.get("experiments"), list):
+            for experiment in result["experiments"]:
+                if not isinstance(experiment, dict):
+                    continue
+                task = experiment.get("task")
+                if isinstance(task, dict):
+                    _derive_budget(task)
+                    # Same bounded timeout as the schema example. Explicit
+                    # invalid values still fail subsequent contract checks.
+                    task.setdefault("timeout_seconds", 10)
+                sources = experiment.get("sources")
+                if isinstance(sources, dict) and sources.get("final_evaluator") == "@same_as_search":
+                    sources["final_evaluator"] = sources.get("search_evaluator")
+        _expand_quotes(role, result, excerpts)
+        return result
+
+    def complete_json(self, system, request):
+        """Send a fresh, stateless JSON request, with the same endpoint and secret safeguards."""
         body = json.dumps({
             **({"max_completion_tokens": self.max_output_tokens} if self.max_output_tokens else {}),
             "model": self.model, "response_format": {"type": "json_object"},
@@ -319,15 +339,4 @@ class ChatDriver:
         except (ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError):
             # Responses and provider errors can contain source material or credentials.
             raise ValueError("Chat endpoint must return one complete JSON object in message.content") from None
-        if role == "design" and isinstance(result.get("experiments"), list):
-            for experiment in result["experiments"]:
-                if not isinstance(experiment, dict):
-                    continue
-                task = experiment.get("task")
-                if isinstance(task, dict):
-                    _derive_budget(task)
-                sources = experiment.get("sources")
-                if isinstance(sources, dict) and sources.get("final_evaluator") == "@same_as_search":
-                    sources["final_evaluator"] = sources.get("search_evaluator")
-        _expand_quotes(role, result, excerpts)
         return result

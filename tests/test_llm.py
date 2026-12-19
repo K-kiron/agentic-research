@@ -277,3 +277,11 @@ def test_cycle_budget_is_derived_only_for_the_short_form():
     task["budget"]["search_evaluations"] = 1
     llm._derive_budget(task)
     assert task["budget"]["search_evaluations"] == 1
+
+
+@pytest.mark.parametrize("explicit", [None, 4, -1])
+def test_chat_defaults_only_absent_design_timeout(http, explicit):
+    task = {} if explicit is None else {"timeout_seconds": explicit}
+    http.return_value.getresponse.return_value = reply(json.dumps({"experiments": [{"task": task}]}))
+    result = ChatDriver(base_url=LOCAL, model="test").respond("design", {})
+    assert result["experiments"][0]["task"]["timeout_seconds"] == (10 if explicit is None else explicit)

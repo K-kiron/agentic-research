@@ -1,0 +1,94 @@
+{
+  "peers": [
+    {
+      "id": "P1",
+      "title": "Fast Rates for a kNN Classifier Robust to Unknown Asymmetric Label Noise",
+      "venue": "ICML",
+      "year": 2019,
+      "proof": "https://proceedings.mlr.press/v97/reeve19a.html",
+      "url": "https://proceedings.mlr.press/v97/reeve19a.html",
+      "abstract": "If labels flip at different rates across classes, ordinary nearest-neighbor voting can remain inconsistent even as the sample grows. The authors analyze a robust neighborhood classifier that needs no advance knowledge of the flip rates. A key step estimates the maximum of a regression function from neighboring observations. Under identifiability, smoothness and margin assumptions, the resulting rate matches the clean-data minimax rate up to a logarithmic factor. These conditions restrict extrapolation to arbitrary instance-specific corruption and sparse neighborhoods.",
+      "match": "Examines label-dependent corruption with a classical learner and explicit sample assumptions.",
+      "verified_main": true
+    },
+    {
+      "id": "P2",
+      "title": "Deep k-NN for Noisy Labels",
+      "venue": "ICML",
+      "year": 2020,
+      "proof": "https://proceedings.mlr.press/v119/bahri20a.html",
+      "url": "https://proceedings.mlr.press/v119/bahri20a.html",
+      "abstract": "A classifier trained on incorrect annotations may still learn a representation in which examples from the same class cluster together. This work uses the output scores from a preliminary classifier to define neighborhoods, then uses nearby labels to filter potentially mislabeled training examples. The authors report improved accuracy relative to multiple competing approaches and develop statistical guarantees for the filter. For small tabular datasets, an open question is whether the first classifier produces neighborhoods reliable enough to distinguish mistakes from uncommon but valid observations.",
+      "match": "Provides a concrete neighborhood-based filter against which a data-cleaning proposal can be judged.",
+      "verified_main": true
+    },
+    {
+      "id": "P3",
+      "title": "Error-Bounded Correction of Noisy Labels",
+      "venue": "ICML",
+      "year": 2020,
+      "proof": "https://proceedings.mlr.press/v119/zheng20c.html",
+      "url": "https://proceedings.mlr.press/v119/zheng20c.html",
+      "abstract": "A classifier trained on corrupted labels can provide useful information about which training labels are trustworthy. The authors give conditions under which such predictions identify clean annotations and use this analysis to construct a correction procedure. They derive a high-probability relation between corrected labels and the Bayes decision rule. Integrating correction into neural network training improves performance on several public datasets. The theoretical setting and empirical evaluations leave open how stable this feedback is with a small sample and an imperfect base model.",
+      "match": "Tests prediction-based correction of training annotations, with potential transfer across model classes.",
+      "verified_main": true
+    },
+    {
+      "id": "P4",
+      "title": "To Smooth or Not? When Label Smoothing Meets Noisy Labels",
+      "venue": "ICML",
+      "year": 2022,
+      "proof": "https://proceedings.mlr.press/v162/wei22b.html",
+      "url": "https://proceedings.mlr.press/v162/wei22b.html",
+      "abstract": "Adding a uniform component to class targets can improve generalization, yet its benefits can disappear under severe label corruption. The authors link this reversal to the entropy already present in the corrupted conditional label distribution. They study a complementary intervention that assigns negative weight to the uniform component and connect it to existing robust learning methods. Theory and benchmark experiments indicate an advantage under heavier corruption. Selecting a smoothing direction in practice still requires attention to noise severity and the underlying model.",
+      "match": "Compares two simple target-level interventions under different noise levels.",
+      "verified_main": true
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "title": "Understanding Instance-Level Label Noise: Disparate Impacts and Treatments",
+      "venue": "ICML",
+      "year": 2021,
+      "proof": "https://proceedings.mlr.press/v139/liu21a.html",
+      "url": "https://proceedings.mlr.press/v139/liu21a.html",
+      "abstract": "Memorizing incorrect labels can have different consequences for frequently represented examples and for rare cases. This analysis examines instance-dependent corruption in overparameterized models and asks which examples benefit from commonly used mitigation procedures. The authors find a higher probability of improvement among frequently represented instances. They explain several empirical observations through this distinction and argue that the distribution of noisy examples matters for choosing a remedy. Average accuracy can therefore conceal whether a strategy helps less represented examples in a particular dataset.",
+      "match": "Motivates checking the effect of label cleaning on uncommon observations, with model-class limitations.",
+      "verified_main": true
+    },
+    {
+      "id": "S2",
+      "title": "Identifiability of Label Noise Transition Matrix",
+      "venue": "ICML",
+      "year": 2023,
+      "proof": "https://proceedings.mlr.press/v202/liu23g.html",
+      "url": "https://proceedings.mlr.press/v202/liu23g.html",
+      "abstract": "Estimating how true labels become corrupted is difficult when the corruption process depends on each example and ground truth is unavailable. Using identifiability results for latent structures, the authors analyze when the transition matrix can be recovered. They show why multiple noisy annotations may be necessary and explain how additional assumptions can relax this requirement. They also propose using disentangled features to improve estimation. A single observed label per example provides limited evidence for identifying a general instance-dependent noise process without such structure.",
+      "match": "Identifies assumptions needed to justify claims about learning noise rates without clean labels.",
+      "verified_main": true
+    },
+    {
+      "id": "S3",
+      "title": "Robustness and Reliability When Training With Noisy Labels",
+      "venue": "AISTATS",
+      "year": 2022,
+      "proof": "https://proceedings.mlr.press/v151/olmin22a.html",
+      "url": "https://proceedings.mlr.press/v151/olmin22a.html",
+      "abstract": "The authors distinguish preserving classification accuracy under label corruption from recovering trustworthy predicted probabilities. They analyze the conditional distribution learned under input-dependent noise and compare strictly proper losses with losses designed for noise robustness. Their analysis finds conditions under which both approaches preserve asymptotic accuracy while leaving calibration uncertain. Overfitting can still occur with robust losses. This distinction motivates checking whether a treatment that retains correct class decisions also delivers reliable uncertainty estimates under the same corruption process.",
+      "match": "Highlights the difference between noise resistance measured by accuracy and probability reliability.",
+      "verified_main": true
+    },
+    {
+      "id": "S4",
+      "title": "Asymmetric Loss Functions for Learning with Noisy Labels",
+      "venue": "ICML",
+      "year": 2021,
+      "proof": "https://proceedings.mlr.press/v139/zhou21f.html",
+      "url": "https://proceedings.mlr.press/v139/zhou21f.html",
+      "abstract": "Requiring a loss to be symmetric narrows the choices available for training with incorrect labels. The authors develop a broader family of asymmetric losses and analyze its classification calibration, excess risk and tolerance to corruption. They introduce a ratio intended to quantify asymmetry, derive conditions for modifying existing objectives, and relate larger ratios to stronger empirical robustness. Benchmark experiments support the approach. The size of any advantage in a small tabular setting depends on the chosen model, loss and corruption distribution.",
+      "match": "Provides an alternative to correcting or discarding examples by changing the training objective.",
+      "verified_main": true
+    }
+  ]
+}
