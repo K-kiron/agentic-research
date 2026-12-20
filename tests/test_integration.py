@@ -1,5 +1,6 @@
 """Local integration checks for orchestration and evidence, not research quality."""
 
+from contextlib import contextmanager
 import hashlib
 import html
 from html.parser import HTMLParser
@@ -250,6 +251,27 @@ def test_command_driver_transmits_json_stdin_without_shell_interpretation(tmp_pa
 )
 def test_command_driver_refuses_nonzero_or_malformed_responses(program, error, message):
     with pytest.raises(error, match=message):
+        CommandDriver([sys.executable, "-c", program], timeout=5).respond("ideate", {})
+
+
+def test_command_driver_validates_response_when_child_exits_before_stdin_write(monkeypatch):
+    popen = subprocess.Popen
+
+    @contextmanager
+    def delayed_stdin(child, pipe):
+        with pipe:
+            # Ensure the child's read end is closed before the writer can flush.
+            child.wait(timeout=5)
+            yield pipe
+
+    def spawn(*args, **kwargs):
+        child = popen(*args, **kwargs)
+        child.stdin = delayed_stdin(child, child.stdin)
+        return child
+
+    monkeypatch.setattr(subprocess, "Popen", spawn)
+    program = 'print(\'{"nested":{"value":1,"value":2}}\')'
+    with pytest.raises(ValueError, match="Duplicate"):
         CommandDriver([sys.executable, "-c", program], timeout=5).respond("ideate", {})
 
 
