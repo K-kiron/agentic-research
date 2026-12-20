@@ -1,0 +1,142 @@
+/* Two positions of the brass switch share the existing station palette. */
+#nav .modeTabs{margin-left:auto;display:flex;align-items:stretch;flex-shrink:0;height:85%;border:2px solid #092c4e;border-radius:.42em;overflow:hidden;box-shadow:0 2px 0 #58b0c2}
+.modeTabs button{display:inline-flex;align-items:center;justify-content:center;gap:.35em;padding:.12em .65em;font-size:.9em;font-weight:900;letter-spacing:.03em;background:linear-gradient(#f8feff,#aedaff);color:#123756;box-shadow:inset 0 0 0 2px #fff}
+.modeTabs button+button{border-left:2px solid #134267}
+.modeTabs button.current{background:linear-gradient(#fffce2,#ffd063);box-shadow:inset 0 0 0 2px #fff4b9,inset 0 -.2em #f5a20a;color:#35210c}
+.modeTabs i,.streamBadge i{width:.62em;height:.62em;border-radius:50%;background:#f4524c;border:.1em solid #862a2a;box-shadow:inset 1px 1px #ffbd88,0 1px #fff}
+#nav .modeLive.current i{animation:lamp 1.2s steps(2,end) infinite}
+@keyframes lamp{50%{background:#b42227}}
+#nav:has(.modeTabs) .tab:not(.gear){min-width:11.6%;font-size:1.08em;padding-inline:.54em}
+.observing #nav .tab:not(.gear){min-width:13%}
+.streamBadge{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font-size:.92em;gap:.55em;padding:.44em .74em;border:2px solid #86e5eb;background:#063f58;border-radius:.45em;color:white}
+.streamBadge i{background:#a8f369;border-color:#63b455;box-shadow:none}
+.streamBadge[data-status="paused"] i{background:#ffcf43;border-color:#deb239}
+.streamBadge[data-status="error"] i{background:#ff736b;border-color:#ffb39d}
+.observing .lvFollow{min-width:4.9em;font-size:.69em;color:#053656;background:#c6f1ff;border:2px solid #022c50;box-shadow:inset 0 0 0 2px white;padding:.3em .45em;border-radius:.36em}
+.observing .lvFollow[aria-pressed=true]{background:#ffde7a;color:#542b04}
+.observing .boardTitle{font-size:1em;gap:.36em}
+.lvTopic{flex:1;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.lvCards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.38em;flex:0 0 7.6%}
+.lvCard{position:relative;overflow:hidden;border-radius:.32em;border:2px solid #4f7690;background:#e2ecf3;box-shadow:inset 0 0 0 2px #fff;color:#43617a;font-weight:900;font-size:.97em;padding:.12em .24em .22em}
+.lvCard[data-ready=true]{background:linear-gradient(#efffff,#adede4);color:#045362;border-color:#006977}
+.lvCard[aria-pressed=true]{background:linear-gradient(#fff8c5,#ffcb50);border-color:#873f10;color:#562709}
+.lvCard i{position:absolute;bottom:0;left:0;height:.19em;background:#368b34}
+.lvSubject{flex:0 0 11.8%;min-height:0;text-align:left;display:flex;align-items:center;gap:.44em;border-bottom:2px solid #887a6088;justify-content:space-between;padding-bottom:.25em}
+.lvSubject strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-wrap:balance;line-height:1.21;font-size:1.16em;overflow:hidden}
+.lvSubject small{flex:none;font-size:.72em;line-height:1.23;padding:.32em .44em;max-width:8.4em;border:2px solid #13696b;background:#e1fff5;border-radius:.3em;color:#00524d;font-weight:850}
+.observing #overview{gap:.39em}
+.observing #overview .path{flex-basis:13.5%;font-size:.87em;margin-top:.35em}
+.observing .noteBar{font-size:.92em;justify-content:space-between;flex-basis:8.8%;padding:.14em .56em;gap:.32em}
+.observing .noteBar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.observing .noteBar small{white-space:nowrap;color:#76431b;font-size:.83em}
+.observing .feed .ribbon{font-size:.91em}
+.observing .feed .ribbon small{font-size:.76em}
+.lvFeed{flex:1;display:grid;grid-template-rows:repeat(3,1fr);min-height:0}
+.lvFeed .event{font-size:.79em;min-width:0}
+.lvFeed .event b{min-width:6em}
+.lvFeed .event:first-child{background:#dcf6fc}
+.lvEmpty{grid-row:1/4;align-self:center;text-align:center;color:#195878;font-size:.87em}
+.lvFail{color:#9e2b1a!important;background:#ffede1!important}
+.observing .pair{flex-basis:10.8%;gap:.42em}
+.observing .pair button{font-size:.96em}
+.observing .party{padding:.34em 4% .34em 5%;gap:4%}
+.observing .partyInfo small{font-size:.57em;font-weight:750;color:#23506d;margin-left:auto}
+.observing .occupied .partyInfo small{color:#085f40;background:#c0f4b7;border:1px solid #2b815b;padding:.14em .3em;border-radius:.28em}
+.observing .party .partyInfo b{font-size:1.02em;white-space:nowrap}
+.observing .partyInfo .meter{gap:0}
+.observing .partyInfo .meter i{flex:none;min-width:0;border-width:0}
+.observing .taskLine{font-size:.82em;line-height:1.5}
+.observing.livePaused *{animation-play-state:paused!important}
+.observing #transport button{font-size:.96em;padding:.12em .62em;white-space:nowrap}
+.writeRail{min-width:0;flex:1;display:grid;align-content:center;gap:.22em;margin:0 .35em}
+.writeRail b{font-size:.7em;line-height:1.25;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.writeRail div{height:.54em;border:1.5px solid #0b2247;box-shadow:0 0 0 2px #b0f8ff;background:#6a91ac;border-radius:.15em;overflow:hidden}
+.writeRail i{display:block;height:100%;background:linear-gradient(#c2ff73,#5cbe23)}
+.lvCount{font-size:.85em;white-space:nowrap;font-variant-numeric:tabular-nums}
+#panel .lvInfo{color:#875009}
+@media(max-width:1000px){
+  #nav{gap:.46em}
+  .modeTabs button{font-size:.83em;padding-inline:.51em}
+  .observing .party .partyInfo b{font-size:.96em}
+}
+@media(max-width:800px) and (orientation:portrait),(max-width:670px){
+  #nav:has(.modeTabs){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.36em}
+  #nav:has(.modeTabs) .logo{font-size:1.07em;grid-column:1/2}
+  #nav .modeTabs{grid-column:2/4;margin:auto;height:2.6em}
+  #nav .modeTabs button{font-size:.94em;padding-inline:.65em}
+  #nav:has(.modeTabs) .gear{width:2.45em;justify-self:end}
+  #nav:has(.modeTabs) .tab:not(.gear){font-size:.95em;min-height:2.44em;padding:.2em}
+  .streamBadge{order:6;grid-column:3/5;padding:.43em .12em;font-size:.88em}
+  .observing .party{padding:.42em 3%;gap:3%}
+  .observing .partyGrid{font-size:.91em}
+  .observing .partyInfo small{font-size:.63em}
+  .observing #overview{min-height:0;flex:1 0 auto;gap:.42em}
+  .observing #page{flex:1 0 auto}
+  .observing #overview .path{flex:none;min-height:4.4em}
+  .observing #overview .noteBar{flex:none;min-height:2.65em}
+  .observing #overview .feed{flex:1 0 8.85em}
+  .observing .lvFeed{grid-template-rows:repeat(3,minmax(2em,1fr))}
+  .observing .lvFeed .event{font-size:.88em;min-height:2.28em}
+  .observing #overview .pair{flex:none;min-height:3.2em}
+  .observing #overview .boardTitle{flex:none;min-height:2.65em}
+  .observing #overview .lvCards{flex:none;min-height:2.6em}
+  .lvSubject{flex:none;min-height:3.2em}
+  .lvCards{min-height:2.45em}
+  .observing .pair button{font-size:1em}
+  /* A normal-flow footer occupies its own space even on short screens.
+     Counts and progress share row 1. Controls always have a full row to themselves. */
+  .observing #transport{position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto auto;
+    gap:.66em .46em;padding:.82em .85em calc(.82em + env(safe-area-inset-bottom,0px));font-size:1em;flex:none}
+  .observing #transport:has([data-do="lv:sync"]){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .observing #transport button{font-size:1em;min-width:0;min-height:40px;height:100%;padding:.18em .1em;grid-row:2}
+  .observing #transport .writeRail{grid-column:1/-2;grid-row:1;margin:0 .25em .1em .15em;row-gap:.36em}
+  .writeRail b{font-size:.86em}
+  .observing #transport .lvCount{grid-column:-2/-1;grid-row:1;text-align:right;align-self:center;font-size:.94em;letter-spacing:-.04em;font-weight:800}
+}
+@media(max-width:370px){
+  #nav:has(.modeTabs) .logo{font-size:.97em}
+  #nav .modeTabs button{font-size:.86em;padding-inline:.48em}
+  .observing .partyInfo small{font-size:.58em}
+  .observing #transport .lvCount{font-size:.85em}
+  .observing .party .portraitBox{width:25%}
+}
+.observing .feed .ribbon{gap:.36em;padding:.28em .45em}
+.observing .feed .lvStats{flex:1;text-align:right;white-space:nowrap}
+.observing .feed .lvStats small{font-size:.72em}
+.lvTab{font-size:.88em;font-weight:800;padding:.2em .32em;white-space:nowrap}
+.lvTab[aria-pressed=true]{background:#ffdf8d;color:#16344b;border-radius:.2em;box-shadow:0 0 0 1px #0a3148,inset 0 0 0 1px white}
+.lvFeed.tracing{display:flex;flex-direction:column;justify-content:space-evenly;overflow:hidden;gap:.24em;padding:.25em .44em}
+.traceSteps{display:flex;gap:.22em}
+.traceStep{flex:1;font-size:.7em;font-weight:800;padding:.2em .12em;background:#d2f3f1;border:1px solid #147282;border-radius:.24em}
+.traceStep.active{background:#ffdf8e;border-color:#d38510}
+.traceStep:disabled{background:#ccdae7}
+.traceText{font-weight:500;text-align:left;line-height:1.42;font-size:.76em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.traceText b{color:#006571}
+@media(max-width:800px) and (orientation:portrait),(max-width:670px){
+  .observing .feed .lvStats small{font-size:.82em}
+  .observing .lvTab{font-size:1em}
+  .observing .traceStep{font-size:.91em}
+  .observing .traceText{font-size:.91em}
+  .observing #page{padding:.56em;gap:.68em}
+  .observing .lvFeed:not(.tracing){display:flex;flex-direction:column}
+  .observing .lvEmpty{margin:auto}
+  .observing #overview .feed{flex-basis:9.45em}
+}
+@media(max-width:500px) and (max-height:245vw){
+  #shell.observing{font-size:clamp(12px,min(3.4vw,1.44dvh),16px)}
+  .observing #overview{gap:.28em;padding:.56em .68em}
+  .observing #nav{padding:.48em .62em;gap:.26em}
+  .observing #overview .boardTitle{min-height:2.6em}
+  .observing .lvSubject{min-height:2.94em}
+  .observing #overview .feed{flex-basis:7.2em;min-height:7.2em}
+  .observing .lvFeed .event:nth-of-type(n+3){display:none}
+  .observing .lvFeed .event{font-size:.93em;min-height:2.1em}
+  .observing .traceText{-webkit-line-clamp:2}
+  .observing .lvCards .lvCard{font-size:1.06em}
+  .observing #transport{gap:.53em .42em;padding-block:.7em calc(.7em + env(safe-area-inset-bottom,0px))}
+  .observing #homeLeft{gap:.58em}
+  .observing #page{padding-block:.48em}
+  .observing .party{padding-block:.34em}
+  .observing .partyInfo small{font-size:.74em}
+  .observing .partyInfo .taskLine{font-size:.95em}
+}

@@ -260,6 +260,7 @@ costs, and real model/provider trials are not part of the software checks.
 | [rTaste benchmark](docs/taste-benchmark.md) | Reproduce the archived proposal-selection comparison. |
 | [Idea generation](docs/ideate.md) | Run IdeaSpark-style generation and a blind Arena jury on a topic. |
 | [Taste ablation](docs/taste-ablation.md) | Compare generators and selectors on the same tasks. |
+| [Research viewer](tools/xunzheng/README.md) | Replay the first trial and simulate the arrival of research events locally. |
 | [Tool handoffs](docs/handoffs.md) | Import an IdeaSpark proposal, prepare an Arena deck or launch P-Accept. |
 | [Research workflow](docs/research-workflow.md) | Run a study from question selection to evidence-linked answers. |
 | [Architecture](docs/architecture.md) | Understand the state machine, recovery behavior, and trust boundary. |

@@ -1,0 +1,8 @@
+# Never commit local archives or their generated viewers.
+/data.js
+/live-events.js
+/Xunzheng.html
+*.zip
+*.jsonl
+/output/
+/node_modules/
