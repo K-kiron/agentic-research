@@ -19,6 +19,7 @@
 
 <p align="center">
   <a href="#quickstart">Quickstart</a> ·
+  <a href="#visualization">Visualization</a> ·
   <a href="#the-research-loop">Research loop</a> ·
   <a href="#follow-the-evidence">Evidence</a> ·
   <a href="#bring-your-own-task">Custom tasks</a> ·
@@ -93,6 +94,29 @@ Three fixed cycles make the controls visible:
 
 The selected candidate and baseline then run on separate final seeds. This is a small
 numerical fixture, not a claim of scientific discovery.
+
+## Visualization
+
+**Xunzheng (寻证号)** lets you follow a proposal from its first draft to the
+jury vote. This Chinese-language viewer covers the [first paired taste trial](docs/taste-results.md)
+across **18 tasks**, **108 proposals** and **324 locked Arena votes**.
+
+[Watch Q18 · S3 in PR #7](https://github.com/K-kiron/agentic-research/pull/7).
+The proposal asks whether semi-supervised training changes which examples a
+model queries first. The anonymous rewrite kept the comparison but left out
+**rank correlation** and **downstream label efficiency**, the two proposed measures.
+
+https://github.com/user-attachments/assets/97d1449f-d1d6-4f1e-885c-3221deedd8ae
+
+| LIVE · Follow the agents | REPLAY · Inspect a proposal |
+| :--- | :--- |
+| ![Four agent progress bars and the voting stage for Q18 S3 at event 600](docs/assets/xunzheng-live.png) | ![Q18 S3 diagram with dashed outlines around the two measures missing from the anonymous version](docs/assets/xunzheng-q18-s3.png) |
+| Watch the writer, editor, reviewer and analyst advance through **1,916 events** on a simulated clock. | Trace revisions and votes, then open **图解** to compare the original and anonymous versions of any proposal. |
+
+[Build the viewer locally](tools/xunzheng/README.md) using the private evidence ZIP
+or the original first-trial viewer. These inputs are separate from the
+Quickstart demo and are excluded from the repository. Playback requires no
+model credentials and starts no experiments.
 
 ## Compare research ideas
 
@@ -241,6 +265,7 @@ a subprocess. Remove it explicitly when intending to continue a stopped search.
 | Call and evaluation budgets, timeouts and optional chat output caps | A total spending limit across providers and external tools |
 | Hash checks and a sealed final-selection phase | Container isolation, network restrictions, or hostile-code protection |
 | HTML reports and an evidence-linked Markdown draft | Submission-ready papers or research-quality guarantees |
+| [Xunzheng](#visualization) replay and simulated LIVE events from the first trial | Streaming events from new research runs |
 
 **Run trusted, cooperative code only.** Agent commands and evaluators run with the host
 account's permissions. Final fields are omitted from agent requests, but the files remain
@@ -260,7 +285,7 @@ costs, and real model/provider trials are not part of the software checks.
 | [rTaste benchmark](docs/taste-benchmark.md) | Reproduce the archived proposal-selection comparison. |
 | [Idea generation](docs/ideate.md) | Run IdeaSpark-style generation and a blind Arena jury on a topic. |
 | [Taste ablation](docs/taste-ablation.md) | Compare generators and selectors on the same tasks. |
-| [Research viewer](tools/xunzheng/README.md) | Replay the first trial and simulate the arrival of research events locally. |
+| [Research viewer](tools/xunzheng/README.md) | Build Xunzheng, replay proposals and simulate local event delivery. |
 | [Tool handoffs](docs/handoffs.md) | Import an IdeaSpark proposal, prepare an Arena deck or launch P-Accept. |
 | [Research workflow](docs/research-workflow.md) | Run a study from question selection to evidence-linked answers. |
 | [Architecture](docs/architecture.md) | Understand the state machine, recovery behavior, and trust boundary. |
