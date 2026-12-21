@@ -6,6 +6,7 @@ Windows containment fails closed before the suspended child starts executing.
 Remote work and external effects cannot be undone by process termination.
 """
 
+import errno
 import math
 import os
 from pathlib import Path
@@ -167,6 +168,10 @@ def run_process(argv: list[str], cwd: Path, timeout: float, stdin: str | None = 
                     pipe.write((stdin or "").encode("utf-8"))
             except BrokenPipeError:
                 pass
+            except OSError as exc:
+                # Windows can report a closed child pipe as EINVAL on write or close.
+                if os.name != "nt" or exc.errno != errno.EINVAL:
+                    errors.append(exc)
             except Exception as exc:
                 errors.append(exc)
 
