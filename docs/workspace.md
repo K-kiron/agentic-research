@@ -56,6 +56,71 @@ rounds, plans, programs, results and reports). Preserve them together. Inspect
 the full `study/study-report.html` locally to access raw evidence. The web
 view deliberately exposes a smaller set of links.
 
+## Desktop launcher
+
+Install once with Python 3.11 or later, Tk and a browser. For native providers
+use `python -m pip install -e ".[models]"` in a virtual environment. On Windows
+double-click `Scripts/xunzheng.exe` in that environment. The installed command
+is `xunzheng`. Leave the small desktop window open while working. Use its
+button to reopen the setup page. Keep the private local links to yourself.
+
+1. **模型与预算**. Add profiles with unique aliases, model IDs, output limits
+   and input/output prices in USD per million tokens. Choose OpenAI,
+   Anthropic, Google or a trusted compatible Chat Completions endpoint.
+   For compatible providers enter a base URL including the API version,
+   without the final `/chat/completions` path. Remote endpoints require HTTPS.
+   Only loopback compatible models can run without a key. Prices are manual.
+   Check the provider's rates and quotas before spending.
+2. **测试连接** sends a short JSON request with up to 128 output tokens to
+   the selected model. It may cost money. The test checks for a JSON success
+   response. It does not establish research task quality or compatibility
+   with longer outputs. Review the elapsed time, reported tokens and estimated
+   charge. A failed response with usage still costs money. Unknown usage
+   freezes the draft. Verify the provider receipt before spending again.
+   **另建项目** leaves the old ledger on disk. Refreshing a page or editing
+   a draft's limits never refunds a test.
+3. **研究方向**. Enter a topic. The default search sends it to arXiv unless
+   you specify a separate query. Use a short query for broad topics or a
+   topic written in another language. Retrieval takes a snapshot of 1–20
+   abstracts. Alternatively paste one source with a title, HTTP(S) citation
+   URL and text. The application does not visit that citation URL. Only
+   supply material you may share with the selected providers.
+4. **配置研究团队** creates the project, freezes model routes and prices and
+   opens the [member editor](teams.md). Choose each member's profile, lens,
+   strategy and limit. **保存团队** saves without calling any models.
+   **启动研究** starts paid dispatch after confirmation. The project budget
+   includes the probes and a reserve for synthesis. Individual and group
+   ceilings use the same funds.
+5. Open the **PI 收件箱** to select, revise or reject proposals. At design
+   review expand the experiment files and inspect the actual Python. To
+   enable a trusted design in an isolated environment, return to **本地项目**,
+   select this project, check the local execution permission and reopen.
+   The PI must still approve the experiment separately. This runs generated
+   programs, including later candidates, under your account. There is no
+   built-in sandbox. Leave execution disabled if this is unsuitable.
+
+Desktop projects live under `Xunzheng` in the current user's home directory.
+The desktop window owns the local service. Exit at a team, selection or design
+decision or after completion. Resolve pending budget requests first.
+**本地项目** reopens a study or copies its public model settings into a new one.
+Model IDs, endpoints, aliases, prices and research records persist locally.
+Use the password fields exclusively for keys. The launcher never saves these
+fields to the project. Reenter keys to resume unfinished work after exiting.
+Completed results can be viewed without keys. A stale setup page cannot
+repeat a probe. If a response is lost, refresh and inspect project history
+and the budget before trying again.
+
+For a development check with no hosted provider, run
+`python tools/xunzheng/fixture_provider.py` from the installed checkout.
+Use the printed loopback URL, a blank key and compatible profiles named
+`fixture-research`, `fixture-reader` and `fixture-review` as the model IDs.
+`fixture-fail` exercises a failed check with a synthetic usage receipt.
+For the full replay, paste the [rTaste corpus](taste-benchmark.md) note
+“The released data contains 83 groups of five registered experiments on seven seed papers.”
+and cite the [archive](https://github.com/ArtKanke/rTaste/tree/641f2c6d23ce50da59f57e1bb36220cc98d38146/data).
+Select one of the original questions. The local fixture scripts model responses
+and billing. The Python evaluations use the bundled observations.
+
 ## Run a model project
 
 Use a [local brief](pipeline.md) with at least one source and six Study

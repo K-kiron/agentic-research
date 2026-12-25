@@ -213,7 +213,7 @@ class ChatDriver:
     """One non-streaming JSON completion per role. Never retries or follows redirects."""
 
     def __init__(self, *, base_url, model, api_key_env=_DEFAULT_KEY, timeout=120,
-                 use_env_proxy=False, max_output_tokens=None):
+                 use_env_proxy=False, max_output_tokens=None, api_key=None):
         if (not isinstance(base_url, str) or not base_url.isascii()
                 or any(ord(c) <= 32 or ord(c) == 127 or c in "\\?#" for c in base_url)):
             raise ValueError("Expected a base URL without whitespace, queries or fragments")
@@ -236,6 +236,8 @@ class ChatDriver:
         # Never silently forward the default provider's key to a different server.
         default_endpoint = url.hostname == "api.openai.com" and port in (None, 443) and url.path == "/v1"
         self._env = api_key_env if default_endpoint or api_key_env.upper() != _DEFAULT_KEY else None
+        self._api_key = api_key
+        self.http_status = None
         self._url = url
         self.model = model
         self.timeout = float(timeout)
@@ -314,8 +316,11 @@ class ChatDriver:
                          {"role": "user", "content": json.dumps(request, allow_nan=False, ensure_ascii=False)}],
         }, ensure_ascii=False).encode("utf-8")
         headers = {"Content-Type": "application/json"}
-        key = os.getenv(self._env) if self._env else None
-        if self._env:
+        # An explicit empty session key means anonymous loopback, even with ambient credentials.
+        key = self._api_key
+        if key is None and self._env:
+            key = os.getenv(self._env)
+        if key or (self._api_key is None and self._env):
             if not key or not key.isascii() or not key.isprintable() or " " in key:
                 raise ValueError("Chat API key environment variable is missing or invalid")
             headers["Authorization"] = "Bearer " + key
@@ -324,6 +329,7 @@ class ChatDriver:
         try:
             connection.request("POST", self._url.path + "/chat/completions", body=body, headers=headers)
             response = connection.getresponse()
+            self.http_status = response.status
             if response.status != 200:
                 raise RuntimeError(f"Chat endpoint returned HTTP {response.status}")
             raw = response.read(_MAX_BYTES + 1)

@@ -135,6 +135,23 @@ class Budget:
         with self._connection() as db:
             return self._summary(db)
 
+    def set_draft_limits(self, cap, holdback):
+        """Allow editing an unbound setup budget while retaining all connection receipts."""
+        _amount(cap, 1)
+        _amount(holdback)
+        with self._connection(write=True) as db:
+            if (db.execute("SELECT 1 FROM settings WHERE key='model-router'").fetchone()
+                    or db.execute("SELECT 1 FROM increases").fetchone()
+                    or db.execute("SELECT 1 FROM attempts WHERE role != 'connection'").fetchone()
+                    or self.simulated):
+                raise ValueError("研究已启动，不能更换预算")
+            summary = self._summary(db)
+            if summary["reserved"] or summary["unknown"]:
+                raise ValueError("有未结算的连接测试，请先核对费用")
+            if cap <= summary["spent"] + holdback:
+                raise ValueError("总预算须高于测试开销与写作预留之和")
+            db.execute("UPDATE budget SET cap=?, holdback=? WHERE id=1", (cap, holdback))
+
     @staticmethod
     def _breakdown(db, *, team=False):
         columns = "member_id, group_name" if team else "role"

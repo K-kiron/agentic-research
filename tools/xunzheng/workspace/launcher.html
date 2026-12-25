@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="same-origin">
+  <title>寻证号 · 研究启程</title>
+  <link rel="icon" href="art/station.png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="launcher.css">
+  <script defer src="scene.js"></script>
+  <script defer src="launcher.js"></script>
+</head>
+<body>
+<div id="shell" inert>
+  <header id="nav">
+    <div class="logo"><i class="icon sym-locomotive" aria-hidden="true"></i>寻证号</div>
+    <ol aria-label="新建研究">
+      <li aria-current="step"><b>1</b>模型与预算</li>
+      <li><b>2</b>研究方向</li>
+      <li><b>3</b>研究团队</li>
+    </ol>
+    <button class="tab" id="history" aria-haspopup="dialog"><i class="icon sym-books" aria-hidden="true"></i>本地项目</button>
+    <button class="tab" id="demo">离线演示</button>
+  </header>
+  <main id="setup">
+    <aside>
+      <div id="station">
+        <canvas width="352" height="184" aria-label="晴岬站 · 研究团队准备出发"></canvas>
+      </div>
+      <section class="frame" aria-labelledby="funding">
+        <h2 class="boardTitle" id="funding"><span><i class="icon sym-ticket" aria-hidden="true"></i>项目预算</span><small>美元 USD</small></h2>
+        <div class="inputs" id="money">
+          <label>项目总上限<input id="cap" required type="number" min="0.000001" max="1000000000" step="0.000001" value="10"></label>
+          <label>其中预留给写作<input id="holdback" required type="number" min="0" max="1000000000" step="0.000001" value="2"></label>
+        </div>
+        <div id="totals">
+          <div class="split"><span>测试已用 <b id="spent">$0.00</b></span><span>研究可用 <b id="available">$8.00</b></span></div>
+          <div class="meter" aria-hidden="true"><i></i><i class="ok"></i><i></i></div>
+          <p class="sub" id="account">测试与研究共用预算，按所填单价估算。实际费用以厂商账单为准。</p>
+          <button id="reset" class="tool" hidden>另建项目</button>
+        </div>
+      </section>
+    </aside>
+    <section id="models" class="frame" aria-labelledby="connections">
+      <div class="boardTitle">
+        <h1 id="connections">模型连接 <small id="profileCount"></small></h1>
+        <button class="tool" id="addProfile">＋ 添加模型</button>
+      </div>
+      <div id="profiles" role="group" aria-label="选择模型"></div>
+      <div class="inputs" id="editor">
+        <label>API 厂商
+          <select id="provider">
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic</option>
+            <option value="google">Google Gemini</option>
+            <option value="compatible">兼容接口 · DeepSeek / Qwen / 本地</option>
+          </select>
+        </label>
+        <label>配置别名<input id="alias" required autocomplete="off" maxlength="100" pattern="[A-Za-z0-9_.\-]+" placeholder="例如 reader" spellcheck="false"></label>
+        <label class="full" id="endpointField" hidden>API 基础地址 · 含版本路径，勿填密钥
+          <input id="endpoint" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/v1">
+        </label>
+        <label>模型 ID<input id="model" autocomplete="off" required spellcheck="false" maxlength="256" placeholder="填写厂商提供的模型 ID"></label>
+        <label>单次输出上限 · tokens<input id="maxTokens" type="number" min="1" max="10000000" required></label>
+        <label class="full">API 密钥 · <span id="keyHint">仅本次运行使用，不保存到项目</span>
+          <input id="key" type="password" autocomplete="off" maxlength="4096" spellcheck="false" placeholder="粘贴 API Key">
+        </label>
+        <label>输入单价 · 美元 / 百万 tokens<input id="inputRate" type="number" min="0" max="100000" step="any" required placeholder="填写输入价格"></label>
+        <label>输出单价 · 美元 / 百万 tokens<input id="outputRate" type="number" min="0" max="100000" step="any" required placeholder="填写输出价格"></label>
+      </div>
+      <div class="split" id="check">
+        <button id="test" class="cmd">测试连接</button>
+        <div><strong id="testResult" role="status"></strong><p class="sub" id="chargeHint">发送一次简短请求，可能产生费用。</p></div>
+        <button id="removeProfile">移除</button>
+      </div>
+    </section>
+    <section id="study" class="frame" aria-labelledby="research" hidden>
+      <h1 class="boardTitle" id="research">研究方向 <small id="sample" hidden>本地模拟 · 不调用厂商</small></h1>
+      <label>你想研究什么？
+        <textarea id="topic" rows="3" required maxlength="2000" placeholder="例如，论文的呈现顺序会如何影响评审结果？"></textarea>
+      </label>
+      <div class="sourceChoice" role="group" aria-label="起始资料">
+        <button class="tab" id="arxiv" aria-pressed="true">检索 arXiv</button>
+        <button class="tab" id="local" aria-pressed="false">粘贴资料</button>
+      </div>
+      <div id="searchSource" class="inputs">
+        <label>检索式 · 可选<input id="query" maxlength="1024" placeholder="留空时使用研究方向"></label>
+        <label>摘要篇数<input id="limit" type="number" min="1" max="20" value="5" required></label>
+        <p class="sub full">下一步会将检索式发往 arXiv，获取论文信息和摘要。若方向涉及私密内容，请改用粘贴资料。</p>
+      </div>
+      <div id="pasteSource" class="inputs" hidden>
+        <label>资料标题<input id="sourceTitle" maxlength="500" required></label>
+        <label>出处网址<input id="sourceUrl" type="url" required maxlength="2048" placeholder="https://…"></label>
+        <label class="full">资料正文<textarea id="sourceText" maxlength="40000" rows="4" required></textarea></label>
+        <p class="sub full">使用粘贴的文本，不访问出处网址。仅使用获准分享的资料。</p>
+      </div>
+      <div class="nextInfo">
+        <strong id="summary"></strong>
+        <p class="sub">接下来为每位成员指定模型和研究策略。点击「启动研究」后，研究方向与资料将发送给所选模型。</p>
+      </div>
+    </section>
+  </main>
+  <footer id="transport">
+    <button id="back" hidden>‹ 模型与预算</button>
+    <div id="notice" role="status">正在读取本地配置…</div>
+    <button class="gold" id="next">下一步 · 研究方向 ›</button>
+    <button class="gold" id="create" hidden>配置研究团队 ›</button>
+  </footer>
+</div>
+<dialog id="panel" aria-labelledby="projectTitle">
+  <div class="modalTop">
+    <h2 id="projectTitle">本地项目</h2>
+    <button class="tool" id="close" autofocus>关闭 ×</button>
+  </div>
+  <div class="modalBody">
+    <div id="projects"></div>
+    <section id="reopen" hidden>
+      <button class="tool" id="projectsBack">‹ 返回项目列表</button>
+      <h3 id="projectName"></h3>
+      <p id="projectSummary"></p>
+      <div id="resumeKeys"></div>
+      <label id="execution" hidden><input type="checkbox" id="allowExecution">
+        允许在下一步审批执行实验。批准后，实验与后续生成的候选程序将以本机权限运行，没有内置沙箱。请仅在可信隔离环境中使用。
+      </label>
+      <div class="split">
+        <button class="cmd" id="copy">沿用模型新建</button>
+        <button class="cmd gold" id="resume">打开项目</button>
+      </div>
+    </section>
+    <p id="resumeError" role="alert"></p>
+  </div>
+</dialog>
+<noscript>请启用 JavaScript 后打开寻证号。</noscript>
+</body>
+</html>

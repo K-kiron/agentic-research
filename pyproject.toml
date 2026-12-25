@@ -20,6 +20,9 @@ dev = ["pytest>=8", "ruff>=0.9", "build>=1"]
 [project.scripts]
 agentic-research = "agentic_research.cli:main"
 
+[project.gui-scripts]
+xunzheng = "agentic_research.launcher:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

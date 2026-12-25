@@ -99,6 +99,11 @@ numerical fixture, not a claim of scientific discovery.
 
 ### Live research workspace
 
+On Windows, [open the desktop launcher](docs/workspace.md#desktop-launcher)
+to configure providers, test a model, set the shared budget and start a team
+from a research direction. After installation, double-click `xunzheng.exe`.
+The launcher keeps API keys in memory and requires a separate decision to run code.
+
 Start **Xunzheng (寻证号)** with a new offline research project and open the
 loopback URL printed in the terminal.
 

@@ -32,9 +32,11 @@ def _native(provider, model, key, client):
 
 
 class NativeDriver:
-    def __init__(self, *, provider, api_key_env, model, timeout, max_output_tokens):
+    def __init__(self, *, provider, api_key_env, model, timeout, max_output_tokens, api_key=None):
         self.provider = provider
         self.key_env = api_key_env
+        self._api_key = api_key
+        self.http_status = None
         self.model = model
         self.timeout = timeout
         self.max_output_tokens = max_output_tokens
@@ -55,8 +57,11 @@ class NativeDriver:
                 raise ValueError("Unexpected provider credentials")
             self.usage["requests"] = 1
 
+        async def remember_status(response):
+            self.http_status = response.status_code
+
         async with httpx2.AsyncClient(timeout=self.timeout, trust_env=False, follow_redirects=False,
-                                     event_hooks={"request": [check]}) as client:
+                                     event_hooks={"request": [check], "response": [remember_status]}) as client:
             model = _native(self.provider, self.model, key, client)
             user = json.dumps(request, allow_nan=False, ensure_ascii=False)
             message = ModelRequest(parts=[SystemPromptPart(system), UserPromptPart(user)])
@@ -65,7 +70,7 @@ class NativeDriver:
             })
 
     def complete_json(self, system, request):
-        key = os.environ.get(self.key_env)
+        key = self._api_key if self._api_key is not None else os.environ.get(self.key_env)
         if not key or not key.isascii() or not key.isprintable() or " " in key:
             raise ValueError("Native model key is missing or invalid")
         try:

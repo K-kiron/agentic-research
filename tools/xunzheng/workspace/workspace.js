@@ -16,7 +16,7 @@
     ['实验员', '实现与评估', ['ideate', 'implement', 'evaluator']]
   ];
   const roleIndex = role => crew.findIndex(([, , roles]) => roles.includes(role));
-  const roleName = role => crew[roleIndex(role)]?.[0] || role || '项目';
+  const roleName = role => role === 'connection' ? '连接测试' : crew[roleIndex(role)]?.[0] || role || '项目';
   const usd = n => '$' + (n / 1e6).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:6});
   const clock = at => new Date(at).toLocaleTimeString('zh-CN', {hour12:false});
   let current, held, stream, refreshing, retry, pending = false, online = false, activeDecision;
@@ -468,6 +468,16 @@
       body.append(el('p',decision.summary,'info warn'));
       if (decision.kind === 'execution') {
         if (state.plan) body.append(section('实验设计',state.plan));
+        if (state.inputs) {
+          for (const [name, source] of Object.entries(state.inputs)) {
+            const details = el('details');
+            details.append(el('summary',name),el('pre',source,'inputCode'));
+            body.append(details);
+          }
+          if (!decision.actions.some(a => a.id === 'execute')) {
+            body.append(button('返回开题页 · 本地项目', () => history.back(), 'cmd'));
+          }
+        }
         body.append(reportLinks(state));
         body.append(el('p', state.demo ? '批准后运行内置的本地评估程序。' :
           '请先在隔离环境核查全部实验输入和生成代码。批准后会以本机账户权限执行。', 'sub'));
@@ -607,6 +617,10 @@
           return;
         }
         render();
+        if (['#team','#pi'].includes(location.hash)) {
+          history.replaceState(null,'',location.pathname);
+          if (current.decision) inbox();
+        }
       } while (dirty);
     })().finally(() => { refreshing = null; });
     return refreshing;
