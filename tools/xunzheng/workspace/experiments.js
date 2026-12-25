@@ -9,6 +9,8 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     lock:'锁定方案', final:'留出集验证', analysis:'分析正式结果', archive:'归档中', done:'实验结束', blocked:'需检查'};
   const verdicts = {pilot:'仅用于调试', supported:'支持假设', not_supported:'不支持假设', inconclusive:'证据不足'};
   const percent = n => Number.isFinite(n) ? (n * 100).toFixed(1) + '%' : '—';
+  const precise = n => Number.isFinite(n) ? Number((n * 100).toPrecision(5)) + '%' : '—';
+  const cellName = name => name.replace('short','短').replace('long','长');
   const metric = n => Number.isFinite(n) ? String(Number(n.toPrecision(4))) : '—';
   const phase = lab => '第 ' + lab.iteration + ' 轮 · ' + (phases[lab.phase] || lab.phase);
   const latest = lab => lab.attempts?.at(-1);
@@ -128,7 +130,7 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     const box = el('div',null,'labMetrics');
     const badge = el('strong',final ? verdicts[s.verdict] : '试跑 · 仅用于调试');
     if (!s.valid) badge.textContent += ' · 诊断未通过';
-    box.append(badge, el('span','MAE 降幅 ' + percent(s.reduction),'labValue'));
+    box.append(badge, el('span','MAE 降幅 ' + (final ? precise : percent)(s.reduction),'labValue'));
     const maximum = Math.max(s.pooled_mae, s.within_mae);
     for (const [name, value] of [['合并探针', s.pooled_mae], ['层内探针', s.within_mae]]) {
       const row = el('div',null,'labBar'), track = el('span'), bar = el('i');
@@ -138,7 +140,7 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
       box.append(row);
     }
     if (final) {
-      const interval = s.ci ? s.ci.map(percent).join(' 至 ') : '不可用';
+      const interval = s.ci ? s.ci.map(precise).join(' 至 ') : '不可用';
       box.append(el('p','降幅的 95% 分层配对自助法区间 · ' + interval),
         el('p','诊断通过时，区间下界 ≥ 50% 支持假设，上界 < 50% 不支持，跨越阈值时证据不足。','sub'));
     }
@@ -146,11 +148,21 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     const half = s.sensitivity;
     if (half && s.analysis_mode === 'full') {
       box.append(el('p','半步长敏感性 · MAE ' + metric(half.pooled_mae) + ' → ' +
-        metric(half.within_mae) + ' · 降幅 ' + percent(half.reduction)));
+        metric(half.within_mae) + ' · 降幅 ' + (final ? precise : percent)(half.reduction)));
     }
     box.append(el('p','预测编辑后 A−B logit 差的变化。条形越短，平均绝对误差（MAE）越小。层内探针先在 A/B × 长短四组中分别去均值。' +
       (s.reduction < 0 ? '降幅为负，说明分组后误差增大。' : ''),'sub'));
     for (const warning of s.warnings || []) box.append(el('p',warning,'labWarning'));
+    if (s.analysis_mode === 'full' && !s.valid) {
+      for (const direction of s.by_direction || []) {
+        for (const [name,value] of Object.entries(direction.cell_stability || {})) {
+          if (value === null || value > s.stability_limit) {
+            const detail = value === null ? '半步长导数为零' : precise(value) + ' > ' + percent(s.stability_limit);
+            box.append(el('p','特征 ' + direction.id + ' · ' + cellName(name) + '提示 · ' + detail, 'labWarning'));
+          }
+        }
+      }
+    }
     return box;
   }
 
@@ -168,8 +180,7 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
         details.append(el('p','特征 ' + d.id + '　' + metric(d.pooled_mae) + ' → ' +
           metric(d.within_mae) + '　导数相对偏差 ' + percent(d.stability)));
         if (d.cell_stability) {
-          const cells = Object.entries(d.cell_stability).map(([name, value]) =>
-            name.replace('short','短').replace('long','长') + ' ' + percent(value));
+          const cells = Object.entries(d.cell_stability).map(([name, value]) => cellName(name) + ' ' + precise(value));
           details.append(el('p',cells.join('　'), 'sub'));
         }
       }
