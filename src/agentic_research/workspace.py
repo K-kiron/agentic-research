@@ -210,8 +210,9 @@ class Project:
                 self.store.publish("budget.denied", "未发送请求，等待 PI 决策", patch=dict(
                     status="waiting", role="PI", active_member=None, decision=request, undispatched=review_key))
                 while (state := self.store.snapshot())["status"] == "waiting":
-                    if self.closed.wait(0.15):
+                    if self.closed.is_set():
                         raise ValueError("Workspace closed")
+                    time.sleep(0.15)
                 self._increase(state)
                 continue
             self.store.publish("role.returned", label + " · 收到响应", patch=dict(active_member=None), **fields)
