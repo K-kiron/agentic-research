@@ -925,7 +925,7 @@
           return;
         }
         render();
-        if (location.hash === '#experiment' && state.lab) {
+        if (location.hash === '#experiment' && current.lab) {
           history.replaceState(null,'',location.pathname);
           lab.show();
         } else if (location.hash === '#literature') {
