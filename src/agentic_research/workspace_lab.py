@@ -18,11 +18,18 @@ def _contract(lab):
     return {key: lab[key] for key in ("question", "model", "plan", "config", "code", "version")}
 
 
-def lab_transition(state, action, row):
+def lab_transition(state, action, row, mode):
     lab = dict(state["lab"], progress=None)
     patch = dict(lab=lab)
     if state["decision"]["binding"] != protocol.digest(state["lab"]):
         raise ValueError("实验条件已变化，请刷新")
+    if action == "pilot":
+        if mode not in ("full", "joint"):
+            raise ValueError("请在首次试跑前确认主指标和稳定性判据")
+        lab.update(config=dict(lab["config"], analysis_mode=mode))
+        lab.update(digest=protocol.digest(_contract(lab)))
+    elif mode is not None:
+        raise ValueError("仅首次试跑可以设置分析方法")
     if action == "redesign":
         if lab["attempts"] or lab["version"] >= 3 or not row["reason"]:
             raise ValueError("请在试跑前填写修改意见，最多修改两次")
@@ -44,7 +51,8 @@ def lab_transition(state, action, row):
         row.update(selection=attempt["selection"])
     elif action not in {"pilot", "iterate"}:
         raise ValueError("未知实验决策")
-    row.update(digest=lab["digest"], iteration=lab["iteration"], epsilon=lab["config"]["epsilon"])
+    row.update(digest=lab["digest"], iteration=lab["iteration"], epsilon=lab["config"]["epsilon"],
+               analysis_mode=lab["config"]["analysis_mode"])
     lab.update(phase="final" if action == "seal" else "pilot")
     patch.update(stage="experiment", cycles=lab["iteration"])
     return patch, ("PI 已锁定方案，授权一次留出评估" if action == "seal"
@@ -198,9 +206,11 @@ class Lab:
         expected = "seal" if final else "pilot" if iteration == 1 else "iterate"
         original = self.panel._read(f"lab/protocol-{self.version}")
         contract = _contract(lab)
+        mode = next(r["analysis_mode"] for r in self.pi if r["action"] == "pilot")
+        permitted = dict(original["config"], epsilon=approved["epsilon"], analysis_mode=mode)
         if (approved["action"] != expected or approved["iteration"] != iteration
                 or approved["digest"] != lab["digest"] or lab["digest"] != protocol.digest(contract)
-                or dict(original, config=dict(original["config"], epsilon=approved["epsilon"])) != contract
+                or approved["analysis_mode"] != mode or dict(original, config=permitted) != contract
                 or not 1 <= iteration <= 3):
             raise ValueError("Protocol differs from PI approval")
         selection = None

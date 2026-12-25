@@ -6,6 +6,9 @@
 #panel .labOption:has(:checked) {border-color:#bd760f;background:#fff1be}
 #panel .labOption input {margin:.1em 0;flex:none;accent-color:#007180}
 #panel .labOption small {display:block;margin-top:.22em;font-weight:500;line-height:1.55}
+#analysisMode {display:block;width:100%;min-width:0;margin:.5em 0;padding:.6em;background:#fff4cb;
+  border:2px solid #956727;border-radius:.38em;color:var(--ink);font:inherit}
+#analysisMode + small {display:block;margin-bottom:.7em}
 #lab {
   width:min(94%,980px);height:min(88dvh,47em);padding:0;overflow:hidden;color:var(--ink);
   font-size:clamp(14px,min(1.28vw,2.14vh),19px);font-variant-numeric:tabular-nums

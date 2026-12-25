@@ -63,7 +63,7 @@ def transition(state, body):
         message = "PI 搁置研究，保留已完成的记录"
     elif item["kind"] == "lab":
         from .workspace_lab import lab_transition
-        changes, message = lab_transition(state, action, row)
+        changes, message = lab_transition(state, action, row, body.get("analysis_mode"))
         patch.update(changes)
     elif action == "retry_search":
         from .discovery import pending

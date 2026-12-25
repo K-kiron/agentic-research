@@ -214,7 +214,9 @@ Keep the same environment and device through the experiment.
    An arithmetic interpreter checks the syntax and outputs against reference
    calculations. The adapter owns all model access, edits and sampling.
    This mode requires no permission to execute arbitrary programs.
-3. Return the design with a PI note, approve **批准试跑** or stop.
+3. Return the design with a PI note, confirm the primary analysis and
+   approve **批准试跑**, or stop. The PI's choice controls the computation.
+   Resolve any differences from the narrative before the first measurement.
    Development uses the highest-ranked direction. A reviewer sees diagnostics
    and recommends a different step. Each iteration needs PI approval. Only
    the step size may change. The project, member and group spending limits
@@ -253,7 +255,12 @@ within 32 batches. A batch taking over 30 seconds blocks further
 measurements once it returns. The worker cannot preempt an active kernel.
 
 The error reduction is one minus the ratio of adjusted to pooled mean
-absolute error, averaged over prompts, directions and ±ε and ±ε/2 edits.
+absolute error, averaged over prompts, directions and the selected edits.
+In full-dose mode the primary comparison uses ±ε, reports ±ε/2 separately
+and checks derivative stability within every cell of every direction.
+In joint mode the primary comparison weights all four edits equally and
+checks stability over all prompts for each direction. Neither mode can be
+changed after the first approval.
 The interval resamples prompts 2,000 times within cells, keeping all paired
 measurements together. A lower bound of at least 50% supports the threshold,
 an upper bound below 50% rejects it. Other intervals or failed diagnostics

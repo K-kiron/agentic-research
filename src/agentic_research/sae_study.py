@@ -21,8 +21,12 @@ _MIN_SD = 1e-6
 
 
 def _settings(config):
-    if not isinstance(config, dict) or config.keys() - {"seed", "n_per_group", "bootstrap", "epsilon"}:
+    allowed = {"seed", "n_per_group", "bootstrap", "epsilon", "analysis_mode"}
+    if not isinstance(config, dict) or config.keys() - allowed:
         raise ValueError("Unexpected experiment settings")
+    mode = config.get("analysis_mode", "joint")
+    if mode not in ("joint", "full"):
+        raise ValueError("Invalid analysis_mode")
     settings = {}
     for key, default, lo, hi in (("seed", 42, 0, 2**32 - 1), ("n_per_group", 32, 16, 32),
                                  ("bootstrap", 2000, 1000, 10000)):
@@ -33,7 +37,7 @@ def _settings(config):
     epsilon = config.get("epsilon", 0.10)
     if not finite(epsilon) or not 0.01 <= epsilon <= 0.5:
         raise ValueError("Invalid epsilon")
-    return dict(settings, epsilon=float(epsilon))
+    return dict(settings, epsilon=float(epsilon), analysis_mode=mode)
 
 
 def _split(backend, config):
@@ -131,9 +135,9 @@ def _interval(losses, config):
     return np.quantile(1.0 - totals[:, 1] / totals[:, 0], [0.025, 0.975]).tolist()
 
 
-def _intervene(feature, epsilon, baseline, estimator, measure):
+def _intervene(feature, config, groups, baseline, estimator, measure):
     """Compare both predicted changes to each observed change in logit contrast."""
-    step = feature["sd"] * epsilon
+    step = feature["sd"] * config["epsilon"]
     slope = np.array([feature["pooled"], feature["within"]])
     edits, errors, derivatives = [], [], []
     for divisor in (1, 2):
@@ -148,16 +152,30 @@ def _intervene(feature, epsilon, baseline, estimator, measure):
             edits.append(dict(delta=delta, scores=edited.tolist()))
         derivatives.append(_derivative(estimator, *pair, h))
     full, half = derivatives
-    difference = np.abs(full - half).mean() / max(float(np.abs(half).mean()), 1e-6)
-    loss = np.mean(errors, axis=0)
-    observed = dict(id=feature["id"], edits=edits, stability=float(difference),
+    difference = np.abs(full - half)
+    scale = np.abs(half)
+    # _split groups prompts contiguously. Keep unresolved cells explicit in JSON.
+    cell_stability = {
+        name: float(diff / denom) if denom > 0 else None
+        for name, diff, denom in zip(groups, difference.reshape(4, -1).mean(axis=1),
+                                     scale.reshape(4, -1).mean(axis=1), strict=True)
+    }
+    if config["analysis_mode"] == "full":
+        stability = None if None in cell_stability.values() else max(cell_stability.values())
+        loss = np.mean(errors[:2], axis=0)
+    else:
+        stability = float(difference.mean() / max(float(scale.mean()), 1e-6))
+        loss = np.mean(errors, axis=0)
+    observed = dict(id=feature["id"], edits=edits, stability=stability, cell_stability=cell_stability,
                     pooled_mae=float(loss[:, 0].mean()), within_mae=float(loss[:, 1].mean()),
-                    mean_abs_derivative=float(np.abs(half).mean()))
-    return observed, loss
+                    mean_abs_derivative=float(scale.mean()))
+    return observed, loss, np.mean(errors[2:], axis=0)
 
 
 def _check_selection(selection, split, config, metadata, estimator):
-    if (selection.get("split") != split or selection.get("config") != config
+    # Existing receipts predate explicit analysis modes and always used both doses.
+    frozen = {"analysis_mode": "joint", **selection.get("config", {})}
+    if (selection.get("split") != split or frozen != config
             or selection.get("metadata") != metadata
             or digest({k: v for k, v in selection.items() if k != "digest"}) != selection.get("digest")
             or not selection.get("valid")):
@@ -219,23 +237,30 @@ def _evaluate(backend, config, estimator, emit, selection):
     # Retain the relevant natural activations and diagnostics for both splits.
     data["activations"] = {str(f["id"]): x[:, f["id"]].tolist() for f in features}
     diagnostics = json.loads(json.dumps(getattr(backend, "last_diagnostics", {}), allow_nan=False))
-    losses, disagreement = [], []
+    groups = [r["group"] for r in rows[::config["n_per_group"]]]
+    losses, half_losses, disagreement = [], [], []
     for f in chosen:
-        obs, loss = _intervene(f, config["epsilon"], baseline, estimator, measure)
+        obs, loss, half_loss = _intervene(f, config, groups, baseline, estimator, measure)
         cells = x[:, f["id"]].reshape(4, config["n_per_group"])
         obs["active"] = (cells > 0).sum(axis=1).tolist()
         if (cells.std(axis=1) <= _MIN_SD).any():
             warnings.append(f"方向 {f['id']} 在部分分层没有足够的自然激活变异。")
         if obs["mean_abs_derivative"] <= 1e-6:
             warnings.append(f"方向 {f['id']} 的半步长编辑未检测到可分辨的一阶响应。")
+        if obs["stability"] is None:
+            warnings.append(f"方向 {f['id']} 部分分层的半步长导数均为零，无法判定稳定性。")
         disagreement.append(obs["stability"])
         losses.append(loss)
+        half_losses.append(half_loss)
         data["interventions"].append(obs)
-    stability = max(disagreement) if disagreement else None
+    stability = max(disagreement) if disagreement and None not in disagreement else None
     if stability is not None and stability > _STABILITY_LIMIT:
         warnings.append("两种步长的中心差分相对偏差超过 25%，局部线性不足。")
     pooled = within = reduction = ci = None
+    sensitivity = dict(pooled_mae=None, within_mae=None, reduction=None)
     if losses:
+        hp, hw = map(float, np.mean(half_losses, axis=(0, 1)))
+        sensitivity.update(pooled_mae=hp, within_mae=hw, reduction=1 - hw / hp if hp > _MIN_MAE else None)
         per_prompt = np.mean(losses, axis=0)
         pooled, within = map(float, per_prompt.mean(axis=0))
         if pooled <= _MIN_MAE:
@@ -256,9 +281,10 @@ def _evaluate(backend, config, estimator, emit, selection):
         elif ci[1] < 0.5:
             verdict = "not_supported"
     # Show the whole selection before approval, separately from measured effects.
-    metrics = [{k: run[k] for k in ("id", "pooled_mae", "within_mae", "stability")}
+    metrics = [{k: run[k] for k in ("id", "pooled_mae", "within_mae", "stability", "cell_stability")}
                for run in data["interventions"]]
     summary = dict(n=len(rows), groups=4, eligible=selection["eligible"],
+                   analysis_mode=config["analysis_mode"], sensitivity=sensitivity,
                    selected=[f["id"] for f in features], by_direction=metrics,
                    directions=[f["id"] for f in chosen], accuracy=accuracy, diagnostics=diagnostics,
                    pooled_mae=pooled, within_mae=within, reduction=reduction, ci=ci, stability=stability,

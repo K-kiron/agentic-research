@@ -20,6 +20,8 @@ SOURCE = ("def slopes(xy, xx, wxy, wxx): return xy/xx, wxy/wxx\n"
 
 def command(project, action, **kwargs):
     state = project.store.snapshot()
+    if action == "pilot":
+        kwargs.setdefault("analysis_mode", "full")
     body = dict(id=uuid4().hex, action=action, decision_id=state["decision"]["id"], **kwargs)
     receipt = project.store.command(body, transition)
     assert project.store.command(body, transition) == receipt
@@ -91,12 +93,16 @@ def test_approval_iteration_and_one_shot_holdout(lab):
     state = project.store.snapshot()
     assert state["status"] == "waiting" and state["lab"]["code"] == SOURCE
     assert not log["runs"]
+    with pytest.raises(ValueError, match="稳定性"):
+        command(project, "pilot", analysis_mode=None)
     stale = command(project, "pilot")
     project.advance()
     project = resume(project)
     project.advance()
     with pytest.raises(ValueError):
         project.store.command(dict(stale, id="new"), transition)
+    with pytest.raises(ValueError, match="首次试跑"):
+        command(project, "iterate", analysis_mode="joint")
     command(project, "iterate")
     project.advance()
     project.advance()
@@ -110,6 +116,7 @@ def test_approval_iteration_and_one_shot_holdout(lab):
     project.advance()
     state = project.store.snapshot()
     assert state["status"] == "complete" and state["verdict"] == "not_supported"
+    assert state["lab"]["config"]["analysis_mode"] == "full"
     assert log["runs"] == [.10, .05, .05]
     assert log["calls"] == ["design", "implement", "review", "review", "synthesis"]
     assert project.budget.summary()["spent"] == 600

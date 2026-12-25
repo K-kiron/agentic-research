@@ -780,6 +780,8 @@
     group.append(el('legend','提交决定'));
     const experimentMode = decision.kind === 'review' && view().discovery && view().experiment_available === true
       ? lab.option(group) : null;
+    const analysisMode = decision.actions.some(a => a.id === 'pilot')
+      ? lab.analysisChoice(group, view().lab.config) : null;
     const label = el('label',decision.kind === 'review' ? 'PI 意见（改题时请在此填写新问题）' :
       decision.actions.some(a => a.id === 'redesign') ? 'PI 意见（退回时请填写修改意见）' : 'PI 意见（选填）');
     const reason = el('textarea');
@@ -801,6 +803,10 @@
     function act(action) {
       if (!canSend() || activeDecision !== current.decision?.id) return;
       const cmd = {action, decision_id:decision.id};
+      if (action === 'pilot') {
+        if (!analysisMode.reportValidity()) return;
+        cmd.analysis_mode = analysisMode.value;
+      }
       if (['select','revise'].includes(action)) {
         const card = choice();
         if (!card || (action === 'select' && card.runnable === false))

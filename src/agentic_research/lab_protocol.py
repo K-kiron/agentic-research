@@ -18,6 +18,13 @@ select the four highest absolute pooled slopes and estimate pooled versus within
 OLS slopes (one common slope after cell demeaning) on each latent. A separate holdout measures
 the effects of signed SAE decoder edits at epsilon and half epsilon in fit-set SD units.
 Compare paired absolute prediction error using 1 - within MAE / pooled MAE.
+The PI chooses one analysis_mode before any pilot, which takes precedence over narrative.
+"full" uses only signed full-dose edits for primary MAEs and the interval, with a separate
+half-dose sensitivity check. Compare full and half central derivatives in EACH cell.
+"joint" weights both doses equally for primary MAEs and the interval, checking central
+derivative stability across all prompts per direction. Stability is mean absolute
+derivative difference divided by mean absolute half-dose derivative. Use the worst
+discrepancy over the prescribed checks. Never switch modes after a pilot.
 The target is at least 50% reduction, with a stratified paired 95% bootstrap interval.
 A pilot on the first direction checks local stability. Require A/B accuracy above 0.5
 and a relative central derivative discrepancy <=0.25. Check all four directions in the
@@ -27,7 +34,8 @@ Only the edit size may change between pilots. No selection on final measurements
 A positive result cannot establish that the grouping variables cause the discrepancy."""
 DESIGN = """Check the exact question and its references against the available experiment.
 Return {"applicable":boolean,"hypothesis":string,"method":string,"controls":string,
-"limits":string,"epsilon":number,"n_per_group":integer}.
+"limits":string,"epsilon":number,"n_per_group":integer,"analysis_mode":"full" or "joint"}.
+Recommend one mode and use its exact endpoint and stability rules in the method.
 Set applicable false if the question cannot be answered by this task or does not target the
 specified reduction. Do not substitute a different question. Address the relevant objection
 and give operational predictions, conditions for falsification and limits on interpretation.
@@ -98,7 +106,12 @@ def design(answer):
     n = answer.get("n_per_group")
     if type(n) is not int or not 16 <= n <= 32:
         raise ProtocolError("Invalid group size")
-    return plan, dict(seed=42, n_per_group=n, epsilon=number(answer.get("epsilon"), 0.04, 0.25), bootstrap=2000)
+    config = dict(seed=42, n_per_group=n, epsilon=number(answer.get("epsilon"), 0.04, 0.25), bootstrap=2000)
+    if "analysis_mode" in answer:
+        if answer["analysis_mode"] not in ("full", "joint"):
+            raise ProtocolError("Unsupported analysis")
+        config["analysis_mode"] = answer["analysis_mode"]
+    return plan, config
 
 
 # No Python code object is created. The entire executable language is scalar arithmetic.

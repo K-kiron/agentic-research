@@ -121,6 +121,71 @@ def test_iteration_only_changes_dose_and_does_not_infer_success_from_pilot():
     assert len(backend.calls) == 27
 
 
+@pytest.mark.parametrize("mode", ["joint", "full"])
+def test_preregistered_dose_and_separate_sensitivity(mode):
+    backend = Fixture()
+    # Vary derivatives across doses, staying inside the stability limit.
+    backend.curvature = 2
+    cfg = {"analysis_mode": mode}
+    pre = pilot(backend, cfg, KERNEL, quiet)
+    assert pre["selection"]["config"]["analysis_mode"] == mode
+    assert pre["summary"]["analysis_mode"] == mode
+    result = final(backend, cfg, KERNEL, pre["selection"], quiet)
+    summary, data = result["summary"], result["data"]
+    assert len(backend.calls) == 22 and summary["valid"]
+    full, half = [], []
+    for feature, obs in zip(pre["selection"]["features"], data["interventions"], strict=True):
+        slopes = np.array([feature["pooled"], feature["within"]])
+        for i, edit in enumerate(obs["edits"]):
+            actual = np.array(edit["scores"]) - data["baseline"]
+            (full if i < 2 else half).append(abs(actual[:, None] - slopes * edit["delta"]))
+    pooled, within = np.mean(full if mode == "full" else full + half, axis=(0, 1))
+    assert summary["pooled_mae"] == pytest.approx(pooled)
+    assert summary["within_mae"] == pytest.approx(within)
+    # This fixture gives the same errors on every prompt, so the CI is a point.
+    assert summary["ci"] == pytest.approx([1 - within / pooled] * 2)
+    hp, hw = np.mean(half, axis=(0, 1))
+    assert summary["sensitivity"] == pytest.approx(dict(pooled_mae=hp, within_mae=hw, reduction=1 - hw / hp))
+    assert summary["reduction"] != pytest.approx(summary["sensitivity"]["reduction"])
+
+
+@pytest.mark.parametrize("mode", ["joint", "full"])
+@pytest.mark.parametrize("fault", ["one_unstable_cell", "one_zero_cell"])
+def test_cell_diagnostics_gate_full_dose_only(mode, fault):
+    backend = Fixture()
+    cfg = {"analysis_mode": mode}
+    selection = pilot(backend, cfg, KERNEL, quiet)["selection"]
+    # Groups are ordered by key, so A-10 is the first cell.
+    if fault == "one_zero_cell":
+        backend.effect = np.repeat([0.0, 0.25, 0.25, 0.25], 32)
+    else:
+        backend.curvature = np.repeat([15.0, 0.0, 0.0, 0.0], 32)
+    out = final(backend, cfg, KERNEL, selection, quiet)["summary"]
+    json.dumps(out, allow_nan=False)
+    for direction in out["by_direction"]:
+        cells = direction["cell_stability"]
+        assert set(cells) == {"A-10", "A-6", "B-10", "B-6"}
+        if fault == "one_zero_cell":
+            assert cells["A-10"] is None
+        else:
+            assert cells["A-10"] > 0.25
+        if mode == "full":
+            assert direction["stability"] == cells["A-10"]
+    if mode == "full":
+        assert not out["valid"] and out["warnings"] and out["verdict"] == "inconclusive"
+    else:
+        assert out["valid"] and out["stability"] < 0.25
+
+
+@pytest.mark.parametrize(("before", "after"), [({}, {"analysis_mode": "full"}), ({"analysis_mode": "full"}, {})])
+def test_primary_dose_cannot_change_at_holdout(before, after):
+    backend = Fixture()
+    selection = pilot(backend, before, KERNEL, quiet)["selection"]
+    with pytest.raises(ValueError, match="changed experiment inputs"):
+        final(backend, after, KERNEL, selection, quiet)
+    assert len(backend.calls) == 5
+
+
 @pytest.mark.parametrize("fault", ["config", "slope", "metadata", "word", "group", "estimator"])
 def test_invalidated_seals_block_any_holdout_measurement(fault):
     backend, cfg, estimator = Fixture(), {}, KERNEL
@@ -243,6 +308,7 @@ def test_timeout_stops_before_another_measurement(monkeypatch):
 
 
 @pytest.mark.parametrize("cfg", [{"n_per_group": 33}, {"bootstrap": 500}, {"seed": True},
+                                 {"analysis_mode": "half"}, {"analysis_mode": None}, {"analysis_mode": []},
                                  {"epsilon": float("nan")}, {"epsilon": 0.51}, {"threshold": 0}])
 def test_reject_unregistered_design(cfg):
     backend = Fixture()
