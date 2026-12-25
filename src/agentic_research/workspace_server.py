@@ -46,6 +46,8 @@ def _assets():
         "": root / "workspace/index.html",
         "workspace.css": root / "workspace/workspace.css",
         "workspace.js": root / "workspace/workspace.js",
+        "team.js": root / "workspace/team.js",
+        "team.css": root / "workspace/team.css",
         "style.css": root / "style.css",
         "scene.js": root / "scene.js",
         **{f"art/{name}.png": root / f"art/{name}.png" for name in ("station", "detail", "icons")},

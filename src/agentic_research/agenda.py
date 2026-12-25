@@ -156,7 +156,7 @@ def accepted_questions(cards, decision, topic):
     candidates = []
     for card, row in zip(cards, decision["scores"], strict=True):
         chosen = card["id"] == winner
-        reason = (f"Ranks {row['ranks']}, {row['votes']}/3 approvals. " if "votes" in row
+        reason = (f"Ranks {row['ranks']}, {row['votes']}/{len(row['ranks'])} approvals. " if "votes" in row
                   else f"Arena ranks against four references: {row['ranks']}. ")
         reason += decision["reason"] if chosen or winner is None else "Another question was selected."
         candidates.append({**{k: card[k] for k in ("id", "question", "importance", "feasibility")},

@@ -7,7 +7,8 @@
   const stages = {reading:'文献', review:'评审', design:'设计', experiment:'实验', writing:'写作'};
   const statuses = {running:'研究中', waiting:'待 PI 决策', complete:'已完成', stopped:'已停止', blocked:'需检查'};
   const verbs = {select:'确认选题', supplement:'补充证据', revise:'修改题目', execute:'批准实验',
-    increase:'增加预算', stop:'停止研究', pause:'暂停研究', resume:'继续研究'};
+    increase:'增加预算', stop:'停止研究', pause:'暂停研究', resume:'继续研究',
+    save_team:'保存团队', launch:'启动研究', reconfigure:'重新组队'};
   const crew = [
     ['撰写员', '拟题与写作', ['agenda', 'proposal', 'synthesis']],
     ['研究员', '文献与设计', ['literature', 'gap', 'design']],
@@ -56,6 +57,13 @@
   }
   document.querySelectorAll('i[class^="sym-"]').forEach(node =>
     sprite(node, node.className.slice(4), 1.25));
+  const teams = window.teamTools({el, button, sprite, open, body, panel, section, submit, view, notice,
+    usd, figure, canSend, bind:id => {activeDecision = id; displayState();}});
+  function inspectCrew(i) {
+    if (!view()) return;
+    if (view().team) teams.show(i);
+    else openLog(i);
+  }
   const parties = crew.map(([name, job], i) => {
     const hit = el('button');
     hit.setAttribute('aria-label', name);
@@ -65,15 +73,16 @@
     portrait.append(sprite(el('i'), 'p'+i, 3.42));
     const info = el('span', null, 'partyInfo');
     const title = el('b'), status = el('small'), line = el('span', job, 'taskLine');
-    title.append(sprite(el('i'), 'r'+i, 1.04), name, status);
+    const label = document.createTextNode(name);
+    title.append(sprite(el('i'), 'r'+i, 1.04), label, status);
     const count = el('span', null, 'roleCount');
     info.append(title, line, count);
-    const card = button('', () => openLog(i), 'party');
+    const card = button('', () => inspectCrew(i), 'party');
     card.append(portrait, info);
     $('.partyGrid').append(card);
-    return {card, line, count, status};
+    return {card, line, count, status, label, hit};
   });
-  const scene = window.station($('#station'), -1, i => openLog(i), matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const scene = window.station($('#station'), -1, inspectCrew, matchMedia('(prefers-reduced-motion: reduce)').matches);
   const steps = Object.values(stages).map(name => {
     const node = el('li');
     node.append(el('span', '', 'orb'), name);
@@ -90,7 +99,8 @@
       else node.removeAttribute('aria-current');
     });
     $('.path').style.setProperty('--pct', Math.max(0, Math.min(1, idx/(steps.length-1)))*100 + '%');
-    const active = state.status === 'running' && !state.safe_paused ? roleIndex(state.role) : -1;
+    const active = state.status === 'running' && !state.safe_paused ?
+      teams.crewIndex(state) ?? roleIndex(state.role) : -1;
     const latest = state.events.at(-1);
     parties.forEach(({card, line, count, status}, i) => {
       const own = state.events.filter(e => roleIndex(e.role) === i);
@@ -100,6 +110,7 @@
       count.textContent = own.length ? '近期动态 · ' + own.length : '查看分工';
       card.title = line.textContent;
     });
+    if (state.team) teams.progress(state,parties,active);
     scene.update({
       busy: active < 0 ? [] : [active], focus: active, seq:state.seq, paused: !!held || !online,
       kind: state.status === 'complete' ? 'done' : latest?.kind,
@@ -142,6 +153,7 @@
       if (message || $('#notice').dataset.transient) notice(message, true);
       $('#panel fieldset').disabled = expired || current.paused || !canSend();
     }
+    teams.update(state);
     progress(state);
   }
 
@@ -150,6 +162,8 @@
     const state = view();
     if (!state || held) return;
     const {decision, events, selected, status} = state;
+    $('#team').hidden = !state.team;
+    $('#shell').classList.toggle('hasTeam', !!state.team);
     $('#mode').textContent = (state.demo ? '离线演示 · 模拟模型' : '研究项目') + '　/　V' + (state.revision || 1);
     $('#status').textContent = state.safe_paused ? '研究已暂停' :
       state.paused ? '等待安全暂停' : (statuses[status] || status);
@@ -163,16 +177,21 @@
     focus.querySelector('strong').textContent = decision ? 'PI · ' + decision.title :
       state.verdict ? '研究结论 · ' + verdict(state) : card ? '已选定 · ' + card.id : '当前阶段 · ' + (stages[state.stage] || $('#status').textContent);
     focus.querySelector('span').textContent = decision?.summary || state.answer || card?.question || events.at(-1)?.message || '等待读取项目';
-    focus.querySelector('small').textContent = decision?.kind === 'review' ?
+    focus.querySelector('small').textContent = decision?.kind === 'team' ? teams.summary(state) + '　配置成员 ›' :
+      decision?.kind === 'review' ?
       state.cards.length + ' 个问题　·　' + state.ballots.length + ' 份评审　·　' + (state.supplement ? '已补证' : '查看提案详情') + ' ›' :
       decision ? '查看依据与可选操作 ›' : status === 'complete' ? '查看证据与草稿 ›' :
         latestScore ? latestScore.label + '　' + latestScore.score.toFixed(4) + '　查看成绩 ›' : '查看研究档案 ›';
-    $('#primary').textContent = decision ? '处理 PI 决策 ›' : status === 'complete' ? '查看研究结果 ›' : '查看研究档案 ›';
+    $('#primary').textContent = decision?.kind === 'team' ? '配置研究团队 ›' :
+      decision ? '处理 PI 决策 ›' : status === 'complete' ? '查看研究结果 ›' : '查看研究档案 ›';
     $('#choices').disabled = !state.cards?.length;
     $('#position').textContent = '第 ' + state.seq + ' 条';
     $('#latest').replaceChildren(...events.slice(-3).reverse().map(event => {
       const node = button('', () => openLog(null,event.seq), 'event');
-      node.append(el('time',clock(event.at)), el('b',roleName(event.role)), el('span',event.message));
+      const owner = teams.name(state,event);
+      const prefix = owner + ' · ';
+      const message = owner && event.message.startsWith(prefix) ? event.message.slice(prefix.length) : event.message;
+      node.append(el('time',clock(event.at)), el('b',owner || roleName(event.role)), el('span',message));
       node.title = event.message;
       return node;
     }));
@@ -191,6 +210,7 @@
   }
   function open(title) {
     activeDecision = null;
+    teams.clear();
     notice('');
     $('#panelName').textContent = title;
     body.replaceChildren();
@@ -226,7 +246,7 @@
     function pick(i) {
       index = i;
       const row = rows[i];
-      selected.replaceChildren(el('h3','#' + row.seq + ' · ' + roleName(row.role) + ' · ' + clock(row.at)),
+      selected.replaceChildren(el('h3','#' + row.seq + ' · ' + (teams.name(state,row) || roleName(row.role)) + ' · ' + clock(row.at)),
         el('p',row.message), el('small', row.kind));
       prev.disabled = !i;
       next.disabled = i === rows.length - 1;
@@ -253,7 +273,8 @@
     const status = {reserved:'在途预留', unknown:'待核对', settled:'已结算'}[row.status];
     const role = roleIndex(row.role) < 0 ? '模型调用' : roleName(row.role) + ' · ' + row.role;
     const tokens = row.tokens == null ? '' : ' · ' + row.tokens.toLocaleString('zh-CN') + ' tokens';
-    const item = figure(role, status + (row.amount == null ? '' : ' ' + usd(row.amount)),
+    const owner = teams.name(view(),row);
+    const item = figure(owner ? owner + ' · ' + row.role + ' · T' + row.version : role, status + (row.amount == null ? '' : ' ' + usd(row.amount)),
       '预留 ' + usd(row.hold) + tokens);
     const created = row.created.replace(/^(\d{4}-\d{2}-\d{2}) (\d\d:\d\d:\d\d)$/, '$1T$2Z');
     const stamp = el('small',clock(created));
@@ -271,7 +292,10 @@
     const scores = $('#scores'), costs = $('#costs');
     if (scores && state.metrics?.length) {
       const rows = el('dl', null, 'figures');
-      for (const metric of state.metrics) rows.append(figure(metric.label,metric.score));
+      for (const metric of state.metrics) {
+        const score = state.demo ? (metric.score * 100).toFixed(2) + '%' : Number(metric.score.toPrecision(6));
+        rows.append(figure(metric.label,score));
+      }
       scores.replaceChildren(el('h3','实验成绩'),rows);
     }
     if (!costs) return;
@@ -293,6 +317,7 @@
     const usage = row => row.requests + ' 次请求 · ' + row.tokens.toLocaleString('zh-CN') + ' tokens';
     costs.replaceChildren(summary,el('p',usage(b)));
     if (b.unknown) costs.append(el('p','有未确认费用，额度暂时冻结，核对前请勿重复发起相同调用。','info warn'));
+    if (state.team) teams.ledger(costs,state);
     if (b.breakdown?.length) {
       const rows = el('dl', null, 'figures');
       for (const row of b.breakdown) {
@@ -360,19 +385,21 @@
     if (!state.history?.length) body.append(el('p','暂无已提交的决策。','sub'));
     for (const row of [...(state.history || [])].reverse()) {
       const action = state.demo && row.action === 'revise' ? '提出改题' : verbs[row.action] || row.action;
-      const title = ['V'+row.revision, action, row.selected].filter(Boolean);
+      const title = ['V'+row.revision, row.team_version && '团队 T'+row.team_version, action, row.selected].filter(Boolean);
       const notes = [...new Set([row.previous && '原题 · ' + row.previous,row.question,row.reason,row.amount && usd(row.amount)])].filter(Boolean);
       const entry = section(title.join(' · '), notes.join('\n'));
-      if (row.ballots?.length) entry.append(ballotDetails(row.ballots));
+      if (row.cards?.length) teams.archive(entry,row);
+      if (row.ballots?.length) entry.append(ballotDetails(row.ballots, row.team_version));
       body.append(entry);
     }
   }
 
-  function ballotDetails(ballots) {
+  function ballotDetails(ballots, version) {
     const details = el('details');
     details.append(el('summary','查看 ' + ballots.length + ' 份评审的排序、异议与建议'));
     ballots.forEach((row,i) => {
-      const card = section('评审 ' + (i+1) + '　' + row.ranking.join(' › '),
+      const reviewer = teams.name(view(), {...row,version});
+      const card = section((reviewer ? reviewer + ' · ' + view().lenses[row.lens] : '评审 ' + (i+1)) + '　' + row.ranking.join(' › '),
         '赞成 · ' + (row.fund.join('、') || '无'));
       if (row.objection) card.append(el('p','异议 · ' + row.objection));
       if (row.test) card.append(el('p','建议 · ' + row.test));
@@ -385,6 +412,7 @@
     const state = view();
     open(decision ? 'PI 决策 · ' + decision.title : '选题与评审 · V' + state.revision);
     if (decision) body.append(el('p',decision.summary,'info warn'));
+    if (state.team) teams.review(state);
     if (state.supplement) body.append(section('补充证据',state.supplement,'entry sel'));
     const choices = el('div', null, 'rq'), preview = el('div',null,'entry');
     let choice = state.cards.find(c => c.id === (preferred || state.selected)) || state.cards[0];
@@ -402,7 +430,9 @@
       })) {
         if (choice[key]) fields.append(el('p',name + ' · ' + choice[key]));
       }
-      preview.replaceChildren(el('h3',choice.id + '　' + choice.question), el('p',choice.importance), fields);
+      preview.replaceChildren(el('h3',choice.id + '　' + choice.question), el('p',choice.importance));
+      if (state.team) teams.scores(preview,state,choice);
+      preview.append(fields);
       if (choice.runnable === false) preview.append(el('p','当前材料不足以运行此问题。','info warn'));
     }
     for (const card of state.cards) {
@@ -432,6 +462,7 @@
       return;
     }
     if (decision?.kind === 'review') return review(decision);
+    if (decision?.kind === 'team') return teams.show();
     open(decision ? 'PI 决策 · ' + decision.title : 'PI 收件箱');
     if (decision) {
       body.append(el('p',decision.summary,'info warn'));
@@ -492,7 +523,9 @@
     }
     for (const action of decision.actions) {
       const cls = action.id === 'stop' ? 'stop' : ['select','execute','increase'].includes(action.id) ? 'cmd gold' : 'cmd';
-      bar.append(button(action.label, () => act(action.id), cls));
+      const item = button(action.label, () => act(action.id), cls);
+      if (action.id === 'reconfigure') item.id = 'reconfigureTeam';
+      bar.append(item);
     }
     group.append(bar);
     body.append(group);
@@ -580,10 +613,10 @@
   }
 
   $('#close').onclick = () => panel.close();
-  panel.onclose = () => { if (!panel.open) activeDecision = null; };
+  panel.onclose = () => { if (!panel.open) { activeDecision = null; teams.clear(); } };
   const primary = () => view()?.decision ? inbox() : project();
   for (const [key, fn] of Object.entries({
-    primary, focus:primary, inbox, project, topic:project, journal:() => openLog(),
+    primary, focus:primary, inbox, project, team:() => teams.show(), topic:project, journal:() => openLog(),
     ledger, budget:ledger, choices:() => review(), display:toggleDisplay,
     pause:() => submit({action:current.paused ? 'resume' : 'pause'})
   })) {

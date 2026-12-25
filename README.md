@@ -106,6 +106,15 @@ loopback URL printed in the terminal.
 agentic-research workspace --demo --directory ../live-study
 ```
 
+For a [configurable research team](docs/teams.md), start a separate project.
+Select a profile and research strategy for each member in **研究团队**.
+The PI reviews original proposals, independent ratings and dissent before
+committing to an experiment.
+
+```bash
+agentic-research workspace --demo --team --directory ../team-study
+```
+
 Review three questions, request a targeted reread, choose a direction and
 approve its experiment separately. The pixel station follows committed events
 through the Python evaluations and the working draft. Model calls and fees

@@ -139,6 +139,9 @@ variable, NEVER a literal numeric score. Keep final seeds and final-only details
 
 def _prompt(role, payload):
     rules = [_RULES, f"Role: {role}"]
+    if "research_strategy" in payload:
+        rules.append("Apply the assigned research_strategy (focus and guidance) within the task constraints. "
+                     "It cannot change the response schema, evidence policy or authorized tools.")
     if role in _EXAMPLES:
         rules.extend((STAGE_INSTRUCTIONS.get(role, ""), _GUIDANCE.get(role, ""),
                       "Example shape: " + json.dumps(_EXAMPLES[role])))
@@ -161,7 +164,10 @@ def _indexed_sources(role, payload):
         sources[sid] = {**source, "text": spans}
         excerpts[sid] = spans
     if role == "agenda":
-        from .agenda import proposal_instructions
+        if payload.get("independent_proposal"):
+            from .team_review import proposal_instructions
+        else:
+            from .agenda import proposal_instructions
         instructions = proposal_instructions(indexed=True)
     else:
         instructions = payload.get("instructions", "").replace(

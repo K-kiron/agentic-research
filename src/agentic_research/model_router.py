@@ -124,9 +124,24 @@ class ModelRouter:
         self.budget.bind("model-router", self.name)
         self._event = on_event or (lambda *args, **kwargs: None)
 
-    def _preflight(self):
+    def public_profiles(self):
+        """Expose only the routing choices, never the endpoint or credential settings."""
+        return [dict(id=name, provider=spec["provider"], model=spec["model"])
+                for name, spec in self._profiles.items()]
+
+    def _member_profile(self, member):
+        profile = member.get("profile") if isinstance(member, dict) else None
+        if not isinstance(profile, str) or profile not in self._profiles:
+            raise ValueError("Unknown team member model profile")
+        return profile
+
+    def preflight_members(self, members):
+        """Verify the configured team before any member incurs a cost."""
+        self._preflight({self._member_profile(member) for member in members})
+
+    def _preflight(self, profiles):
         """Fail before a paid panel begins if a configured reviewer is unavailable locally."""
-        for name in {self._default, *self._roles.values(), *self._judges}:
+        for name in profiles:
             spec = self._profiles[name]
             provider = spec["provider"]
             if provider != "compatible" and not find_spec("pydantic_ai"):
@@ -155,14 +170,30 @@ class ModelRouter:
             raise ValueError("Invalid per-request budget")
         return self._respond(role, payload, max_micros=max_micros)
 
-    def _respond(self, role, payload, *, index=None, max_micros=None):
+    def respond_member(self, role, payload, member, *, group_limit, version, max_micros=None):
+        """Use the member's explicit route with the stage's normal protocol and role ceiling."""
+        if not isinstance(role, str) or role not in _ROLES or not isinstance(member, dict):
+            raise ValueError("Expected a research role and a team member")
+        if max_micros is not None and (type(max_micros) is not int or max_micros < 0):
+            raise ValueError("Invalid per-request budget")
+        return self._respond(role, payload, member=member.copy(), group_limit=group_limit,
+                             version=version, max_micros=max_micros)
+
+    def _respond(self, role, payload, **routing):
         system, request, excerpts = ChatDriver.prepare(role, payload)
-        result = self.complete_json(role, system, request, index=index, max_micros=max_micros)
+        result = self.complete_json(role, system, request, **routing)
         return ChatDriver.normalize(role, result, excerpts)
 
-    def complete_json(self, role, system, payload, *, index=None, max_micros=None):
-        self._preflight()
-        profile = self.profile(role, index)
+    def complete_json(self, role, system, payload, *, index=None, max_micros=None, member=None,
+                      group_limit=None, version=None):
+        if member is not None:
+            if index is not None:
+                raise ValueError("A team member cannot also use a numbered judge route")
+            profile = self._member_profile(member)
+            self._preflight({profile})
+        else:
+            profile = self.profile(role, index)
+            self._preflight({self._default, *self._roles.values(), *self._judges})
         spec = self._profiles[profile]
         # Use the actual indexed payload, not an estimate from the original source files.
         size = len(system.encode()) + len(json.dumps(payload, ensure_ascii=False, allow_nan=False).encode())
@@ -174,8 +205,11 @@ class ModelRouter:
         details = {k: spec[k] for k in _FIELDS}
         details.update(profile=profile, routing=self.name, judge=index)
         self.budget.reserve(uid, role, hold, final=role in {"synthesis", "manuscript"},
-                            role_limit=self._limits.get(role), details=details, shared=self._shared)
+                            role_limit=self._limits.get(role), details=details, shared=self._shared,
+                            member=member, group_limit=group_limit, version=version)
         fields = {"attempt_id": uid, "role": role}
+        if member is not None:
+            fields.update(member_id=member["id"], version=version)
         accepted = False
         try:
             self._event("budget.reserved", "已预留模型费用", amount=hold, **fields)

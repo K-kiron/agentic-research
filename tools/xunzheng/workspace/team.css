@@ -1,0 +1,115 @@
+/* Team dialogs share the station's palette, character portraits and command controls. */
+.hasTeam #nav {gap:.5em}
+.hasTeam #nav .logo {flex-basis:14%}
+.hasTeam #nav .tab {padding-inline:.47em}
+.hasTeam .partyInfo .roleCount {display:block;overflow:hidden;text-overflow:ellipsis}
+.hasTeam #latest b {overflow:hidden;max-width:7em;text-overflow:ellipsis}
+#panel.teamPanel {width:min(94%,1050px);height:min(88dvh,46em);font-size:clamp(14px,min(1.28vw,2.14vh),19px)}
+#panel.teamPanel .modalBody {flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:.66em .9em .78em}
+.teamTop,.teamHeading,.teamFooter,.teamButtons,.teamAvatars>div {display:flex;align-items:center;gap:.6em}
+.teamTop,.teamHeading,.teamFooter {justify-content:space-between}
+.teamTop strong {color:#006678}
+.teamTop #exportTeam {font-size:.85em;margin-left:auto;white-space:nowrap}
+.teamTop select {font-size:.88em}
+.teamTop select:disabled {opacity:1;color:#0d365b;background:#dbefff}
+#panel #teamEditor {flex:1;min-height:0;display:grid;grid-template-columns:29% minmax(0,1fr);gap:1em;margin:.7em 0}
+.teamList,.teamDetail {overflow:auto;overscroll-behavior:contain;scrollbar-color:#5294a7 #eaf6f6;min-width:0}
+.teamList {border:2px solid #166084;border-radius:.45em;background:#ecf7ff}
+.mobileRoster {display:none}
+#panel .teamList h3 {display:flex;align-items:center;justify-content:space-between;gap:.5em;font-size:.92em;padding:.25em .74em;color:white;background:repeating-linear-gradient(0deg,#00365414 0 2px,#c5ffff0a 2px 4px),linear-gradient(115deg,#067c86,#035d70)}
+.teamList h3 small {font-variant-numeric:tabular-nums;color:#c3faff}
+.teamMember {display:flex;align-items:center;gap:.66em;text-align:left;width:100%;padding:.55em .65em;background:linear-gradient(105deg,#effbff,#deeefd);border-bottom:1px solid #b5cdd5}
+.teamMember .icon,.avatarPick .icon {border-radius:.25em}
+.teamMember span {min-width:0}
+.teamMember strong,.teamMember small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.48}
+.teamMember small {font-size:.79em;color:#35586c}
+.teamMember[aria-pressed=true] {background:linear-gradient(120deg,#ffdf72,#fff8d7);box-shadow:inset 0 0 0 2px #cd8006,inset 0 0 0 3px #fffff7}
+.teamMember.incomplete {box-shadow:inset 4px 0 #bf452e}
+.teamMember.running:after {content:"";margin-left:auto;flex:none;width:.6em;height:.6em;background:#5db200;border:2px solid #2c6205;box-shadow:0 0 0 2px white}
+.teamDetail {padding:.15em .75em .15em 0}
+.teamHeading {border-bottom:2px solid #83a8b8;padding:.2em 0 .6em}
+.teamHeading h3 {display:flex;gap:.68em;align-items:center}
+.teamHeading h3 small {color:#03576e;background:#d2effb;font-size:.7em;padding:.15em .5em;border:1px solid #3c869f;border-radius:.24em}
+.memberId {font:600 .78em ui-monospace,monospace;color:#406078}
+.teamFields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75em 1.1em;margin:.75em 0}
+#panel .teamFields label,.teamAvatars {min-width:0;display:flex;flex-direction:column;align-items:stretch;font-weight:750;gap:.28em;padding:0;color:#075b70;font-size:.94em}
+#panel .teamFields :is(input[type=number],input,textarea,select) {font:inherit;font-weight:500;line-height:1.35;width:100%;margin:0;min-height:2.6em;color:var(--ink);background:#fff;box-shadow:inset 0 2px #ccdde6}
+#panel .teamFields :is(input,textarea):focus-visible {outline:3px solid #e39100;outline-offset:1px}
+#panel .teamFields :is(input,textarea):invalid {border-color:#bd3a13}
+#panel .teamFields :is(input,textarea):read-only,#panel .teamFields select:disabled {opacity:1;background:#edf4f7;box-shadow:none;border-color:#91aabd}
+.teamAvatars>div {gap:.5em}
+.avatarPick {flex:1;min-height:2.6em;background:#def2fa;border:2px solid #437490;border-radius:.35em}
+.avatarPick[aria-pressed=true] {background:#ffda61;border-color:#9b570c;box-shadow:inset 0 0 0 2px white}
+.avatarPick[aria-pressed=true]:disabled {opacity:1}
+.teamStrategy,.teamBalance {grid-column:1/-1}
+.teamBalance {padding:.65em .85em;font-size:.87em;line-height:1.6;font-weight:620;font-variant-numeric:tabular-nums;background:#e0f6fa;color:#075268;border-left:4px solid #188498}
+.teamFooter {padding-top:.68em;border-top:2px solid #aac8d2}
+.teamFooter .sub {max-width:36em}
+.teamFooter .teamButtons {flex:none}
+.teamStop {order:-1;white-space:nowrap;color:#963421;text-decoration:underline;padding:.48em}
+.conflictList {border-left:4px solid #ba6011;background:#fff1c8;padding:.65em 1em;margin:.4em 0 .75em}
+.conflictList h3 {color:#803b10}
+#panel #candidatePool {margin:.44em 0 1em}
+.peerScores {border-collapse:collapse;table-layout:fixed;width:100%;margin:.6em 0;font-size:.88em;font-variant-numeric:tabular-nums}
+.peerScores caption {text-align:left;font-weight:750;margin-bottom:.35em}
+.peerScores :is(th,td) {text-align:center;border:1px solid #9fbdca;padding:.25em}
+.peerScores th:first-child {text-align:left;width:36%;padding-left:.55em}
+#panel .peerScores th small {display:inline-block;margin:0 .6em;font-weight:550}
+.peerScores thead th {background:#0b6474;color:white}
+.peerScores th {white-space:normal;overflow-wrap:anywhere}
+.peerScores tbody tr:nth-child(even) {background:#e7f6fc}
+@media(max-width:1030px) {
+  .hasTeam #nav .tab i.icon {display:none}
+  .hasTeam #nav .tab {font-size:.96em}
+  .hasTeam #nav .logo {font-size:1.16em}
+}
+@media(max-width:800px) and (orientation:portrait),(max-width:670px) {
+  .hasTeam #nav {grid-template-columns:repeat(4,minmax(0,1fr));gap:.5em .3em}
+  .hasTeam #nav .logo {grid-column:1/2;letter-spacing:0;font-size:1.02em}
+  .hasTeam #nav #inbox {grid-column:3/5}
+  .hasTeam #nav .tab:not(.gear),.hasTeam #nav #inbox {font-size:.9em;padding:.65em .1em}
+  .hasTeam #signal {font-size:.75em}
+  .hasTeam #signal i {display:none}
+  .hasTeam .partyInfo b {gap:.15em}
+  .hasTeam .partyInfo b .icon {display:none}
+  .hasTeam .portraitBox {font-size:.8em}
+}
+@media(max-width:740px) {
+  #panel.teamPanel {height:91dvh;max-height:91dvh;width:94%}
+  #panel.teamPanel .modalBody {padding:.66em}
+  .teamTop strong {font-size:.84em}
+  .teamTop {flex-wrap:wrap;gap:.3em}
+  .teamTop strong {flex-basis:100%}
+  .teamTop #exportTeam {margin-left:0}
+  .teamTop select {font-size:.81em}
+  #panel #teamEditor {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:.52em}
+  .teamList {display:none}
+  .mobileRoster {display:block;width:100%}
+  .teamDetail {padding:0 .26em .26em}
+  .teamHeading {gap:.2em;align-items:start}
+  .teamHeading .teamButtons {flex:none}
+  .teamHeading .tool {padding:.55em .6em}
+  .teamFields {gap:.8em .6em}
+  .teamAvatars>div {gap:.19em}
+  .avatarPick {font-size:.88em}
+  .teamFooter {flex-direction:column;gap:.42em;padding-top:.4em}
+  .teamFooter .teamButtons {width:100%;justify-content:end;gap:.4em}
+  .teamFooter .teamButtons .cmd {flex:1;padding-inline:.23em}
+  .teamFooter .sub {align-self:stretch;font-size:.81em;line-height:1.38}
+  #panel .peerScores th small {margin:0;display:block}
+  .peerScores :is(th,td) {padding:.23em 0}
+  #panel .teamFields label,.teamAvatars {font-size:.9em}
+  #panel .teamFields :is(input[type=number],input,textarea,select) {padding:.5em .28em}
+}
+@media(max-width:370px) {
+  .teamFields {grid-template-columns:minmax(0,1fr)}
+  .teamAvatars>div {width:78%}
+  .teamTop strong {font-size:.78em}
+  .teamStrategy,.teamBalance {grid-column:1}
+  .peerScores {font-size:.79em}
+  .hasTeam #nav .logo .icon {display:none}
+}
+@media(max-height:550px) and (min-width:570px) {
+  #panel.teamPanel .modalBody {overflow:auto}
+  #panel #teamEditor {display:grid;min-height:31em}
+}

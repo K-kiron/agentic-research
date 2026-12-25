@@ -1,4 +1,4 @@
-// Completes one fresh offline workspace via the PI interface. No server is started here.
+// Completes one fresh offline workspace (classic or --team) via the PI interface.
 // node tools/xunzheng/verify-workspace.cjs <loopback-workspace-url> [RQ1|RQ2|RQ3]
 'use strict';
 const assert = require('node:assert/strict');
@@ -22,12 +22,14 @@ async function run(url, choice) {
     const start = await snapshot();
     assert.ok(!start.paused && !start.history.length && ['running','waiting'].includes(start.status),
       'Start a fresh demo with sufficient simulated budget');
+    const setup = start.team ? ['save_team','launch'] : [];
+    const expected = [...setup,'supplement','select','execute'];
     await ctx.route('**/*', route => {
       const request = route.request();
       if (!request.url().startsWith(url)) return route.abort();
       if (request.method() === 'POST') {
         const action = request.postDataJSON().action;
-        if (request.url() !== url+'api/commands' || action !== ['supplement','select','execute'][commands.length])
+        if (request.url() !== url+'api/commands' || action !== expected[commands.length])
           return route.abort();
         commands.push(action);
       }
@@ -55,12 +57,46 @@ async function run(url, choice) {
       await panel.waitFor({state:'hidden'});
     };
 
+    if (start.team) {
+      assert.equal(start.decision.kind, 'team');
+      await actor.click('#team');
+      await panel.locator('.teamMember[data-id="author-a"]').click();
+      await actor.selectOption('#memberProfile','sim-verify');
+      await actor.fill('#memberStrategy','逐条核对最接近的先例，说明为什么仍值得探索。');
+      await actor.fill('#memberLimit','0.8');
+      await actor.fill('#groupLimit','2');
+      const [file] = await Promise.all([actor.waitForEvent('download'), actor.click('#exportTeam')]);
+      const exported = JSON.parse(await require('node:fs/promises').readFile(await file.path(),'utf8'));
+      await submit(start,'save_team');
+      const saved = await snapshot();
+      assert.deepEqual(exported,saved.team);
+      assert.equal(saved.budget.requests,0);
+      assert.equal(saved.team_version,2);
+      assert.equal(saved.team.limits.author,2000000);
+      const author = saved.team.members.find(m => m.id === 'author-a');
+      assert.equal(author.profile,'sim-verify');
+      assert.equal(author.limit,800000);
+      await actor.reload({waitUntil:'domcontentloaded'});
+      await actor.click('#primary');
+      assert.equal(await actor.inputValue('#memberStrategy'),author.strategy);
+      await submit(saved,'launch');
+    }
     await waiting(actor);
     const review = await snapshot();
     assert.equal(review.decision.kind, 'review');
     assert.equal(review.ballots.length, 3);
     assert.equal(review.cards.length, 3);
     await actor.click('#inbox');
+    if (start.team) {
+      assert.equal(review.candidates.length,4);
+      assert.ok(review.candidates.some(c => c.duplicate));
+      assert.equal(new Set(review.ballots.map(b => b.member_id)).size,3);
+      assert.equal(await panel.locator('.peerScores tbody tr').count(),3);
+      assert.ok((await panel.locator('#reviewConflicts').innerText()).includes('少数'));
+      await panel.locator('#candidatePool summary').first().click();
+      assert.ok((await panel.locator('#candidatePool').innerText()).includes('合并'));
+      await panel.locator('#candidatePool summary').first().click();
+    }
     await panel.locator('summary').filter({hasText:'3 份评审'}).click();
     for (const ballot of review.ballots) assert.ok((await panel.innerText()).includes(ballot.objection));
 
@@ -78,7 +114,7 @@ async function run(url, choice) {
     assert.equal(supplemented.decision.kind, 'review');
     assert.notEqual(supplemented.decision.id, review.decision.id);
     assert.deepEqual(supplemented.ballots, review.ballots);
-    assert.equal(supplemented.history[0].reason, reason);
+    assert.equal(supplemented.history.at(-1).reason, reason);
     assert.ok(supplemented.budget.spent > review.budget.spent);
     await observer.locator('#signal').filter({hasText:'+' + (supplemented.seq - frozen)}).waitFor();
     assert.equal(await cursor(observer), frozen);
@@ -124,7 +160,7 @@ async function run(url, choice) {
     confirm(false);
     await panel.getByRole('button',{name:execute,exact:true}).click();
     assert.equal((await snapshot()).decision.id, plan.decision.id);
-    assert.deepEqual(commands, ['supplement','select']);
+    assert.deepEqual(commands, expected.slice(0,-1));
     confirm(true);
     await submit(plan, 'execute');
     await actor.locator('#status').filter({hasText:/已完成|需检查|已停止/}).waitFor({timeout:180000});
@@ -138,6 +174,11 @@ async function run(url, choice) {
     assert.ok(done.budget.spent > plan.budget.spent && done.budget.spent <= done.budget.cap);
     assert.equal(done.budget.receipts.reduce((n,r) => n + r.amount, 0), done.budget.spent);
     assert.equal(done.budget.breakdown.reduce((n,r) => n + r.spent, 0), done.budget.spent);
+    if (start.team) {
+      assert.equal(done.budget.members.length,done.team.members.length);
+      assert.equal(done.budget.members.reduce((n,r) => n + r.spent,0),done.budget.spent);
+      assert.ok(done.budget.receipts.every(r => r.version === 2 && r.member_id));
+    }
     assert.equal(new Set(done.events.map(e => e.seq)).size, done.seq);
     const observed = await actor.evaluate(() => window.observed);
     const delays = done.events.filter(e => e.seq > plan.seq)
