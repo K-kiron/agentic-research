@@ -12,7 +12,7 @@
   const micros = id => Math.round($(id).valueAsNumber * 1e6);
   const funding = () => ({cap:$('cap').value, holdback:$('holdback').value});
   const profiles = [], tests = new Map();
-  let session, active, saved, pending = false, local = false;
+  let session, active, saved, pending = false, mode = 'discovery';
   const fixture = p => session.sample && (session.presets || []).some(
     row => row.provider === p.provider && row.base_url === p.base_url);
   const onlyFixtures = () => profiles.every(fixture);
@@ -294,34 +294,45 @@
   };
   $('back').onclick = () => page(false);
 
-  function source(useLocal) {
-    local = useLocal;
-    $('arxiv').setAttribute('aria-pressed',!local);
-    $('local').setAttribute('aria-pressed',local);
-    $('searchSource').hidden = local;
-    $('pasteSource').hidden = !local;
+  function source(id) {
+    mode = id;
+    document.querySelectorAll('.sourceChoice button').forEach(node =>
+      node.setAttribute('aria-pressed',node.id === mode));
+    $('discoverySource').hidden = mode !== 'discovery';
+    $('searchSource').hidden = mode !== 'arxiv';
+    $('pasteSource').hidden = mode !== 'local';
+    notice();
   }
-  $('local').onclick = () => source(true);
-  $('arxiv').onclick = () => source(false);
+  document.querySelectorAll('.sourceChoice button').forEach(node => {
+    node.onclick = () => source(node.id);
+  });
   $('create').onclick = async () => {
     if (!validBudget()) return;
-    const ids = local ? ['topic','sourceTitle','sourceUrl','sourceText'] : ['topic','query','limit'];
-    for (const id of ids) {
+    const ids = {discovery:[], arxiv:['query','limit'], local:['sourceTitle','sourceUrl','sourceText']};
+    for (const id of ['topic', ...ids[mode]]) {
       const field = $(id);
       field.setCustomValidity(field.required && !field.value.trim() ? '请填写此项。' : '');
       if (!field.reportValidity()) return;
     }
     const topic = $('topic').value.trim();
-    const query = local ? '' : $('query').value.trim();
-    if (!local && !query && topic.length > 1024) {
+    const project = {action:'create',profiles,topic,...funding()};
+    if (mode === 'discovery') {
+      await submit({...project,discovery:true},'正在保存研究方向并创建团队…');
+      return;
+    }
+    if (mode === 'local') {
+      const material = {title:$('sourceTitle').value.trim(),url:$('sourceUrl').value.trim(),
+        text:$('sourceText').value.trim()};
+      await submit({...project,source:material},'正在保存资料并创建团队…');
+      return;
+    }
+    const query = $('query').value.trim();
+    if (!query && topic.length > 1024) {
       notice('研究方向超过 1024 字，请填写较短的 arXiv 检索式。',true);
       $('query').focus();
       return;
     }
-    const material = local ? {title:$('sourceTitle').value.trim(),url:$('sourceUrl').value.trim(),
-      text:$('sourceText').value.trim()} : null;
-    await submit({action:'create',profiles,topic,query,limit:local ? 5 : $('limit').valueAsNumber,
-      source:material,...funding()},local ? '正在保存资料并创建团队…' : '正在从 arXiv 获取摘要…');
+    await submit({...project,query,limit:$('limit').valueAsNumber},'正在从 arXiv 获取摘要…');
   };
   $('demo').onclick = () => submit({action:'demo'},'正在打开独立的离线演示…');
 
@@ -429,10 +440,12 @@
       useProfiles(session.presets || []);
       if (session.sample) {
         $('topic').value = session.sample.topic;
-        $('sourceTitle').value = session.sample.source.title;
-        $('sourceUrl').value = session.sample.source.url;
-        $('sourceText').value = session.sample.source.text;
-        source(true);
+        if (session.sample.source) {
+          $('sourceTitle').value = session.sample.source.title;
+          $('sourceUrl').value = session.sample.source.url;
+          $('sourceText').value = session.sample.source.text;
+          source('local');
+        }
       }
       balance();
       busy(false);

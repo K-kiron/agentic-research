@@ -129,7 +129,9 @@ def render_study_report(study) -> Path:
     if not audit["ok"]:
         raise ValueError("Cannot report changed evidence: " + "; ".join(audit["errors"]))
     directory = Path(study.directory)
-    brief = json.loads((directory / "brief.json").read_text(encoding="utf-8"))
+    discovery = "review/discovery/brief.json" in state.get("artifacts", {})
+    brief_path = "review/discovery/brief.json" if discovery else "brief.json"
+    brief = json.loads((directory / brief_path).read_text(encoding="utf-8"))
     documents = state.get("documents", {})
     sections = []
 
@@ -281,14 +283,22 @@ def render_study_report(study) -> Path:
             + _paragraph("Published", source.get("published") or "unknown")
             + _paragraph("Accessed", source["accessed"]) + "</article>"
         )
-    sections.append("<section><h2>Source provenance</h2><p>As of " + _text(brief["as_of"]) + ". "
-                    "The operator or adapter supplies this local corpus and its metadata. Exact quote validation "
-                    "checks supplied text; it is not live retrieval, independent date verification, or a complete "
-                    "and current bibliography. A sufficient coverage label records the stage decision only.</p>"
+    if discovery:
+        provenance = ("Team discovery retained selected passages from accessible article text. "
+                      "Partial extractions and model interpretations are recorded in the reading notes. "
+                      "Exact quote validation checks supplied text. Coverage and novelty require review. ")
+    else:
+        provenance = ("The operator or adapter supplies this local corpus and its metadata. Exact quote validation "
+                      "checks supplied text; it is not live retrieval, independent date verification, or a complete "
+                      "and current bibliography. ")
+    sections.append("<section><h2>Source provenance</h2><p>As of " + _text(brief["as_of"]) + ". " + provenance +
+                    "A sufficient coverage label records the stage decision only.</p>"
                     + (source_text or "<p>No sources supplied. Literature sufficiency cannot be established.</p>")
                     + "</section>")
+    inputs = ([("brief.json", "Initial topic"), ("review/discovery/brief.json", "Study brief"),
+               ("review/discovery/context.json", "Reading notes")] if discovery else [("brief.json", "Study brief")])
     links = " · ".join(_local_link(directory, name, label) for name, label in [
-        ("brief.json", "Study brief"), ("state.json", "Study state"),
+        *inputs, ("state.json", "Study state"),
         ("evidence.json", "Execution evidence registry"), ("conclusion.json", "Validated synthesis"),
     ] if (directory / name).is_file())
     report = f'''<!doctype html>

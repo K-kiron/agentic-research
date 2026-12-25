@@ -129,7 +129,12 @@ class Study:
             self._save()
         self._verify()
         self.state = self.status()
-        self.brief = validate_brief(_load(self._path("brief.json")))
+        self.brief = self.read_brief(self.state)
+
+    def read_brief(self, state):
+        """The original topic stays immutable when a reviewed corpus is added."""
+        path = "review/discovery/brief.json"
+        return validate_brief(_load(self._path(path if path in state["artifacts"] else "brief.json")))
 
     def _bind(self, driver):
         if not isinstance(driver.name, str) or not driver.name:

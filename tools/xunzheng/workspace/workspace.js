@@ -8,7 +8,7 @@
   const statuses = {running:'研究中', waiting:'待 PI 决策', complete:'已完成', stopped:'已停止', blocked:'需检查'};
   const verbs = {select:'确认选题', supplement:'补充证据', revise:'修改题目', execute:'批准实验',
     increase:'增加预算', stop:'停止研究', pause:'暂停研究', resume:'继续研究',
-    save_team:'保存团队', launch:'启动研究', reconfigure:'重新组队'};
+    save_team:'保存团队', launch:'启动研究', reconfigure:'重新组队', retry_search:'继续检索'};
   const crew = [
     ['撰写员', '拟题与写作', ['agenda', 'proposal', 'synthesis']],
     ['研究员', '文献与设计', ['literature', 'gap', 'design']],
@@ -154,6 +154,7 @@
       $('#panel fieldset').disabled = expired || current.paused || !canSend();
     }
     teams.update(state);
+    if ($('#library').open) libraryStatus(state);
     progress(state);
   }
 
@@ -185,6 +186,17 @@
     $('#primary').textContent = decision?.kind === 'team' ? '配置研究团队 ›' :
       decision ? '处理 PI 决策 ›' : status === 'complete' ? '查看研究结果 ›' : '查看研究档案 ›';
     $('#choices').disabled = !state.cards?.length;
+    $('#choices').hidden = !!state.discovery && !state.cards?.length;
+    $('#literature').hidden = !state.discovery;
+    if (state.discovery) {
+      const d = state.discovery;
+      if (readingNow(state)) {
+        focus.querySelector('strong').textContent = roundLabel(d) + ' · ' + phases[d.phase];
+        focus.querySelector('span').textContent = latestSearch(state) || state.topic;
+        focus.querySelector('small').textContent = coverage(d) + ' ›';
+      }
+      if ($('#library').open) drawLibrary(state);
+    }
     $('#position').textContent = '第 ' + state.seq + ' 条';
     $('#latest').replaceChildren(...events.slice(-3).reverse().map(event => {
       const node = button('', () => openLog(null,event.seq), 'event');
@@ -223,6 +235,262 @@
     box.append(el('h3',title));
     if (text) box.append(el('p',text));
     return box;
+  }
+
+  // The live library opens over PI forms so checking an excerpt never discards a decision draft.
+  const phases = {pending:'等待启动', planning:'制定检索策略', searching:'检索与追引', selecting:'筛选论文',
+    reading:'分段精读', assessing:'核查证据缺口', ready:'调研完成', insufficient:'证据不足'};
+  const paperLabels = {found:'已检索',fetching:'获取正文',reading:'精读中',read:'已读全文',partial:'部分阅读',failed:'未能读取'};
+  const readingNow = s => s.discovery && s.stage === 'reading' && s.status === 'running' && s.discovery.phase !== 'ready';
+  const latestSearch = s => s.events.findLast(e => e.kind?.startsWith('discovery.'))?.message;
+  const roundLabel = d => d.round ? '第 ' + d.round + ' / ' + d.max_rounds + ' 轮' : '自主调研';
+  const noteCount = d => d.papers.reduce((sum,p) => sum + (p.notes?.length || 0),0);
+  function coverage(d) {
+    const n = status => d.papers.filter(p => p.status === status).length;
+    return d.papers.length + ' 篇文献 · 全文 ' + n('read') + (n('partial') ? ' · 部分 ' + n('partial') : '') +
+      (n('failed') ? ' · 失败 ' + n('failed') : '') + ' · 摘录 ' + noteCount(d);
+  }
+  const library = $('#library'), entries = $('#libraryEntries');
+  const libraryTabs = [...$('#libraryTabs').children];
+  let page = 0, lastLibrary;
+  function libraryStatus(state) {
+    const d = state.discovery;
+    const status = !online ? '重连中' : held ? '画面暂停' : state.safe_paused ? '已暂停' : state.paused ? '已请求暂停' :
+      state.status === 'running' ? 'LIVE' : statuses[state.status];
+    $('#libraryStatus').textContent = status + ' · ' + phases[d.phase];
+    const now = $('#libraryNow');
+    now.textContent = readingNow(state) ? latestSearch(state) || '' : '';
+    now.title = now.textContent;
+  }
+
+  function paperLink(id, label=id) {
+    const paper = view().discovery.papers.find(p => p.id === id);
+    if (paper) {
+      const link = button(label, () => showLibrary(1,id),'chip');
+      link.title = paper.title;
+      return link;
+    }
+    return arxiv(id,label + ' ↗');
+  }
+  function arxiv(id, label, path='abs') {
+    if (!/^\d{4}\.\d{4,5}(?:v\d+)?$/.test(id)) return el('span',id,'chip');
+    const link = el('a',label,'chip');
+    link.href = 'https://arxiv.org/' + path + '/' + id;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    return link;
+  }
+  function results(ids, label, key) {
+    const rows = el('details');
+    rows.dataset.key = key;
+    rows.append(el('summary',label + ' · ' + ids.length + ' 篇'));
+    for (const id of ids) {
+      const p = view().discovery.papers.find(p => p.id === id);
+      rows.append(paperLink(id,p ? paperLabels[p.status] + '　' + p.title : id));
+    }
+    return rows;
+  }
+  function assessment(box, round) {
+    if (round.question) box.append(el('p','候选问题 · ' + round.question));
+    if (round.gap) box.append(el('p','证据缺口 · ' + round.gap,'info'));
+    if (round.reason) box.append(el('p','判断依据 · ' + round.reason));
+    for (const id of round.evidence || []) box.append(paperLink(id,'核对证据 · ' + id + ' ›'));
+  }
+  function roundEntry(round) {
+    const box = section('第 ' + round.number + ' 轮 · 检索策略',round.strategy || '正在制定检索策略…');
+    for (const hit of round.queries) {
+      const row = el('div',null,'searchRow');
+      row.append(el('code',hit.query));
+      if (hit.pending) row.append(el('small','正在检索…'));
+      else if (hit.error) row.append(el('p',hit.error,'searchError'));
+      else if (hit.ids?.length) row.append(results(hit.ids,hit.index || '检索结果','query-' + hit.query));
+      else row.append(el('small','暂无结果'));
+      box.append(row);
+    }
+    if (round.citations?.length) box.append(results(round.citations,'引文追踪','refs-' + round.number));
+    if (round.citation_error) box.append(el('p',round.citation_error,'searchError'));
+    if (round.selection) box.append(el('p','筛选依据 · ' + round.selection));
+    for (const id of round.selected || []) box.append(paperLink(id,'精读 ' + id + ' ›'));
+    assessment(box,round);
+    return box;
+  }
+  const article = $('#article'), articleText = $('#articleText');
+  let articleRequest;
+  async function showArticle(p, note) {
+    if (!/^\d{4}\.\d{4,5}$/.test(p.id)) return;
+    const request = new AbortController();
+    articleRequest = request;
+    const status = $('#articleStatus');
+    $('#articleTitle').textContent = '提取正文 · ' + p.id;
+    status.textContent = '正在核对本地记录…';
+    articleText.replaceChildren();
+    article.showModal();
+    try {
+      const response = await fetch('api/papers/' + p.id, {
+        signal:request.signal, cache:'no-store', redirect:'error'
+      });
+      if (!response.ok) throw Error();
+      const {text} = await response.json();
+      if (request.signal.aborted) return;
+      if (typeof text !== 'string' || !text) throw Error();
+      status.textContent = paperLabels[p.status] + ' · ' + p.title;
+      if (!note) {
+        articleText.textContent = text;
+        articleText.scrollTop = 0;
+        return;
+      }
+      // Python records Unicode code points. JS string indices count UTF-16 code units.
+      const before = Array.from(text).slice(0,note.offset).join('');
+      if (!text.startsWith(note.quote,before.length)) throw Error();
+      const mark = el('mark',note.quote);
+      articleText.append(before,mark,text.slice(before.length + note.quote.length));
+      mark.scrollIntoView({block:'center'});
+    } catch {
+      if (!request.signal.aborted) status.textContent = '无法核对正文或摘录位置，请检查本地证据记录。';
+    }
+  }
+  $('#closeArticle').onclick = () => article.close();
+  article.onclose = () => {
+    if (article.open) return;
+    articleRequest.abort();
+    articleText.replaceChildren();
+  };
+  function noteEntry(p, note) {
+    const box = el('div',null,'readingNote');
+    const title = el('div',null,'noteTitle');
+    title.append(el('strong',note.reader + ' · 第 ' + note.chunk + ' 段'));
+    if (Number.isInteger(note.offset) && note.offset >= 0) {
+      title.append(el('small','第 ' + (note.offset + 1).toLocaleString() + ' 字符起'),
+        button('定位原文 ›',() => showArticle(p,note),'tool'));
+    }
+    box.append(title,el('blockquote',note.quote),el('p','发现 · ' + note.finding));
+    if (note.limitation) box.append(el('p','局限 · ' + note.limitation,'sub'));
+    return box;
+  }
+  function paperEntry(p) {
+    const row = el('details',null,'entry paperEntry');
+    row.dataset.key = p.id;
+    const label = el('summary');
+    const badge = el('b',paperLabels[p.status],'readingBadge');
+    badge.dataset.status = p.status;
+    const byline = [p.source_id, p.id, p.index, '第 ' + p.round + ' 轮发现', p.read_round && '第 ' + p.read_round + ' 轮选读',
+      p.format?.toUpperCase(), p.accessed,
+      p.chars && p.chars.toLocaleString() + ' 字符', p.chunks && (p.processed || 0) + '/' + p.chunks + ' 段'];
+    label.append(badge,el('span',p.title),el('small',byline.filter(Boolean).join(' · ')));
+    if (p.chunks) {
+      const bar = el('span',null,'percent');
+      const progress = el('i');
+      progress.style.width = Math.min(100,100*(p.processed || 0)/p.chunks) + '%';
+      bar.append(progress);
+      label.append(bar);
+    }
+    row.append(label);
+    if (['read','partial','reading'].includes(p.status)) {
+      row.append(button('查看提取正文 ›',() => showArticle(p),'tool'));
+    }
+    row.append(arxiv(p.id,'arXiv 摘要 ↗'));
+    const text = /^https:\/\/arxiv\.org\/(html|pdf)\/(\d{4}\.\d{4,5})(v\d+)?$/.exec(p.text_url);
+    if (text && text[2] === p.id) {
+      const version = text[3] || '';
+      row.append(arxiv(p.id + version,'原文 ' + text[1].toUpperCase() + ' ' + version + ' ↗',text[1]));
+    }
+    if (p.via) row.append(paperLink(p.via,'追引自 ' + p.via + ' ›'));
+    if (p.error) row.append(el('p',p.error,'searchError'));
+    if (p.abstract) {
+      const abstract = el('details');
+      abstract.dataset.key = 'abstract-' + p.id;
+      abstract.open = !p.notes?.length;
+      abstract.append(el('summary','论文摘要'),el('p',p.abstract,'sub'));
+      row.append(abstract);
+    }
+    if (p.references?.length) {
+      const refs = el('details');
+      refs.dataset.key = 'paper-refs-' + p.id;
+      refs.append(el('summary','参考文献 · ' + p.references.length + ' 条 arXiv 线索'));
+      for (const id of p.references) refs.append(paperLink(id));
+      row.append(refs);
+    }
+    for (const note of p.notes || []) row.append(noteEntry(p,note));
+    return row;
+  }
+
+  function drawLibrary(state) {
+    const d = state.discovery;
+    const signature = JSON.stringify([page,d]);
+    if (signature === lastLibrary) return;
+    lastLibrary = signature;
+    const counts = [d.round + '/' + d.max_rounds,d.papers.length,noteCount(d)];
+    libraryTabs.forEach((tab,i) => {
+      tab.setAttribute('aria-pressed',i === page);
+      tab.classList.toggle('active',i === page);
+      tab.querySelector('b').textContent = counts[i];
+    });
+    $('#libraryProgress').textContent = roundLabel(d) + '　' + coverage(d);
+    const list = [];
+    if (page === 0) {
+      for (const round of d.rounds.slice().reverse()) list.push(roundEntry(round));
+    } else if (page === 1) {
+      if (d.papers.length) list.push(el('p','全文按可提取的正文统计，图像内容需人工核查。点击论文查看引用和摘录。','sub'));
+      for (const paper of d.papers) list.push(paperEntry(paper));
+    } else {
+      for (const p of d.papers) {
+        if (!p.notes?.length) continue;
+        const box = section(p.title);
+        box.append(paperLink(p.id,'查看来源 · ' + p.id + ' ›'));
+        for (const note of p.notes) box.append(noteEntry(p,note));
+        list.push(box);
+      }
+    }
+    if (!list.length) list.push(el('p',[
+      '团队启动后，检索策略和每轮结果会陆续显示在这里。',
+      '尚未找到论文。检索后可在这里查看阅读进度和引用关系。',
+      '暂无已核对的摘录。精读后可在这里检查原文和局限。'
+    ][page],'info'));
+    if (page === 2 && d.phase === 'ready') {
+      const conclusion = section('调研形成的问题',null,'entry sel');
+      assessment(conclusion,d.rounds.at(-1));
+      list.unshift(conclusion);
+    } else if (d.phase === 'insufficient') {
+      list.unshift(section('证据不足',d.reason,'entry sel'));
+    }
+    // Update only changed records and preserve expanded papers and scroll across events.
+    const top = entries.scrollTop;
+    const expanded = new Map([...entries.querySelectorAll('details')].map(node => [node.dataset.key,node.open]));
+    const restore = node => {if (expanded.has(node.dataset.key)) node.open = expanded.get(node.dataset.key);};
+    list.forEach((next,i) => {
+      restore(next);
+      next.querySelectorAll('details').forEach(restore);
+      const prev = entries.children[i];
+      if (!prev) return entries.append(next);
+      if (!prev.isEqualNode(next)) prev.replaceWith(next);
+    });
+    while (entries.childElementCount > list.length) entries.lastChild.remove();
+    entries.scrollTop = top;
+  }
+  function showLibrary(index=0,paper=null) {
+    const state = view();
+    if (!state?.discovery) return;
+    if (!library.open || page !== index) {
+      page = index;
+      entries.replaceChildren();
+      lastLibrary = null;
+    }
+    if (!library.open) library.showModal();
+    libraryStatus(state);
+    drawLibrary(state);
+    if (paper) {
+      const row = [...entries.children].find(el => el.dataset.key === paper);
+      if (row) {
+        row.open = true;
+        row.firstChild.focus({preventScroll:true});
+        row.scrollIntoView({block:'start'});
+      }
+    }
+  }
+  libraryTabs.forEach((tab,i) => {tab.onclick = () => showLibrary(i);});
+  $('#closeLibrary').onclick = () => library.close();
+  function libraryButton(state) {
+    if (state.discovery) body.append(button('文献追踪 · ' + coverage(state.discovery),() => showLibrary(2),'tool viewEvidence'));
   }
 
   function openLog(role=null, seq=null) {
@@ -366,6 +634,7 @@
     const scores = el('div');
     scores.id = 'scores';
     body.append(reportLinks(state),scores,section(state.project || '研究方向',state.topic));
+    libraryButton(state);
     updateFigures(state);
     if (state.cards?.length) {
       const chosen = state.cards.find(c => c.id === state.selected);
@@ -412,6 +681,7 @@
     const state = view();
     open(decision ? 'PI 决策 · ' + decision.title : '选题与评审 · V' + state.revision);
     if (decision) body.append(el('p',decision.summary,'info warn'));
+    libraryButton(state);
     if (state.team) teams.review(state);
     if (state.supplement) body.append(section('补充证据',state.supplement,'entry sel'));
     const choices = el('div', null, 'rq'), preview = el('div',null,'entry');
@@ -433,6 +703,12 @@
       preview.replaceChildren(el('h3',choice.id + '　' + choice.question), el('p',choice.importance));
       if (state.team) teams.scores(preview,state,choice);
       preview.append(fields);
+      if (state.discovery) {
+        for (const paper of state.discovery.papers) {
+          if (paper.source_id && choice.source_ids?.includes(paper.source_id))
+            preview.append(paperLink(paper.id,'核对来源 · ' + paper.source_id + ' ›'));
+        }
+      }
       if (choice.runnable === false) preview.append(el('p','当前材料不足以运行此问题。','info warn'));
     }
     for (const card of state.cards) {
@@ -466,6 +742,7 @@
     open(decision ? 'PI 决策 · ' + decision.title : 'PI 收件箱');
     if (decision) {
       body.append(el('p',decision.summary,'info warn'));
+      libraryButton(state);
       if (decision.kind === 'execution') {
         if (state.plan) body.append(section('实验设计',state.plan));
         if (state.inputs) {
@@ -617,7 +894,10 @@
           return;
         }
         render();
-        if (['#team','#pi'].includes(location.hash)) {
+        if (location.hash === '#literature') {
+          history.replaceState(null,'',location.pathname);
+          showLibrary();
+        } else if (['#team','#pi'].includes(location.hash)) {
           history.replaceState(null,'',location.pathname);
           if (current.decision) inbox();
         }
@@ -630,7 +910,8 @@
   panel.onclose = () => { if (!panel.open) { activeDecision = null; teams.clear(); } };
   const primary = () => view()?.decision ? inbox() : project();
   for (const [key, fn] of Object.entries({
-    primary, focus:primary, inbox, project, team:() => teams.show(), topic:project, journal:() => openLog(),
+    primary, focus:() => readingNow(view()) ? showLibrary() : primary(), literature:() => showLibrary(),
+    inbox, project, team:() => teams.show(), topic:project, journal:() => openLog(),
     ledger, budget:ledger, choices:() => review(), display:toggleDisplay,
     pause:() => submit({action:current.paused ? 'resume' : 'pause'})
   })) {

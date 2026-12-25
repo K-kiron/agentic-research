@@ -74,6 +74,8 @@ class Panel:
             self.sources = self.study._sources()
             self.packet = dict(topic=self.study.brief["topic"], as_of=self.study.brief["as_of"],
                                sources=self.sources)
+            if state.get("discovery", {}).get("phase") == "ready":
+                self.packet["discovery"] = self._read("discovery/context")
             if state["work"] in {"reading", "supplement"}:
                 return self._reading(state)
             self._review(state)

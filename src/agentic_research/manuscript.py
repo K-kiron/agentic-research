@@ -6,7 +6,7 @@ import re
 from urllib.parse import quote
 
 from .core import _load
-from .research_contracts import validate_brief, validate_stage
+from .research_contracts import validate_stage
 
 
 def _prose(value):
@@ -64,7 +64,7 @@ def manuscript_text(study) -> str:
         raise ValueError("A completed study is required for a manuscript")
     documents = state["documents"]
     synthesis = validate_stage("synthesis", documents["synthesis"], documents, {}, state["execution"])
-    brief = validate_brief(_load(study.directory / "brief.json"))
+    brief = study.read_brief(state)
     questions = {q["id"]: q for q in documents["questions"]["candidates"]}
     records = {entry["id"]: entry for entry in state["execution"]["experiments"]}
     single = len(synthesis["answers"]) == 1

@@ -168,6 +168,11 @@ class _Handler(BaseHTTPRequestHandler):
             if route == "api/snapshot":
                 snapshot = self.server.enrich(self.server.store.snapshot())
                 return self._reply(200, dict(snapshot, csrf=self.server.csrf))
+            if match := re.fullmatch(r"api/papers/([0-9]{4}\.[0-9]{4,5})", route):
+                from .discovery import article_text
+                text = article_text(self.server.store, match[1])
+                if text is not None:
+                    return self._reply(200, {"text": text})
             if route.startswith("reports/"):
                 return self._report(route.removeprefix("reports/"))
         except (sqlite3.Error, OSError, ValueError, RuntimeError):

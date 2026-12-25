@@ -51,7 +51,7 @@ class Project:
     """One persistent project coordinates review, approvals and the original experiment engine."""
 
     def __init__(self, root, *, demo=False, brief=None, models=None, cap=None, holdback=0,
-                 allow_execution=False, delay=0.35, ideas=None, team=None, credentials=None):
+                 allow_execution=False, delay=0.35, ideas=None, team=None, credentials=None, discovery=False):
         self.root = Path(root).resolve()
         self.closed = threading.Event()
         self.allow_execution = allow_execution
@@ -110,7 +110,9 @@ class Project:
                 raise ValueError("Reserve six Study roles including synthesis")
             sources = [dict(id=sid, title=source["title"], excerpt=source["text"][:900])
                        for sid, source in self.study._sources().items()]
-            if not sources:
+            if discovery and (sources or demo or not self.team_mode):
+                raise ValueError("Discovery requires a topic-only model team")
+            if not sources and not discovery:
                 raise ValueError("A workspace needs at least one local source")
             initial = dict(
                 project="寻证号 · 选题实验室" if demo else self.study.brief["name"], demo=demo,
@@ -120,7 +122,11 @@ class Project:
                 sources=sources, cards=[], ballots=[], history=[], metrics=[], cycles=0)
             if self.team_mode:
                 initial.update(setup(self.router, team, self.budget.summary()["cap"]))
-            self.store.publish("project.created", "已保存研究方向与资料快照", patch=initial)
+            if discovery:
+                from .discovery import pending
+                initial.update(discovery=pending())
+            self.store.publish("project.created", "已保存方向，组队后开始检索" if discovery else
+                               "已保存研究方向与资料快照", patch=initial)
             if ideas is not None:
                 self.panel.import_review(imported)
         elif state["driver"] != self.name:
@@ -155,6 +161,7 @@ class Project:
         files = {"study-report.html": root / "study-report.html"}
         for name, digest in _load(self.study.state_path)["artifacts"].items():
             if name in {"evidence.json", "manuscript.md", "conclusion.json", "agenda/cards.json",
+                        "review/discovery/brief.json", "review/discovery/context.json",
                         "agenda/decision.json"} or name.startswith("sources/") or name.endswith("/result.json"):
                 path = self.study._path(name)
                 if _hash(path) == digest:
