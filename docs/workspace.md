@@ -180,6 +180,88 @@ tests. Similar proposals remain possible. A PI reread after review uses
 the frozen corpus. Resume reuses recorded results and refuses to repeat
 uncertain model requests. Keep all project material private.
 
+## First-letter intervention lab
+
+This optional path tests one question. Does controlling for the answer letter
+and prompt length reduce the gap between probe predictions and measured
+edits by at least 50%? Other tasks still need their own measurement adapter.
+Use the normal workflow for unrelated questions.
+
+Install the extra packages and prepare about 700 MB of data in advance.
+The download is explicit. The experiment itself loads only local files.
+
+```bash
+python -m pip install -e ".[models,experiments]"
+python -m agentic_research.sae_backend "$HOME/Xunzheng/weights/gpt2-sae"
+python -m agentic_research.sae_backend --verify-only "$HOME/Xunzheng/weights/gpt2-sae"
+```
+
+These commands work in PowerShell and Bash. Alternatively set
+`XUNZHENG_SAE_DIR` to the directory containing all five files before
+launching. The adapter checks sizes and SHA-256 hashes for a fixed
+[GPT-2 Small](https://huggingface.co/openai-community/gpt2/tree/607a30d783dfa663caf39e06633721c8d4cfcd7e)
+and [residual SAE](https://huggingface.co/jbloom/GPT2-Small-SAEs-Reformatted/tree/57d08a4fd333fbf18caf3fbea63ceeb88e2f50d9/blocks.7.hook_resid_pre).
+It uses float32 on the first CUDA device when available, otherwise CPU.
+Keep the same environment and device through the experiment.
+
+1. Open a discovery project at **PI 收件箱**. Select the matching question,
+   check **本地真实实验** and confirm. The checkbox requires the optional
+   packages and local files. The designer receives the selected card, cited
+   notes, relevant objections and PI guidance. It checks compatibility,
+   proposes controls and chooses a size and initial step within limits.
+2. In **实验台** inspect the protocol and source. The experimenter writes two
+   functions for the pooled and within-cell slopes and the central difference.
+   An arithmetic interpreter checks the syntax and outputs against reference
+   calculations. The adapter owns all model access, edits and sampling.
+   This mode requires no permission to execute arbitrary programs.
+3. Return the design with a PI note, approve **批准试跑** or stop.
+   Development uses the highest-ranked direction. A reviewer sees diagnostics
+   and recommends a different step. Each iteration needs PI approval. Only
+   the step size may change. The project, member and group spending limits
+   apply. The Study also counts each design, code attempt, review and
+   analysis against its call budget. Revisions and repairs can reduce the
+   number of available pilots. Local compute has no dollar estimate.
+4. **锁定并运行留出集** is available after a valid pilot. It seals the exact
+   code, settings and fitted directions. A dispatch receipt precedes the
+   first measurement. Restarting can reuse completed evidence but cannot
+   retry a potentially dispatched evaluation. A changed file or uncertain
+   request blocks progress. Pause applies between measurement batches.
+5. Inspect measurements, the computed verdict and a separate model
+   interpretation. Confirm archiving or stop. The lab produces a research
+   record without drafting a paper. Reopen the experiment with the project's
+   **实验台** button. Keep the full project together and inspect
+   `study/review/lab/` locally. `agentic-research study-audit PATH/TO/study`
+   checks recorded file hashes. The project serves only selected records.
+
+### Reading the measurements
+
+Each split has 16 to 32 distinct words per cell in A/B × short/long.
+The prompts contain four or fourteen balanced demonstrations, so their
+content also varies. The outcome is the next-token logit of space-prefixed
+A minus that of space-prefixed B. At the last position before block 7
+(zero-based), the adapter centers the residual for SAE encoding and adds
+signed decoder vectors directly to the original residual for intervention.
+The four largest absolute pooled slopes among features with at least three
+positive activations and non-negligible variation per development cell
+determine the direction set. Demeaning within cells gives a common adjusted
+slope. Predictions use the signed edit times the fitted slope.
+
+A pilot costs up to five batches and the final costs seventeen. A batch
+is one intervention condition across all cells, internally split by
+length and device batch size. At most three pilots and one final fit
+within 32 batches. A batch taking over 30 seconds blocks further
+measurements once it returns. The worker cannot preempt an active kernel.
+
+The error reduction is one minus the ratio of adjusted to pooled mean
+absolute error, averaged over prompts, directions and ±ε and ±ε/2 edits.
+The interval resamples prompts 2,000 times within cells, keeping all paired
+measurements together. A lower bound of at least 50% supports the threshold,
+an upper bound below 50% rejects it. Other intervals or failed diagnostics
+are inconclusive. Check A/B accuracy above chance, activation variation,
+resolvable responses and a maximum relative central difference discrepancy
+of 25%. The interval is conditional on the fitted directions and prompt
+templates. Error reduction alone cannot identify a causal mechanism.
+
 ## Run a model project
 
 Use a [local brief](pipeline.md) with at least one source and six Study
