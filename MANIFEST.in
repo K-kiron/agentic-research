@@ -3,3 +3,6 @@ recursive-include docs *.md
 recursive-include docs/assets *.svg
 recursive-include examples *.md
 recursive-include tests *.py
+include tools/xunzheng/scene.js tools/xunzheng/style.css
+recursive-include tools/xunzheng/workspace *.css *.js *.html
+recursive-include tools/xunzheng/art *.png

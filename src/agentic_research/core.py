@@ -101,11 +101,12 @@ class _IntegrityError(RuntimeError):
 
 
 class Campaign:
-    def __init__(self, run_dir, stop_check=None):
+    def __init__(self, run_dir, stop_check=None, on_evaluation=None):
         self.directory = Path(run_dir).resolve()
         self.run_dir = self.directory
         self.state_path = self.directory / "state.json"
         self._stop_check = stop_check
+        self._on_evaluation = on_evaluation
 
     @classmethod
     def create(cls, spec_path, run_dir, research_context=None):
@@ -410,7 +411,10 @@ class Campaign:
                 if isinstance(exc, ProcessCleanupError):
                     raise _IntegrityError("Evaluator cleanup is uncertain; dispatch blocked") from exc
                 raise
-        return {**_aggregate(values, self.spec["rubrics"]), "evaluations": results}
+        summary = _aggregate(values, self.spec["rubrics"])
+        if self._on_evaluation:
+            self._on_evaluation(phase, label, cycle, len(results), summary["score"] if phase == "search" else None)
+        return {**summary, "evaluations": results}
 
     def _enough(self, **counts):
         for key, count in counts.items():

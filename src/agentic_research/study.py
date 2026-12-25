@@ -17,9 +17,11 @@ _IN_FLIGHT = {"planning", "executing", "synthesizing"}
 
 
 class Study:
-    def __init__(self, study_dir):
+    def __init__(self, study_dir, *, on_evaluation=None, checkpoint=None):
         self.directory = Path(study_dir).resolve()
         self.state_path = self.directory / "state.json"
+        self.on_evaluation = on_evaluation
+        self.checkpoint = checkpoint
 
     @classmethod
     def create(cls, brief_path, study_dir):
@@ -137,6 +139,8 @@ class Study:
         self.state["driver"] = driver.name
 
     def _stop(self):
+        if self.checkpoint:
+            self.checkpoint()
         if (self.directory / "STOP").exists():
             raise _Stopped("STOP file prevents further execution")
 
@@ -361,12 +365,10 @@ class Study:
                     self._save()
                     prefix = f"experiments/{experiment['id']}"
                     run_dir = self._path(f"{prefix}/run")
-                    if (run_dir / "state.json").exists():
-                        campaign = Campaign(run_dir, stop_check=self._stop)
-                    else:
+                    if not (run_dir / "state.json").exists():
                         Campaign.create(self._path(f"{prefix}/input/task.json"), run_dir,
                                         research_context=self._research_context(experiment))
-                        campaign = Campaign(run_dir, stop_check=self._stop)
+                    campaign = Campaign(run_dir, stop_check=self._stop, on_evaluation=self.on_evaluation)
                     state = campaign.status()
                     if not state["sealed"]:
                         state = campaign.run(_ExperimentDriver(driver, self))

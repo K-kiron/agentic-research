@@ -259,6 +259,11 @@ class ChatDriver:
         return HTTPSConnection(url.hostname, url.port, timeout=self.timeout)
 
     def respond(self, role: str, payload: dict) -> dict:
+        system, request, excerpts = self.prepare(role, payload)
+        return self.normalize(role, self.complete_json(system, request), excerpts)
+
+    @staticmethod
+    def prepare(role, payload):
         payload, excerpts = _indexed_sources(role, payload)
         system = _prompt(role, payload)
         if excerpts and role == "agenda":
@@ -274,7 +279,10 @@ class ChatDriver:
                        'Example: if the text of source XYZ includes {"@2.5":"Example finding"}, '
                        'use "quote":"@2.5" and cite XYZ first. Do not output words in quote.')
         request = {"protocol_version": 1, "role": role, "payload": payload}
-        result = self.complete_json(system, request)
+        return system, request, excerpts
+
+    @staticmethod
+    def normalize(role, result, excerpts):
         if role == "design" and isinstance(result.get("experiments"), list):
             for experiment in result["experiments"]:
                 if not isinstance(experiment, dict):
@@ -321,6 +329,11 @@ class ChatDriver:
             raise ValueError("Chat response exceeds 4 MiB")
         try:
             decoded = strict_loads(raw.decode("utf-8"))
+            if not isinstance(decoded, dict):
+                raise ValueError
+            model = decoded.get("model")
+            self.reported_model = (model if isinstance(model, str) and len(model) <= 256
+                                   and not (key and key in model) else None)
             usage = decoded.get("usage")
             fields = ("prompt_tokens", "completion_tokens")
             if isinstance(usage, dict) and all(type(usage.get(k)) is int and usage[k] >= 0 for k in fields):

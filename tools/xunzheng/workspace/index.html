@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="same-origin">
+  <title>寻证号 · 研究工作台</title>
+  <link rel="icon" href="art/station.png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="workspace.css">
+  <script defer src="scene.js"></script>
+  <script defer src="workspace.js"></script>
+</head>
+<body>
+<div id="shell">
+  <header id="nav">
+    <div class="logo"><i class="sym-locomotive" aria-hidden="true"></i>寻证号</div>
+    <button class="tab" id="project"><i class="sym-books" aria-hidden="true"></i>研究档案</button>
+    <button class="tab" id="journal"><i class="sym-log" aria-hidden="true"></i>事件簿</button>
+    <button class="tab" id="ledger"><i class="sym-ticket" aria-hidden="true"></i>预算账本</button>
+    <div id="signal" role="status"><i></i><span>连接中</span></div>
+    <button class="tab gear" id="inbox"><i class="sym-letter" aria-hidden="true"></i>PI 收件箱<span></span></button>
+  </header>
+  <main id="page">
+    <section id="homeLeft" aria-label="研究团队">
+      <div id="station">
+        <canvas width="352" height="184" aria-label="晴岬站 · 研究员的活动随项目事件更新"></canvas>
+      </div>
+      <div class="partyGrid"></div>
+    </section>
+    <section id="overview" class="frame" aria-label="研究进度">
+      <div class="boardTitle"><span id="mode">研究工作台</span><b id="status" role="status">正在读取</b></div>
+      <button id="topic" title="查看研究方向与当前问题"></button>
+      <ol class="path" aria-label="研究阶段"></ol>
+      <button id="focus" aria-haspopup="dialog">
+        <strong></strong>
+        <span></span>
+        <small></small>
+      </button>
+      <div class="feed">
+        <div class="ribbon">研究动态<small id="position"></small></div>
+        <div id="latest"></div>
+      </div>
+      <div class="pair">
+        <button class="cmd" id="choices"><i class="sym-bulb" aria-hidden="true"></i>选题与评审</button>
+        <button class="cmd gold" id="primary">正在读取</button>
+      </div>
+    </section>
+  </main>
+  <footer id="transport">
+    <button id="display" title="只冻结画面，后台继续运行">Ⅱ 暂停显示</button>
+    <button id="budget" title="查看预算明细">
+      <span id="balance"></span>
+      <span class="meter"><i></i><i></i><i></i><i></i></span>
+    </button>
+    <button id="pause" title="在安全节点暂停研究，已发出的请求仍需结算">暂停研究</button>
+  </footer>
+</div>
+<dialog id="panel" aria-labelledby="panelName">
+  <div class="modalTop">
+    <h2 id="panelName"></h2>
+    <button class="tool" id="close" autofocus>关闭 ×</button>
+  </div>
+  <div class="modalBody"></div>
+  <div id="notice" role="alert" hidden></div>
+</dialog>
+<noscript>需要启用 JavaScript 才能接收研究事件。</noscript>
+</body>
+</html>

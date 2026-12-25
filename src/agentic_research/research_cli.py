@@ -28,6 +28,8 @@ def register_research(sub):
     backend = run.add_mutually_exclusive_group()
     backend.add_argument("--codex", action="store_true", help="use the installed Codex CLI in read-only mode")
     backend.add_argument("--model", help="Chat Completions model for planning and experimental roles")
+    backend.add_argument("--models", type=Path, help="role routing JSON, requires --project-budget")
+    run.add_argument("--project-budget", type=Path, help="existing project ledger to charge with --models")
     backend.add_argument("--agent-command", help="JSON argv of a trusted external adapter (requires --allow-execution)")
     run.add_argument("--base-url", help="chat API root including /v1 (default http://127.0.0.1:11434/v1)")
     run.add_argument("--use-env-proxy", action="store_true", help="use HTTPS_PROXY for HTTPS chat via CONNECT")
@@ -45,6 +47,14 @@ def register_research(sub):
 
 
 def _drivers(args):
+    if args.models:
+        from .budget import Budget
+        from .model_router import ModelRouter
+        if (args.base_url or args.api_key_env or args.judge_model or args.use_env_proxy
+                or args.max_output_tokens is not None or args.agent_timeout != 120):
+            raise ValueError("Configure individual endpoints, limits and judges inside --models")
+        router = ModelRouter(_load(args.models), Budget.open(args.project_budget), shared=True)
+        return router, [router.judge(i) for i in (1, 2, 3)]
     if args.model:
         from .llm import ChatDriver
         if args.judge_model and len(args.judge_model) != 3:
@@ -73,6 +83,8 @@ def _drivers(args):
 def _run(args, chats):
     if args.command == "taste-demo":
         return run_taste_study(args.directory, objective=args.objective)
+    if bool(args.models) != bool(args.project_budget) or (args.demo and args.models):
+        raise ValueError("Use --models and --project-budget together on a model run")
     if (args.topic is not None) != (args.arxiv_query is not None) or (args.limit is not None and not args.topic):
         raise ValueError("Use --topic and --arxiv-query together, optionally with --limit")
     controls = (args.max_cycles, args.max_evaluations, args.patience, args.seed, args.judge_model, args.design_note)

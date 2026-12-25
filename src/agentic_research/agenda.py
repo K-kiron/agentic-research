@@ -127,33 +127,43 @@ def screen(study, payload, proposer, judges, config):
     cards = (validate_cards(dispatch(proposer, "proposal", "agenda", packet), packet["sources"])
              if packet["sources"] else [])
     record("cards", cards)
-    order = cards.copy()
-    Random(config["seed"]).shuffle(order)
     ballots = []
-    if order:
-        for index, judge in enumerate(judges, 1):
-            # Rotate after one shuffle so every card occupies every position once.
-            order = order[1:] + order[:1]
-            labels = dict(zip("ABC", order, strict=True))
-            blinded = {key: {k: v for k, v in card.items() if k not in ("id", "source_ids")}
-                       for key, card in labels.items()}
-            mapping = {key: card["id"] for key, card in labels.items()}
-            vote = dispatch(judge, f"judge-{index}", "judge",
-                            {"instructions": JUDGE, "constraints": constraints, "cards": blinded})
-            ballots.append(_ballot(vote, mapping))
+    for index, (request, mapping) in enumerate(judge_packets(cards, config), 1):
+        vote = dispatch(judges[index - 1], f"judge-{index}", "judge", request)
+        ballots.append(_ballot(vote, mapping))
     decision = tally(cards, ballots)
     record("decision", decision)
+    return accepted_questions(cards, decision, payload["topic"])
+
+
+def judge_packets(cards, config):
+    """Rotate after one shuffle so every card occupies every position once."""
+    if not cards:
+        return
+    order = cards.copy()
+    Random(config["seed"]).shuffle(order)
+    for _ in range(3):
+        order = order[1:] + order[:1]
+        labels = dict(zip("ABC", order, strict=True))
+        blinded = {key: {k: v for k, v in card.items() if k not in ("id", "source_ids")}
+                   for key, card in labels.items()}
+        mapping = {key: card["id"] for key, card in labels.items()}
+        yield {"instructions": JUDGE, "constraints": config["limits"], "cards": blinded}, mapping
+
+
+def accepted_questions(cards, decision, topic):
     winner = decision["selected"]
     candidates = []
     for card, row in zip(cards, decision["scores"], strict=True):
         chosen = card["id"] == winner
-        reason = f"Ranks {row['ranks']}, {row['votes']}/3 approvals. "
+        reason = (f"Ranks {row['ranks']}, {row['votes']}/3 approvals. " if "votes" in row
+                  else f"Arena ranks against four references: {row['ranks']}. ")
         reason += decision["reason"] if chosen or winner is None else "Another question was selected."
         candidates.append({**{k: card[k] for k in ("id", "question", "importance", "feasibility")},
                            "decision": "pursue" if chosen else "reject", "reason": reason})
     # The original Study contract requires at least one candidate, even on abstention.
     if not candidates:
-        candidates.append({"id": "NoEvidence", "question": payload["topic"], "decision": "reject",
+        candidates.append({"id": "NoEvidence", "question": topic, "decision": "reject",
                            "importance": "Undetermined with the supplied sources.",
                            "feasibility": "No grounded candidates available.", "reason": decision["reason"]})
     return {"candidates": candidates, "selected_rq_ids": [winner] if winner else []}

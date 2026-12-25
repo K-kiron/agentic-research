@@ -197,7 +197,8 @@ def select_block(root, material, meter, jury):
 
 
 
-def select_all(root, jury, *, dollars, use_proxy=False, workers=12, include_open=True, corpus=CORPUS):
+def select_all(root, jury, *, dollars, use_proxy=False, workers=12, include_open=True, corpus=CORPUS,
+               project_budget=None):
     root = Path(root)
     if root.is_symlink():
         raise ValueError("Choose a dedicated study directory")
@@ -213,7 +214,9 @@ def select_all(root, jury, *, dollars, use_proxy=False, workers=12, include_open
         if (root / "choices.json").exists():
             _frozen_rows(root, corpus)
             return read(root / "choices.json")
-        meter = Meter(root, dollars, use_proxy=use_proxy, workers=workers)
+        from .budget import Budget
+        shared = {"project_budget": Budget.open(project_budget)} if project_budget else {}
+        meter = Meter(root, dollars, use_proxy=use_proxy, workers=workers, **shared)
         def select(material):
             return select_block(root, material, meter, jury)
         rows = _parallel(inputs, select, min(len(inputs), workers))
@@ -304,6 +307,7 @@ def register_trial(sub):
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--jury", type=Path, help="Path to the pinned Paper Idea Arena jury.py")
     parser.add_argument("--allow-api", action="store_true")
+    parser.add_argument("--project-budget", type=Path, help="also charge an existing workspace ledger")
     parser.add_argument("--max-usd", type=float, help="Cumulative API limit for this directory")
     parser.add_argument("--use-env-proxy", action="store_true")
     parser.add_argument("--workers", type=int, default=8)
@@ -321,7 +325,7 @@ def handle_trial(args):
             import sklearn  # noqa: F401
         if not args.finish_only:
             select_all(args.directory, args.jury, dollars=args.max_usd, use_proxy=args.use_env_proxy,
-                       workers=args.workers, include_open=not args.fixed_only)
+                       workers=args.workers, include_open=not args.fixed_only, project_budget=args.project_budget)
         print(finish(args.directory))
     except ImportError as error:
         raise RuntimeError("Install the taste extra with pip install -e '.[taste]'") from error

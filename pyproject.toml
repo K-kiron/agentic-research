@@ -13,6 +13,7 @@ authors = [{name = "Wenhao XU"}]
 dependencies = []
 
 [project.optional-dependencies]
+models = ["pydantic-ai-slim[openai,anthropic,google]>=2.84,<3", "genai-prices>=0.4,<1", "httpx2>=2.7,<3"]
 taste = ["numpy>=1.24", "scipy>=1.10", "scikit-learn>=1.4", "threadpoolctl>=3.1"]
 dev = ["pytest>=8", "ruff>=0.9", "build>=1"]
 
@@ -21,6 +22,11 @@ agentic-research = "agentic_research.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.data-files]
+"share/agentic-research/xunzheng" = ["tools/xunzheng/style.css", "tools/xunzheng/scene.js"]
+"share/agentic-research/xunzheng/art" = ["tools/xunzheng/art/*.png"]
+"share/agentic-research/xunzheng/workspace" = ["tools/xunzheng/workspace/*.html", "tools/xunzheng/workspace/*.css", "tools/xunzheng/workspace/*.js"]
 
 [tool.setuptools.package-data]
 agentic_research = ["fixtures/*.py", "fixtures/*.json", "fixtures/*.txt", "fixtures/taste_corpus/*.json"]

@@ -1,0 +1,222 @@
+"""Local-only Xunzheng workspace. Serve explicit assets and committed project events."""
+
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import re
+import secrets
+from socketserver import TCPServer
+import sqlite3
+import sys
+from threading import Event
+import time
+
+from .contracts import strict_loads
+
+_REPORT_NAME = re.compile(r"(?:[\w-][\w.-]*/)*[\w-][\w.-]*", re.ASCII)
+_REPORT_TYPES = {".html": "text/html", ".md": "text/plain", ".txt": "text/plain", ".json": "text/plain"}
+
+
+def _report_html(content, name, files):
+    """Limit the local report renderer's plain-text links to this served view."""
+    prefix = name.rpartition("/")[0]
+    anchors = set(re.findall(r' id="([^"]+)"', content))
+
+    def link(match):
+        href, label = match.groups()
+        if href.startswith("#"):
+            available = href[1:] in anchors
+        else:
+            available = (f"{prefix}/{href}" if prefix else href) in files
+        return match[0] if available else label
+
+    # study_report emits only this anchor form, with escaped labels and quoted paths.
+    return re.sub(r'<a href="([^"]*)">([^<]*)</a>', link, content).encode("utf-8")
+
+
+def _assets():
+    module = Path(__file__).resolve()
+    if module.parents[1].name == "src" and (module.parents[2] / "pyproject.toml").is_file():
+        root = module.parents[2] / "tools" / "xunzheng"
+    elif (module.parent / "xunzheng").is_dir():
+        root = module.parent / "xunzheng"
+    else:
+        root = Path(sys.prefix) / "share" / "agentic-research" / "xunzheng"
+    files = {
+        "": root / "workspace/index.html",
+        "workspace.css": root / "workspace/workspace.css",
+        "workspace.js": root / "workspace/workspace.js",
+        "style.css": root / "style.css",
+        "scene.js": root / "scene.js",
+        **{f"art/{name}.png": root / f"art/{name}.png" for name in ("station", "detail", "icons")},
+    }
+    types = {".css": "text/css", ".js": "text/javascript", ".html": "text/html", ".png": "image/png"}
+    return {name: (types[path.suffix], path.read_bytes()) for name, path in files.items()}
+
+
+def _json(data):
+    return json.dumps(data, allow_nan=False, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+class _Handler(BaseHTTPRequestHandler):
+    timeout = 15
+
+    def log_message(self, *args):
+        pass  # Keep the capability URL and request paths out of logs.
+
+    def _allowed(self):
+        origin = self.server.origin
+        return (self.headers.get_all("Host") == [self.server.host]
+                and self.headers.get_all("Origin", [origin]) == [origin]
+                and self.headers.get("Sec-Fetch-Site", "none") in ("same-origin", "none")
+                and self.requestline.split()[1] == self.path and self.path.startswith(self.server.base))
+
+    def _headers(self, status, mime, size=None):
+        self.send_response(status)
+        self.send_header("Content-Type", mime if mime == "image/png" else mime + "; charset=utf-8")
+        if size is not None:
+            self.send_header("Content-Length", str(size))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "same-origin")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                         "img-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
+                         "base-uri 'none'; form-action 'none'")
+        self.end_headers()
+
+    def _reply(self, status, data, mime="application/json"):
+        payload = _json(data) if mime == "application/json" else data
+        self._headers(status, mime, len(payload))
+        try:
+            self.wfile.write(payload)
+        except ConnectionError:
+            pass
+
+    def _events(self, suffix):
+        match = re.fullmatch(r"api/events(?:\?after=([0-9]{1,18}))?", suffix)
+        cursors = self.headers.get_all("Last-Event-ID", [match[1] or "0"] if match else [])
+        if not match or len(cursors) != 1 or not re.fullmatch("[0-9]{1,18}", cursors[0]):
+            return self._reply(400, {"error": "Invalid event cursor"})
+        after = int(cursors[0])
+        store = self.server.store
+        try:
+            events = store.events(after)
+        except ValueError:
+            return self._reply(409, {"error": "Reload the current snapshot"})
+        except sqlite3.Error:
+            return self._reply(503, {"error": "Project unavailable"})
+        self._headers(200, "text/event-stream")
+        heartbeat = time.monotonic()
+        try:
+            while not self.server.stopping.is_set():
+                for item in events:
+                    after = item["seq"]
+                    self.wfile.write(b"id: %d\ndata: " % after + _json(item) + b"\n\n")
+                if events or time.monotonic() >= heartbeat:
+                    if not events:
+                        self.wfile.write(b": online\n\n")
+                    self.wfile.flush()
+                    heartbeat = time.monotonic() + 10
+                if not events and self.server.stopping.wait(0.3):
+                    break
+                events = store.events(after)
+        except (OSError, sqlite3.Error, ValueError):
+            # A reconnect replays from the last complete ID, never an in-memory guess.
+            return
+
+    def _report(self, name):
+        files = {}
+        for key, target in self.server.reports().items():
+            path = Path(target)
+            if (_REPORT_NAME.fullmatch(key) and path.suffix in _REPORT_TYPES and path.is_file()
+                    and not path.is_symlink() and path.resolve().is_relative_to(self.server.store.root)):
+                files[key] = path
+        if name not in files:
+            return self._reply(404, {"error": "Report unavailable"})
+        path = files[name]
+        data = path.read_bytes()
+        if path.suffix == ".html":
+            data = _report_html(data.decode("utf-8"), name, files)
+        return self._reply(200, data, _REPORT_TYPES[path.suffix])
+
+    def do_GET(self):
+        if not self._allowed():
+            return self._reply(403, {"error": "Access denied"})
+        route = self.path[len(self.server.base):]
+        if route in self.server.assets:
+            mime, payload = self.server.assets[route]
+            return self._reply(200, payload, mime)
+        if route.startswith("api/events"):
+            return self._events(route)
+        try:
+            if route == "api/snapshot":
+                snapshot = self.server.enrich(self.server.store.snapshot())
+                return self._reply(200, dict(snapshot, csrf=self.server.csrf))
+            if route.startswith("reports/"):
+                return self._report(route.removeprefix("reports/"))
+        except (sqlite3.Error, OSError, ValueError, RuntimeError):
+            return self._reply(503, {"error": "Project unavailable"})
+        self._reply(404, {"error": "Not found"})
+
+    def do_POST(self):
+        if (not self._allowed() or self.headers.get_all("Origin") != [self.server.origin]
+                or self.headers.get_all("X-CSRF-Token") != [self.server.csrf]):
+            return self._reply(403, {"error": "Access denied"})
+        if self.path != self.server.base + "api/commands":
+            return self._reply(404, {"error": "Not found"})
+        sizes = self.headers.get_all("Content-Length", [])
+        if ("Transfer-Encoding" in self.headers or len(sizes) != 1 or not re.fullmatch("[0-9]{1,5}", sizes[0])
+                or not 0 < int(sizes[0]) <= 65536 or self.headers.get_content_type() != "application/json"):
+            return self._reply(400, {"error": "Expected a bounded JSON request"})
+        try:
+            raw = self.rfile.read(int(sizes[0]))
+            if len(raw) != int(sizes[0]):
+                raise ValueError("Incomplete request")
+            body = strict_loads(raw.decode("utf-8"))
+            _json(body)  # Reject unpaired surrogate escapes before the transition.
+        except (OSError, ValueError, RecursionError):
+            return self._reply(400, {"error": "Invalid JSON"})
+        try:
+            result = self.server.store.command(body, self.server.apply)
+        except ValueError as exc:
+            return self._reply(409, {"error": str(exc)})
+        except (sqlite3.Error, RuntimeError, OSError):
+            return self._reply(503, {"error": "Project unavailable"})
+        self._reply(200, result)
+
+
+class _Server(ThreadingHTTPServer):
+    allow_reuse_address = False
+
+    def server_bind(self):
+        # No hostname or DNS lookup is needed for the fixed loopback address.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
+
+    def __init__(self, store, *, port, apply, enrich, reports):
+        self.store = store
+        self.apply = apply
+        self.enrich = enrich
+        self.reports = reports
+        self.stopping = Event()
+        self.assets = _assets()
+        self.csrf = secrets.token_urlsafe(32)
+        self.base = "/" + secrets.token_urlsafe(24) + "/"
+        super().__init__(("127.0.0.1", port), _Handler)
+        self.host = f"127.0.0.1:{self.server_port}"
+        self.origin = "http://" + self.host
+        self.url = self.origin + self.base
+
+    def server_close(self):
+        self.stopping.set()
+        super().server_close()
+
+
+def serve(store, *, port, apply, enrich, reports):
+    """Bind the server. The caller owns serve_forever, shutdown and server_close."""
+    if type(port) is not int or not 0 <= port <= 65535:
+        raise ValueError("Invalid loopback port")
+    return _Server(store, port=port, apply=apply, enrich=enrich, reports=reports)

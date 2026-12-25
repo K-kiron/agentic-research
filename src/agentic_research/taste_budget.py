@@ -49,14 +49,25 @@ def cost(model, inputs, outputs):
 class Meter:
     """Reserve before dispatch. Charge unknown outcomes at the full reservation."""
 
-    def __init__(self, directory, dollars, *, use_proxy=False, workers=10):
+    def __init__(self, directory, dollars, *, use_proxy=False, workers=10, project_budget=None):
+        if not math.isfinite(dollars) or dollars <= 0 or not 1 <= workers <= 32:
+            raise ValueError("Choose a positive USD cap and 1 to 32 workers")
+        if project_budget is not None and project_budget.simulated:
+            raise ValueError("Cannot dispatch model calls against a simulated budget")
         self.root = Path(directory)
+        self.project_budget = project_budget
         self.log = self.root / "usage.jsonl"
+        funding = self.root / "project-budget.json"
+        if funding.exists():
+            if project_budget is None or read(funding) != {"project": project_budget.project_id}:
+                raise ValueError("Resume with the original project budget")
+        elif project_budget is not None:
+            if self.log.exists():
+                raise ValueError("Cannot retroactively fund an existing run")
+            save(funding, {"project": project_budget.project_id})
         self.api = use_proxy
         self.lock = threading.Lock()
         self.slots = threading.BoundedSemaphore(workers)
-        if not math.isfinite(dollars) or dollars <= 0 or not 1 <= workers <= 32:
-            raise ValueError("Choose a positive USD cap and 1 to 32 workers")
         self.cap = math.floor(dollars * 1_000_000)
         self.spent = {}
         self.pending = set()
@@ -142,6 +153,9 @@ class Meter:
                     with self.lock:
                         if sum(self.spent.values()) + reserve > self.cap:
                             raise RuntimeError("Run would exceed the API budget")
+                        if self.project_budget is not None:
+                            self.project_budget.reserve(uid, "taste", reserve, shared=True,
+                                                        details={"model": model, "rates": PRICES[model]})
                         self._log({**name, "id": uid, "key": key, "status": "reserved", "micro_usd": reserve})
                     success = False
                     retry = False
@@ -159,6 +173,11 @@ class Meter:
                         usage = driver.usage
                         paid = (cost(model, usage["prompt_tokens"], usage["completion_tokens"])
                                 if usage["reported_requests"] else reserve if usage["requests"] else 0)
+                        if self.project_budget is not None:
+                            known = usage["reported_requests"] or not usage["requests"]
+                            self.project_budget.settle(uid, paid if known else None,
+                                                       tokens=usage["prompt_tokens"] + usage["completion_tokens"],
+                                                       usage=usage)
                         with self.lock:
                             self._log({**name, "id": uid, "key": key, **usage, "micro_usd": paid,
                                        "status": "ok" if success else "failed"})
