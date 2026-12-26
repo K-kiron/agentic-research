@@ -1,5 +1,7 @@
 """Supplement a sealed study with a bounded, separately authorized literature trail."""
 
+import re
+
 from . import paper_reading as reading
 from .workspace_lab import digest
 
@@ -7,6 +9,8 @@ CALLS = 40
 ROUNDS = 2
 _GAP = """gap must be null or exactly {"question":string,"queries":[string]}.
 Identify a material attribution, comparison or prior-work question that can be answered from literature.
+For questions about an existing full-text citation, name its L label in the question to trigger
+a targeted reread of that paper. Keep citation labels out of public search queries.
 Queries are public. Supply one or two DIFFERENT short plain English keyword phrases (2 to 8 words,
 letters, digits, spaces and hyphens only). All keywords must match. Prefer just two words for the
 phenomenon and a second query adding one specific term. Avoid stop words such as and, or, not.
@@ -47,11 +51,18 @@ def begin(s, reader, parent_hash):
     s["target"] = len(s["drafts"]) + 2
 
 
+def readings(research, count=None):
+    rounds = research.get("rounds", [])[:count]
+    if len(rounds) == 2 and rounds[1].get("rechecks"):
+        rounds[0] = reading.with_rechecks(rounds[0], rounds[1]["rechecks"])
+    return rounds
+
+
 def evidence_for(base, research, count=None):
     """Earlier versions are always rebuilt from their own completed round prefix."""
     if not research:
         return base
-    rounds = research["rounds"][:count]
+    rounds = readings(research, count)
     sources = list(base["sources"])
     comparisons = []
     for row in rounds:
@@ -143,7 +154,15 @@ def _queue(research, gap, origin):
             research["rounds"] and research["rounds"][-1]["phase"] != "done"):
         return False
     number = len(research["rounds"]) + 1
-    research["rounds"].append(reading.new_round(dict(gap, queries=queries), origin, number))
+    row = reading.new_round(dict(gap, queries=queries), origin, number)
+    if research["rounds"]:
+        labels = set(re.findall(r"\bL\d+[AB]\b", gap["question"].upper()))
+        row["rechecks"] = [
+            dict(source_id=p["source_id"], processed=0, chunks=p["chunks"], notes=[])
+            for p in research["rounds"][-1]["papers"]
+            if p["status"] == "read" and p["notes"] and p["source_id"] in labels
+        ]
+    research["rounds"].append(row)
     entry.update(status="reading", number=number)
     return True
 
@@ -186,12 +205,17 @@ def next_step(s, evidence):
                        pi_guidance=next(d["reason"] for d in s["decisions"] if d["action"] == "explore"))
         return dict(kind="plan", label="核对引证与最接近的研究", payload=payload)
     if research["rounds"]:
+        if len(research["rounds"]) == 2 and (step := reading.revisit_step(*research["rounds"])):
+            return step
         attempted = [p["id"] for r in research["rounds"][:-1] for p in r["papers"]]
         return reading.next_step(research["rounds"][-1], dict(evidence, attempted_ids=attempted))
 
 
 def record(s, step, answer):
     research = s["research"]
+    if step["kind"] == "revisit":
+        reading.record_revisit(*research["rounds"], step, answer)
+        return
     if step["kind"] == "plan":
         if not isinstance(answer, dict) or answer.keys() != {"rationale", "gap"} or not _line(answer["rationale"]):
             raise ValueError("Expected rationale and gap")

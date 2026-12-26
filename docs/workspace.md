@@ -790,7 +790,10 @@ Full text means all retained article-body chunks from a complete HTML or PDF
 extraction. Extraction can still lose equations, images or layout. Failed,
 partial and abstract-only retrievals cannot supply new full-text citations.
 The literature tab shows search terms, candidates, reading progress, exact
-passages and competing interpretations. In the citation tab select a manuscript
+passages and competing interpretations. When a follow-up question names an
+existing full-text citation, the reader also revisits the archived article
+for missing definitions and counterexamples. New passages are checked against
+the same text and added only to later drafts. In the citation tab select a manuscript
 version and jump to the quote in its archived article. Coverage is bounded and
 cannot establish priority.
 

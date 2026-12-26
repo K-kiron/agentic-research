@@ -10,6 +10,8 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     resume:'继续写作', stop:'结束写作'};
   const recommendations = {accept:'接受', revise:'建议修改', reject:'不建议接收'};
   const progress = {search:'检索中',select:'筛选中',fetch:'获取正文',read:'分段阅读',compare:'对照研究',done:'本轮结束'};
+  const stage = round => round.rechecks?.some(item => item.processed < item.chunks)
+    ? '回读存档全文' : progress[round.phase] || round.phase;
   const relations = {supports:'支持',qualifies:'限定适用条件',contradicts:'存在反证',background:'背景文献'};
   const reviewsOfEvidence = {verified:'已核对',unsupported:'缺少支撑',uncertain:'未确定',bounded:'范围明确',overstated:'表述过强'};
   const gaps = {reading:'补证中',checked:'已核对',unresolved:'未解决'};
@@ -48,7 +50,7 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     entries.append(section('研究问题', data.question));
     if (data.research?.enabled) {
       const current = data.research.rounds.at(-1);
-      entries.append(button(current ? '补证第 ' + current.number + ' 轮 · ' + progress[current.phase] + ' ›'
+      entries.append(button(current ? '补证第 ' + current.number + ' 轮 · ' + stage(current) + ' ›'
         : '查看文献补证 ›', () => draw('research'),'tool'));
     }
     entries.append(el('h3','撰写与独立评审'));
@@ -111,9 +113,9 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
 
   // Keep an open reading position while new search and review events arrive.
   const articles = new Map();
-  function article(source, draft) {
+  function article(source, draft, reading) {
     const citation = draft?.citations?.[source.id];
-    const key = [source.id,source.sha256,citation ? draft.version : ''].join('/');
+    const key = [source.id,source.sha256,draft?.version,reading?.round].join('/');
     if (articles.has(key)) return articles.get(key);
     const panel = el('details',null,'paperFull');
     const summary = el('summary',citation ? '全文定位 · V' + draft.version + ' 引文' : '阅读存档全文 · 定位摘录');
@@ -140,7 +142,10 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
           || !offsets.some(n => n.offset <= citation.offset &&
             n.offset + Array.from(n.quote).length >= citation.offset + Array.from(citation.quote).length)))
           throw new Error();
-        const excerpts = citation ? [citation] : offsets.slice().sort((a,b) => a.offset - b.offset);
+        // A later reread can add passages to the same article. Keep each round's highlights separate.
+        const notes = reading?.notes ?? offsets;
+        if (notes.some(n => !offsets.some(o => o.offset === n.offset && o.quote === n.quote))) throw new Error();
+        const excerpts = citation ? [citation] : notes.slice().sort((a,b) => a.offset - b.offset);
         for (const {offset,quote} of excerpts) {
           const end = offset + Array.from(quote).length;
           if (!Number.isInteger(offset) || offset < start || !quote || chars.slice(offset,end).join('') !== quote)
@@ -166,17 +171,21 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     return panel;
   }
 
-  function comparison(box, source, draft) {
+  function comparison(box, source, draft, reading) {
     box.append(el('span',source.id + ' · ' + relations[source.relation],
       source.relation === 'contradicts' ? 'chip gold' : 'chip'),
-      el('p',source.comparison),el('small','适用限制 · ' + source.limitation),article(source,draft));
+      el('p',source.comparison),el('small','适用限制 · ' + source.limitation),article(source,draft,reading));
   }
 
-  function reading(paper, completed) {
+  function reading(paper, round, recheck = false) {
     const labels = {selected:'已入选',reading:'精读中',read:'全文已读',partial:'部分正文',failed:'未取到正文'};
-    const source = data.sources.find(s => s.id === paper.source_id);
-    const box = section(paper.title);
-    box.append(el('small',[paper.source_id,paper.id,paper.format,labels[paper.status]].filter(Boolean).join(' · ')));
+    const match = s => s.id === paper.source_id;
+    const source = round.sources?.find(match) ?? data.sources.find(match);
+    const context = {round:round.number, notes:paper.notes};
+    const done = paper.chunks > 0 && paper.processed === paper.chunks;
+    const box = section(recheck ? '回读存档全文 · ' + paper.source_id + ' · ' + (source?.title || '') : paper.title);
+    if (recheck) box.append(el('small',done ? '回读完成 · ' + paper.notes.length + ' 条摘录' : '正在核对本轮证据缺口'));
+    else box.append(el('small',[paper.source_id,paper.id,paper.format,labels[paper.status]].filter(Boolean).join(' · ')));
     if (paper.chunks) {
       const bar = el('progress');
       bar.max = paper.chunks;
@@ -186,10 +195,12 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
       row.append(bar,el('span',paper.processed + ' / ' + paper.chunks + ' 段'));
       box.append(row);
     }
-    if (source) comparison(box,source);
+    if (recheck) {
+      if (done && source) box.append(article(source,null,context));
+    } else if (source) comparison(box,source,null,context);
     else if (paper.status === 'read') {
-      box.append(el('small',completed ? '未找到可引用的摘录。' : '等待本轮比较完成。'),
-        article({id:paper.source_id,title:paper.title,sha256:paper.sha256}));
+      box.append(el('small',round.phase === 'done' ? '未找到可引用的摘录。' : '等待本轮比较完成。'),
+        article({id:paper.source_id,title:paper.title,sha256:paper.sha256},null,context));
     } else if (['partial','failed'].includes(paper.status))
       box.append(el('small',(paper.error || '') + '未列入可引用的全文证据。'));
     for (const note of paper.notes || []) {
@@ -223,10 +234,11 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     }
     for (const round of [...rounds].reverse()) {
       const gap = requests.find(item => item.number === round.number);
-      const box = section('第 ' + round.number + ' 轮 · ' + (progress[round.phase] || round.phase) + ' · ' + round.origin,
+      const box = section('第 ' + round.number + ' 轮 · ' + stage(round) + ' · ' + round.origin,
         round.question);
       if (gap) box.querySelector('h3').prepend(el('span',gaps[gap.status] || gap.status,
         gap.status === 'unresolved' ? 'chip gold' : 'chip'));
+      for (const item of round.rechecks || []) box.append(reading(item,round,true));
       const queries = round.gap?.queries.map((query,i) => round.queries[i] || {query}) || round.queries;
       for (const query of queries) {
         const row = el('div',null,'paperQuery');
@@ -244,7 +256,7 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
         if (unresolved) assessment.append(el('strong','仍待核对'),el('p',unresolved));
         entries.append(assessment);
       }
-      for (const paper of round.papers) entries.append(reading(paper,round.phase === 'done'));
+      for (const paper of round.papers) entries.append(reading(paper,round));
     }
   }
 
@@ -273,9 +285,10 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
         item.append(el('small','V' + draft.version + (note ? ' 引用的笔记摘录' : ' 引用摘录')),el('blockquote',quote));
       }
       if (source.kind === 'full text') comparison(item,source,draft);
-      if (source.excerpt) {
+      const excerpt = draft?.excerpts?.[source.id] ?? source.excerpt;
+      if (excerpt) {
         const details = el('details');
-        details.append(el('summary',note ? '查看存档笔记片段' : '查看存档片段'),el('p',source.excerpt));
+        details.append(el('summary',note ? '查看存档笔记片段' : '查看存档片段'),el('p',excerpt));
         item.append(details);
       }
       entries.append(item);

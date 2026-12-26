@@ -207,6 +207,38 @@ def test_author_can_defer_during_writing_without_issuing_a_provisional_draft(lib
     assert len([r for r in log["requests"] if r["role"] == "judge"]) == 6
 
 
+def test_revisit_cited_full_text_for_new_review_question_without_rewriting_earlier_evidence(library):
+    session, log = library
+
+    def respond(data):
+        if data.get("reading_task") == "read" and data.get("revisit"):
+            assert data["revisit"] == "L1A"
+            return dict(notes=[dict(span="s2", finding="Additional context.", limitation="One study.")])
+        result = author(data)
+        if data.get("paper_version") == 1 and "Inference" in data.get("focus", ""):
+            result["gap"] = dict(question="Does L1A define its load? Compare other tests.",
+                                 queries=["saturated queues"])
+        return result
+
+    log["respond"] = respond
+    session.command(command(session.snapshot(), "explore"))
+    view = done(session)
+    assert view["phase"] == "decision", view["events"][-3:]
+    assert log["reads"] == ["2401.00001", "2401.00002"]
+    first, last = view["drafts"]
+    assert first["excerpts"]["L1A"] == _QUOTE
+    assert "Unpublished" in last["excerpts"]["L1A"]
+    assert len(session.article("L1A")["offsets"]) == 2
+    assert session.file("v1.html") and session.file("v2.html")
+    reread, = view["research"]["rounds"][1]["rechecks"]
+    assert reread["processed"] == reread["chunks"] == 1 and "text" not in reread
+    s, base = session._load()
+    s["research"]["rounds"][1]["rechecks"][0]["notes"][0]["offset"] += 1
+    paper_research.version_inputs(s, base, s["drafts"][0])
+    with pytest.raises(ValueError):
+        paper_research.evidence_for(base, s["research"])
+
+
 def test_query_budget_survives_interruptions_and_does_not_send_on_stop(library, monkeypatch):
     session, log = library
     entered, release = Event(), Event()

@@ -243,6 +243,7 @@ class PaperDesk:
         for draft in s["drafts"]:
             inputs = research.version_inputs(s, evidence, draft)
             drafts.append(dict({k: v for k, v in draft.items() if k not in ("draft", "files")},
+                               excerpts={p["id"]: p["excerpt"] for p in inputs["sources"] if p["kind"] == "full text"},
                                quotes=draft["draft"]["quotes"], source_ids=[p["id"] for p in inputs["sources"]]))
         return dict(version=s["version"], phase=s["phase"], message=s["message"], actions=_actions(s),
                     question=evidence["question"], evidence_sha256=s["evidence_sha256"],
@@ -418,7 +419,7 @@ class PaperDesk:
     def article(self, source_id):
         with self.lock:
             s, _ = self._load()
-            for row in s.get("research", {}).get("rounds", []):
+            for row in research.readings(s.get("research", {})):
                 paper_reading.output(row)
                 for paper in row["papers"]:
                     if paper["source_id"] == source_id and paper["status"] == "read":

@@ -213,8 +213,7 @@ def _fetch(row, data, answer):
     _advance(row)
 
 
-def _read(row, data, answer):
-    p = _active(row)
+def _read_chunk(p, data, answer):
     _require(data["id"] == p["id"] and data["chunk"] == p["processed"]+1)
     _require(answer.keys() == {"notes"} and isinstance(answer["notes"], list) and len(answer["notes"]) <= 2,
              "Return zero to two notes")
@@ -231,9 +230,55 @@ def _read(row, data, answer):
         p["notes"].append(dict(chunk=data["chunk"], span=key, quote=quote, offset=offset,
                                finding=_text(note["finding"], 500), limitation=_text(note["limitation"], 500)))
     p["processed"] += 1
+
+
+def _read(row, data, answer):
+    p = _active(row)
+    _read_chunk(p, data, answer)
     if p["processed"] == p["chunks"]:
         p["status"] = "read"
         _advance(row)
+
+
+def revisit_step(previous, row):
+    """Re-use the exact archived body when a follow-up question names a cited source."""
+    for check in row.get("rechecks", []):
+        if check["processed"] < check["chunks"]:
+            original = next(p for p in previous["papers"] if p["source_id"] == check["source_id"])
+            paper = dict(original, **check, status="reading")
+            step = next_step(dict(phase="read", gap=row["gap"], papers=[paper]), {})
+            step.update(kind="revisit", label=step["label"].replace("精读", "回读"))
+            step["payload"]["revisit"] = check["source_id"]
+            step["payload"]["instructions"] += """
+This is a second reading for a specific new question. Prioritize missing operational
+definitions and exceptions to prior claims, especially relevant subgroups and null results.
+Select new passages only. The existing excerpts are in the evidence."""
+            return step
+    return None
+
+
+def record_revisit(previous, row, step, answer):
+    data = step["payload"]
+    key = data["revisit"]
+    original = next(p for p in previous["papers"] if p["source_id"] == key)
+    check = next(c for c in row["rechecks"] if c["source_id"] == key)
+    trial = dict(original, **deepcopy(check))
+    _require(isinstance(answer, dict))
+    _read_chunk(trial, data, answer)
+    seen = {n["offset"] for n in original["notes"]}
+    check.update(processed=trial["processed"], notes=[n for n in trial["notes"] if n["offset"] not in seen])
+
+
+def with_rechecks(previous, checks):
+    """Project a later evidence revision without changing the first reading or its references."""
+    papers = list(previous["papers"])
+    for check in checks:
+        i = next(i for i, p in enumerate(papers) if p["source_id"] == check["source_id"])
+        p = papers[i]
+        _require(p["status"] == "read" and check["chunks"] == p["chunks"])
+        if check["processed"] == p["chunks"]:
+            papers[i] = dict(p, notes=p["notes"] + check["notes"])
+    return dict(previous, papers=papers)
 
 
 def _compare(row, data, answer):
@@ -324,6 +369,7 @@ def output(row):
 
 def public(row):
     return dict(number=row["number"], origin=row["origin"], gap=row["gap"], phase=row["phase"],
+                rechecks=row.get("rechecks", []),
                 searches=[{k: v for k, v in s.items() if k != "papers"} for s in row["searches"]],
                 selection=row["selection"], papers=[{k: v for k, v in p.items() if k != "text"} for p in row["papers"]],
                 sources=output(row), assessment=row["assessment"])
