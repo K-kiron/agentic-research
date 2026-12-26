@@ -211,6 +211,10 @@ def test_revisit_cited_full_text_for_new_review_question_without_rewriting_earli
     session, log = library
 
     def respond(data):
+        if not data.get("reading_task"):
+            context = data["passage_context"]["L1A"][0]
+            assert context["start"] == 0 and context["text"].startswith(_QUOTE + "\nUnpublished")
+            assert len(context["text"]) <= len(_QUOTE) + 220
         if data.get("reading_task") == "read" and data.get("revisit"):
             assert data["revisit"] == "L1A"
             return dict(notes=[dict(span="s2", finding="Additional context.", limitation="One study.")])
@@ -229,6 +233,7 @@ def test_revisit_cited_full_text_for_new_review_question_without_rewriting_earli
     assert first["excerpts"]["L1A"] == _QUOTE
     assert "Unpublished" in last["excerpts"]["L1A"]
     assert len(session.article("L1A")["offsets"]) == 2
+    assert "passage_context" not in json.dumps(view)
     assert session.file("v1.html") and session.file("v2.html")
     reread, = view["research"]["rounds"][1]["rechecks"]
     assert reread["processed"] == reread["chunks"] == 1 and "text" not in reread

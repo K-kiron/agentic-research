@@ -94,6 +94,11 @@ def test_coverage_across_resume_and_contrary_findings(monkeypatch):
     compare = reading.next_step(row, CONTEXT)["payload"]
     assert compare["reading_task"] == "compare"
     assert [p["source_id"] for p in compare["papers"]] == ["L2B"]
+    first = compare["papers"][0]["context"][0]
+    selected = row["papers"][1]["notes"][0]
+    assert first["start"] == max(0, selected["offset"] - 220)
+    end = selected["offset"] + len(selected["quote"]) + 220
+    assert first["text"] == article(B)["text"][first["start"]:end]
     answer(row, **assessment("L2B"))
     assert reading.next_step(row, CONTEXT) is None
     view = reading.public(row)

@@ -802,7 +802,9 @@ keyword searches, four article retrievals and forty additional model attempts.
 Search uses arXiv and may fall back to Hugging Face Papers. The public services
 receive search terms or paper identifiers. Keep sensitive material out of
 research prompts. The configured models receive the relevant project evidence,
-and the reader model receives article text. Reader and reviewer calls need
+and the reader model receives article text. Authors and reviewers also get up to
+220 characters on each side of an extracted passage to check for qualifications
+across sentence breaks. These windows stay out of the export. Reader and reviewer calls need
 unreserved funds. Each step checkpoints locally in paper-research.json, including
 retrieved texts. Resume requires fresh authorization after interruption. Keep
 the journal private. The export retains citation positions, article digests,
