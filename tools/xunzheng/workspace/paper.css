@@ -1,0 +1,73 @@
+#paperDesk {width:min(94%,1080px);height:min(91dvh,50em);padding:0;overflow:hidden;color:var(--ink);font-size:clamp(14px,min(1.28vw,2.14vh),19px);font-variant-numeric:tabular-nums}
+#paperDesk[open] {display:flex;flex-direction:column}
+#paperDesk::backdrop {background:#03193394}
+#paperDesk .modalTop {gap:.7em}
+#paperTitle {font-size:1.14em;white-space:nowrap}
+#paperStatus {margin-right:auto;color:#fff1ad}
+#paperTabs {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.64em;padding:.8em 1em .65em}
+#paperTabs .tab {display:flex;align-items:center;justify-content:center;gap:.4em;min-height:2.7em;padding-inline:.1em}
+#paperTabs i,#paperEntries i {mix-blend-mode:multiply;flex-shrink:0}
+#paperBanner {display:flex;gap:.8em;align-items:center;justify-content:space-between;padding:.52em .8em;margin-inline:.36em;background:#d9f4fa;color:#084765;border-block:1px solid #79acc4;overflow-wrap:anywhere}
+#paperBanner.pending {background:#ffefbf;color:#71390b;border-color:#e1a543}
+#paperBanner b {margin-right:.65em}
+#paperNow {font-size:.9em}
+#paperError,#paperEntries .paperWarn {padding:.52em .8em;color:#801c09;background:#ffdfd1;overflow-wrap:anywhere}
+#paperVersions,.paperRow {display:flex;flex-wrap:wrap;align-items:center;gap:.55em}
+#paperVersions {padding:.65em 1em .32em}
+#paperEntries {flex:1;margin:.22em .38em .48em;padding:.12em .75em 1em;overscroll-behavior:contain;overflow-wrap:anywhere;line-height:1.5}
+#paperEntries.paperReader {padding:.25em;overflow:hidden}
+#paperEntries iframe {display:block;width:100%;height:100%;border:2px solid #83a8b8;border-radius:.4em;background:white}
+#paperEntries h3 {font-size:1em}
+#paperEntries>h3 {margin-block:.75em .3em}
+#paperEntries p {white-space:pre-line;line-height:1.56}
+#paperEntries small {display:block;color:#125b71}
+#paperEntries .chip {margin-right:.5em}
+#paperEntries summary {cursor:pointer;color:var(--teal);margin-top:.45em}
+#paperEntries blockquote {margin:.32em 0;padding:.48em .7em;border-left:4px solid var(--teal);white-space:pre-wrap;font-weight:500;background:#e6f6fa}
+#paperEntries [data-verdict=accept] {background:#dcf6be;border-color:#3d7319}
+#paperEntries [data-verdict=revise] {background:#ffea9a;border-color:#9c6100}
+#paperEntries [data-verdict=reject] {background:#ffdfd1;border-color:#a22c0f}
+.paperCrew {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13em),1fr));gap:.62em;margin:.6em 0}
+.paperCrew .entry {margin:0;padding:.55em .65em;background:linear-gradient(#eef9ff,#fffdf6)}
+.paperCrew h3 {display:flex;align-items:center;gap:.42em;margin-bottom:.38em}
+.paperCrew p {font-size:.9em}
+.paperEvent {display:flex;gap:.8em;border-bottom:1px solid #b2c4c4;padding:.47em .15em}
+.paperEvent time {color:#12647e}
+#paperEntries fieldset {border:none;min-width:0;padding:0;margin:0}
+#paperEntries:has(fieldset) {scroll-padding-bottom:4em}
+#paperEntries fieldset .paperRow {position:sticky;bottom:-1em;background:var(--paper);margin-bottom:0;padding:.58em 0;border-top:1px solid #83a8b8}
+#paperEntries label {display:block;margin:.72em 0}
+#paperEntries textarea,#paperEntries input {display:block;width:100%;margin:.32em 0;padding:.48em .6em;background:white;font:inherit;font-weight:500;border:2px solid var(--line);border-radius:.32em;resize:vertical}
+#paperEntries textarea:focus,#paperEntries input:focus {outline:2px solid #c6760b}
+.paperRow {margin:.7em 0 .3em}
+.paperRow .cmd {min-height:2.6em;text-decoration:none}
+@media(max-width:780px) {
+  #paperTabs {padding:.58em .6em .48em;gap:.36em}
+  #paperTabs .tab {flex-direction:column;gap:.18em;font-size:.92em}
+  .paperCrew {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:500px) {
+  #paperDesk .modalTop {gap:.4em;padding:.68em}
+  #paperTitle {font-size:1.05em}
+  #paperStatus {font-size:.78em}
+  #paperTabs .tab {font-size:clamp(10px,2.9vw,13px);padding:.52em .1em}
+  #paperBanner {gap:.45em;padding:.42em .55em}
+  #paperBanner b {display:block}
+  #paperNext {font-size:.88em;min-height:3em}
+  #paperEntries {padding-inline:.28em}
+  #paperEntries .entry {padding:.48em .55em}
+  #paperEntries textarea,#paperEntries input {font-size:16px}
+  .paperRow .cmd {flex:1}
+  #paperEntries fieldset .paperRow {font-size:.9em;bottom:-1.1em;gap:.4em}
+  #paperEntries fieldset .cmd {padding-inline:.35em}
+}
+@media(max-width:360px) {
+  .paperCrew {grid-template-columns:1fr}
+}
+@media(max-height:520px) {
+  #paperTabs i {display:none}
+  #paperTabs {padding-block:.4em}
+  #paperTabs .tab {min-height:2.28em}
+  #paperBanner {max-height:18dvh;overflow:auto;align-items:flex-start}
+  #paperEntries fieldset .paperRow {position:static}
+}

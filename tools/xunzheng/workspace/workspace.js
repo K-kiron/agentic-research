@@ -63,6 +63,8 @@
     usd, figure, canSend, bind:id => {activeDecision = id; displayState();}});
   const lab = window.experimentTools({el, button, section, view, clock, inbox,
     editing:() => panel.open && activeDecision && activeDecision === view().decision?.id});
+  const paper = window.paperTools({el, button, section, sprite, view, clock, refresh, displayState});
+  const showPaper = () => held ? inbox() : paper.show();
   function inspectCrew(i) {
     if (!view()) return;
     if (view().team) teams.show(i);
@@ -140,9 +142,11 @@
     const status = $('#signal');
     status.dataset.level = !online ? 'error' : held ? 'hold' : 'ok';
     $('#signal span').textContent = !online ? '重连中' : held ? '画面暂停 · +' + (current.seq-held.seq) : 'LIVE · 已连接';
-    $('#inbox span').textContent = current?.decision ? '1' : '';
-    $('#inbox').classList.toggle('active', !!current?.decision);
+    const hasDecision = !!current?.decision || (current?.paper_available && paper.pending());
+    $('#inbox span').textContent = hasDecision ? '1' : '';
+    $('#inbox').classList.toggle('active', !!hasDecision);
     if (!state) return;
+    if (state.paper_available && !held) $('#primary').textContent = paper.label();
     $('#display').textContent = held ? '▶ 回到现场' : 'Ⅱ 暂停显示';
     $('#display').title = held ? '恢复显示最新状态' : '只冻结画面，后台继续运行';
     $('#display').classList.toggle('gold', !!held);
@@ -189,8 +193,9 @@
       state.cards.length + ' 个问题　·　' + state.ballots.length + ' 份评审　·　' + (state.supplement ? '已补证' : '查看提案详情') + ' ›' :
       decision ? '查看依据与可选操作 ›' : status === 'complete' ? '查看证据与草稿 ›' :
         latestScore ? latestScore.label + '　' + latestScore.score.toFixed(4) + '　查看成绩 ›' : '查看研究档案 ›';
-    $('#primary').textContent = decision?.kind === 'team' ? '配置研究团队 ›' :
+    $('#primary').textContent = state.paper_available ? paper.label() : decision?.kind === 'team' ? '配置研究团队 ›' :
       decision ? '处理 PI 决策 ›' : status === 'complete' ? '查看研究结果 ›' : '查看研究档案 ›';
+    if (state.paper_available) paper.update();
     $('#choices').disabled = !state.cards?.length;
     $('#choices').hidden = !!state.lab || (!!state.discovery && !state.cards?.length);
     $('#experiment').hidden = !state.lab;
@@ -644,6 +649,7 @@
     body.append(reportLinks(state),scores,section(state.project || '研究方向',state.topic));
     libraryButton(state);
     if (state.lab) lab.link(body, state.lab);
+    if (state.paper_available) body.append(button('论文工作台 ›', showPaper, 'cmd gold'));
     updateFigures(state);
     if (state.cards?.length) {
       const chosen = state.cards.find(c => c.id === state.selected);
@@ -773,6 +779,8 @@
       }
       if (decision.kind === 'budget') body.append(el('p','当前总额 ' + usd(state.budget.cap) + '，探索可用 ' + usd(state.budget.available)));
       actions(decision);
+    } else if (state.paper_available) {
+      body.append(button(paper.label(), showPaper, 'cmd gold'));
     } else body.append(el('p','当前没有等待处理的事项。','info'));
     historyEntries(state);
   }
@@ -935,7 +943,10 @@
           return;
         }
         render();
-        if (location.hash === '#experiment' && current.lab) {
+        if (location.hash === '#paper' && current.paper_available) {
+          history.replaceState(null,'',location.pathname);
+          showPaper();
+        } else if (location.hash === '#experiment' && current.lab) {
           history.replaceState(null,'',location.pathname);
           lab.show();
         } else if (location.hash === '#literature') {
@@ -943,7 +954,7 @@
           showLibrary();
         } else if (['#team','#pi'].includes(location.hash)) {
           history.replaceState(null,'',location.pathname);
-          if (current.decision) inbox();
+          if (current.decision || current.paper_available) inbox();
         }
       } while (dirty);
     })().finally(() => { refreshing = null; });
@@ -952,7 +963,7 @@
 
   $('#close').onclick = () => panel.close();
   panel.onclose = () => { if (!panel.open) { activeDecision = null; teams.clear(); } };
-  const primary = () => view()?.decision ? inbox() : project();
+  const primary = () => view()?.decision ? inbox() : view()?.paper_available ? showPaper() : project();
   for (const [key, fn] of Object.entries({
     primary, focus:() => view().lab && !view().decision ? lab.show() : readingNow(view()) ? showLibrary() : primary(),
     literature:() => showLibrary(), experiment:() => lab.show(),

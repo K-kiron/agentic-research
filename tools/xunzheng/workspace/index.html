@@ -10,10 +10,12 @@
   <link rel="stylesheet" href="workspace.css">
   <link rel="stylesheet" href="team.css">
   <link rel="stylesheet" href="experiments.css">
+  <link rel="stylesheet" href="paper.css">
   <script defer src="scene.js"></script>
   <script defer src="team.js"></script>
   <script defer src="isolated.js"></script>
   <script defer src="experiments.js"></script>
+  <script defer src="paper.js"></script>
   <script defer src="workspace.js"></script>
 </head>
 <body>
@@ -71,6 +73,27 @@
   </div>
   <div class="modalBody"></div>
   <div id="notice" role="alert" hidden></div>
+</dialog>
+<dialog id="paperDesk" class="frame" aria-labelledby="paperTitle">
+  <div class="modalTop">
+    <h2 id="paperTitle">论文工作台</h2>
+    <small id="paperStatus" role="status"></small>
+    <button class="tool" id="closePaper" autofocus>关闭 ×</button>
+  </div>
+  <div id="paperTabs" role="group" aria-label="查看论文与评审">
+    <button class="tab" data-tab="live"><i class="sym-r0" aria-hidden="true"></i>写作现场</button>
+    <button class="tab" data-tab="draft"><i class="sym-books" aria-hidden="true"></i>论文预览</button>
+    <button class="tab" data-tab="reviews"><i class="sym-r2" aria-hidden="true"></i>同行评审</button>
+    <button class="tab" data-tab="checks"><i class="sym-log" aria-hidden="true"></i>证据核对</button>
+    <button class="tab" data-tab="pi"><i class="sym-letter" aria-hidden="true"></i>PI 决策</button>
+  </div>
+  <div id="paperBanner">
+    <div role="status"><b id="paperPhase"></b><span id="paperNow"></span></div>
+    <button id="paperNext" class="cmd gold" hidden></button>
+  </div>
+  <div id="paperError" role="alert" hidden></div>
+  <div id="paperVersions" role="group" aria-label="稿件版本" hidden></div>
+  <div id="paperEntries" class="scroll" role="region" tabindex="0"></div>
 </dialog>
 <dialog id="lab" class="frame" aria-labelledby="labTitle">
   <div class="modalTop">

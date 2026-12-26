@@ -12,6 +12,7 @@ from threading import Event
 import time
 
 from .contracts import strict_loads
+from .paper_workflow import PaperError
 
 _REPORT_NAME = re.compile(r"(?:[\w-][\w.-]*/)*[\w-][\w.-]*", re.ASCII)
 _REPORT_TYPES = {".html": "text/html", ".md": "text/plain", ".txt": "text/plain", ".json": "text/plain"}
@@ -46,6 +47,8 @@ def _assets(launcher=False):
         "": root / "workspace/index.html",
         "workspace.css": root / "workspace/workspace.css",
         "workspace.js": root / "workspace/workspace.js",
+        "paper.js": root / "workspace/paper.js",
+        "paper.css": root / "workspace/paper.css",
         "team.js": root / "workspace/team.js",
         "team.css": root / "workspace/team.css",
         "experiments.js": root / "workspace/experiments.js",
@@ -83,25 +86,29 @@ class _Handler(BaseHTTPRequestHandler):
                      or (landing and self.headers.get("Sec-Fetch-Site") == "same-site"))
                 and self.requestline.split()[1] == self.path and self.path.startswith(self.server.base))
 
-    def _headers(self, status, mime, size=None):
+    def _headers(self, status, mime, size=None, *, preview=False, download=None):
         self.send_response(status)
-        self.send_header("Content-Type", mime if mime == "image/png" else mime + "; charset=utf-8")
+        self.send_header("Content-Type", mime if mime in ("image/png", "application/zip") else mime + "; charset=utf-8")
+        if download:
+            self.send_header("Content-Disposition", f'attachment; filename="{download}"')
         if size is not None:
             self.send_header("Content-Length", str(size))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "same-origin")
-        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Frame-Options", "SAMEORIGIN" if preview else "DENY")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy",
+        policy = ("default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; "
+                  "base-uri 'none'; form-action 'none'; sandbox")
+        self.send_header("Content-Security-Policy", policy if preview or download else
                          "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-                         "img-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
+                         "img-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; "
                          "base-uri 'none'; form-action 'none'")
         self.end_headers()
 
-    def _reply(self, status, data, mime="application/json"):
+    def _reply(self, status, data, mime="application/json", **options):
         payload = _json(data) if mime == "application/json" else data
-        self._headers(status, mime, len(payload))
+        self._headers(status, mime, len(payload), **options)
         try:
             self.wfile.write(payload)
         except ConnectionError:
@@ -154,6 +161,25 @@ class _Handler(BaseHTTPRequestHandler):
             data = _report_html(data.decode("utf-8"), name, files)
         return self._reply(200, data, _REPORT_TYPES[path.suffix])
 
+    def _paper(self, route, body=None):
+        desk = self.server.paper
+        try:
+            if route == "api/paper":
+                result = desk.command(body) if self.command == "POST" else desk.snapshot()
+                return self._reply(200, result)
+            name = route.removeprefix("paper/")
+            if re.fullmatch(r"v[123]\.html", name):
+                return self._reply(200, desk.file(name), "text/html", preview=True)
+            types = {"paper.html": "text/html", "paper.md": "text/plain",
+                     "history.json": "text/plain", "manuscript.zip": "application/zip"}
+            if name in types:
+                return self._reply(200, desk.file(name), types[name], download=name)
+            return self._reply(404, {"error": "Not found"})
+        except PaperError as exc:
+            return self._reply(409, {"error": str(exc)})
+        except (ValueError, OSError, KeyError, TypeError, RuntimeError, sqlite3.Error):
+            return self._reply(409, {"error": "无法核验存档或稿件，请检查项目。"})
+
     def do_GET(self):
         if not self._allowed():
             return self._reply(403, {"error": "Access denied"})
@@ -170,7 +196,11 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             if route == "api/snapshot":
                 snapshot = self.server.enrich(self.server.store.snapshot())
+                if self.server.paper:
+                    snapshot["paper_available"] = self.server.paper.available(snapshot)
                 return self._reply(200, dict(snapshot, csrf=self.server.csrf))
+            if self.server.paper and (route == "api/paper" or route.startswith("paper/")):
+                return self._paper(route)
             if route == "api/analysis-review":
                 from .analysis_review import review
                 try:
@@ -192,7 +222,8 @@ class _Handler(BaseHTTPRequestHandler):
         if (not self._allowed() or self.headers.get_all("Origin") != [self.server.origin]
                 or self.headers.get_all("X-CSRF-Token") != [self.server.csrf]):
             return self._reply(403, {"error": "Access denied"})
-        if self.path != self.server.base + ("api/setup" if self.server.launcher else "api/commands"):
+        paper = self.server.paper and self.path == self.server.base + "api/paper"
+        if not paper and self.path != self.server.base + ("api/setup" if self.server.launcher else "api/commands"):
             return self._reply(404, {"error": "Not found"})
         sizes = self.headers.get_all("Content-Length", [])
         if ("Transfer-Encoding" in self.headers or len(sizes) != 1 or not re.fullmatch("[0-9]{1,5}", sizes[0])
@@ -209,6 +240,8 @@ class _Handler(BaseHTTPRequestHandler):
         if self.server.launcher:
             result = self.server.store.command(body)
             return self._reply(409 if "error" in result else 200, result)
+        if paper:
+            return self._paper("api/paper", body)
         try:
             result = self.server.store.command(body, self.server.apply)
         except ValueError as exc:
@@ -226,8 +259,9 @@ class _Server(ThreadingHTTPServer):
         TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address
 
-    def __init__(self, store, *, port, apply, enrich, reports, launcher=False):
+    def __init__(self, store, *, port, apply, enrich, reports, launcher=False, paper=None):
         self.launcher = launcher
+        self.paper = paper
         self.store = store
         self.apply = apply
         self.enrich = enrich
@@ -243,14 +277,16 @@ class _Server(ThreadingHTTPServer):
 
     def server_close(self):
         self.stopping.set()
+        if self.paper:
+            self.paper.close()
         super().server_close()
 
 
-def serve(store, *, port, apply, enrich, reports):
+def serve(store, *, port, apply, enrich, reports, paper=None):
     """Bind the server. The caller owns serve_forever, shutdown and server_close."""
     if type(port) is not int or not 0 <= port <= 65535:
         raise ValueError("Invalid loopback port")
-    return _Server(store, port=port, apply=apply, enrich=enrich, reports=reports)
+    return _Server(store, port=port, apply=apply, enrich=enrich, reports=reports, paper=paper)
 
 
 def serve_launcher(library):

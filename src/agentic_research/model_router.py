@@ -1,6 +1,6 @@
 """Frozen role routing for a project, with one reservation per outbound attempt."""
 
-from copy import deepcopy
+from copy import copy, deepcopy
 from decimal import Decimal, ROUND_CEILING
 import hashlib
 from importlib.util import find_spec
@@ -179,6 +179,41 @@ class ModelRouter:
     def preflight_members(self, members):
         """Verify the configured team before any member incurs a cost."""
         self._preflight({self._member_profile(member) for member in members})
+
+    def panel_profiles(self, members):
+        """Identify destinations without exposing endpoint paths or key settings."""
+        names = {self._member_profile(member) for member in members}
+        result = []
+        for info in self.public_profiles():
+            if info["id"] not in names:
+                continue
+            spec = self._profiles[info["id"]]
+            url = urlsplit(spec.get("base_url", ""))
+            try:
+                _validate_key(spec, "")
+                required = False
+            except ValueError:
+                required = True
+            result.append(dict(info, origin=f"{url.scheme}://{url.netloc}" if url.scheme else "",
+                               required=required))
+        return result
+
+    def panel_session(self, members, keys=None):
+        """Reuse frozen prices, team limits and ledger without writing to a sealed event stream."""
+        session = copy(self)
+        session._event = lambda *args, **kwargs: None
+        if keys is not None:
+            names = {self._member_profile(member) for member in members}
+            if not isinstance(keys, dict) or keys.keys() - names:
+                raise ValueError("Unknown profile")
+            session._credentials = {name: keys.get(name, "") for name in names}
+            for name, key in session._credentials.items():
+                _validate_key(self._profiles[name], key)
+        session.preflight_members(members)
+        return session
+
+    def contains_key(self, text):
+        return any(key and key in text for key in (self._credentials or {}).values())
 
     def _preflight(self, profiles):
         """Fail before a paid panel begins if a configured reviewer is unavailable locally."""
