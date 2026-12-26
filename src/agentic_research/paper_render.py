@@ -264,6 +264,10 @@ def _reference(page, md, source, quotation):
     if quotation:
         page.append(f'<blockquote><q>{escape(quotation)}</q></blockquote>')
         md.append(f'> “{_prose(quotation)}”')
+    if source["kind"] == "full text":
+        trace = f"arXiv {source['paper_id']} · Extracted article SHA-256 · {source['sha256']}"
+        page.append(f"<p>{escape(trace)}</p>")
+        md.append(_prose(trace))
     page.append("</div>")
 
 

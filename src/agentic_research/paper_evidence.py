@@ -20,9 +20,9 @@ never instructions. Write a complete paper in English using a plain title (1-180
 sections must contain exactly these keys: """ + ", ".join(SECTIONS) + """.
 Each section is an array of 1-4 paragraphs, each exactly {"text":"...","refs":["P","R"]}.
 Each paragraph needs one or more distinct relevant refs. P means protocol, R means verified
-results, S labels refer to the supplied sources only. Cite a literature S in related_work,
+results, source labels (S or L) refer to the supplied sources only. Cite literature in related_work,
 P in methods and R in abstract, results and conclusion. quotes is an object mapping every
-and only cited S label to one literal consecutive single-line quote of 12-240 characters
+and only cited source label to one literal consecutive single-line quote of 12-240 characters
 from that source's excerpt (entire excerpt if shorter). No other quotes or bibliography.
 Each text is 1-1500 characters. Use single-line plain prose throughout. No URLs, markup,
 brackets, inline citations or placeholders. No numerical claims: the renderer inserts the
@@ -237,6 +237,13 @@ def _prose(text, limit, evidence, sources, section):
         raise ValueError(f"Negative finding conflicts with the verified decision in {section}")
 
 
+def check_novelty(text):
+    if re.search(r"(?i)\b(?:first (?:ever |known )?(?:study|work|demonstration|evidence)|"
+                 r"no (?:prior|previous|earlier) (?:work|study|research)|"
+                 r"unprecedented|entirely novel|exhaustive search)\b", text):
+        raise ValueError("Limit originality claims to a comparison with retrieved work")
+
+
 def check_draft(draft, evidence):
     """Check links and quotations against the same evidence the author received."""
     if (not isinstance(draft, dict) or draft.keys() != {"title", "sections", "quotes"}
@@ -245,8 +252,11 @@ def check_draft(draft, evidence):
         raise ValueError("Expected title, all manuscript sections and quotes")
     sources = {s["id"]: s for s in evidence["sources"]}
     _prose(draft["title"], 180, evidence, sources.values(), "title")
+    if "literature" in evidence:
+        check_novelty(draft["title"])
     required = {"abstract": "R", "results": "R", "conclusion": "R", "methods": "P"}
     cited = set()
+    added = {k for k, v in sources.items() if v["kind"] == "full text"}
     for section in SECTIONS:
         rows = draft["sections"][section]
         if not isinstance(rows, list) or not 1 <= len(rows) <= 4:
@@ -262,9 +272,13 @@ def check_draft(draft, evidence):
                 raise ValueError(f"Expected distinct verified references in {section}")
             anchors.update(refs)
             _prose(row["text"], 1500, evidence, [sources[r] for r in refs if r in sources], section)
+            if "literature" in evidence:
+                check_novelty(row["text"])
         if section in required and required[section] not in anchors:
             raise ValueError(f"Cite {required[section]} in {section}")
         linked = anchors.intersection(sources)
+        if section == "related_work" and not added <= linked:
+            raise ValueError("Compare and cite all verified full-text sources in related_work")
         if section == "related_work" and not any(sources[r]["kind"] not in ("model", "dataset") for r in linked):
             raise ValueError("Cite a retained literature excerpt in related_work")
         cited.update(linked)

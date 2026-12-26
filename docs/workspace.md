@@ -768,6 +768,43 @@ claim constraints. They cannot establish semantic entailment or novelty. A local
 reading note supports attribution to that note only. Changes to the verified inputs
 or rendered draft block export.
 
+### Investigate missing literature while writing
+
+The paper desk offers a separate PI authorization for online research before
+drafting, at a review decision or after a local approval. Ordinary writing and
+opening an archive never start retrieval. A new cycle preserves the previous
+paper.json and the study. Until the PI approves a new version, downloads still
+refer to the original approved version, if any.
+
+The writer audits the current manuscript and can defer writing to investigate a
+gap. Independent reviewers check attribution and the novelty claim. Only after
+all three reports arrive can a review request trigger another search. A new
+source goes through revision and a fresh panel before approval. A finding marked
+unsupported or overstated blocks approval. Unresolved searches or uncertain
+audits require an explicit explanation for approval. Missing experimental
+measurements cannot be filled by retrieving literature.
+
+The first configured reader selects papers, examines the extracted text in
+order and compares the question, method and result with the nearest work.
+Full text means all retained article-body chunks from a complete HTML or PDF
+extraction. Extraction can still lose equations, images or layout. Failed,
+partial and abstract-only retrievals cannot supply new full-text citations.
+The literature tab shows search terms, candidates, reading progress, exact
+passages and competing interpretations. In the citation tab select a manuscript
+version and jump to the quote in its archived article. Coverage is bounded and
+cannot establish priority.
+
+Each project supports one opt-in supplement with up to two rounds, four public
+keyword searches, four article retrievals and forty additional model attempts.
+Search uses arXiv and may fall back to Hugging Face Papers. The public services
+receive search terms or paper identifiers. Keep sensitive material out of
+research prompts. The configured models receive the relevant project evidence,
+and the reader model receives article text. Reader and reviewer calls need
+unreserved funds. Each step checkpoints locally in paper-research.json, including
+retrieved texts. Resume requires fresh authorization after interruption. Keep
+the journal private. The export retains citation positions, article digests,
+short extracts and comparisons, excluding full article bodies.
+
 ## Browser regression check
 
 With Playwright and Chromium available, start a fresh demo and supply its

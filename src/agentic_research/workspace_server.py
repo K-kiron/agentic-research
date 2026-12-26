@@ -167,8 +167,10 @@ class _Handler(BaseHTTPRequestHandler):
             if route == "api/paper":
                 result = desk.command(body) if self.command == "POST" else desk.snapshot()
                 return self._reply(200, result)
+            if match := re.fullmatch(r"api/paper/article/(L[12][AB])", route):
+                return self._reply(200, desk.article(match[1]))
             name = route.removeprefix("paper/")
-            if re.fullmatch(r"v[123]\.html", name):
+            if re.fullmatch(r"v[1-9]\.html", name):
                 return self._reply(200, desk.file(name), "text/html", preview=True)
             types = {"paper.html": "text/html", "paper.md": "text/plain",
                      "history.json": "text/plain", "manuscript.zip": "application/zip"}
@@ -199,7 +201,7 @@ class _Handler(BaseHTTPRequestHandler):
                 if self.server.paper:
                     snapshot["paper_available"] = self.server.paper.available(snapshot)
                 return self._reply(200, dict(snapshot, csrf=self.server.csrf))
-            if self.server.paper and (route == "api/paper" or route.startswith("paper/")):
+            if self.server.paper and (route == "api/paper" or route.startswith(("paper/", "api/paper/article/"))):
                 return self._paper(route)
             if route == "api/analysis-review":
                 from .analysis_review import review

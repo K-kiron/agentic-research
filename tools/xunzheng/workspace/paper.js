@@ -6,24 +6,34 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
   const tabs = [...$('#paperTabs').children], error = $('#paperError'), next = $('#paperNext');
   const phases = {ready:'等待授权', running:'写作与评审中', decision:'待 PI 决策',
     approved:'已批准导出', blocked:'写作中断', stopped:'已结束写作'};
-  const actions = {start:'批准写作', revise:'退回修订', approve:'批准本地导出', resume:'继续写作', stop:'结束写作'};
+  const actions = {start:'仅用存档写作', explore:'联网补证与写作', revise:'退回修订', approve:'批准本地导出',
+    resume:'继续写作', stop:'结束写作'};
   const recommendations = {accept:'接受', revise:'建议修改', reject:'不建议接收'};
+  const progress = {search:'检索中',select:'筛选中',fetch:'获取正文',read:'分段阅读',compare:'对照研究',done:'本轮结束'};
+  const relations = {supports:'支持',qualifies:'限定适用条件',contradicts:'存在反证',background:'背景文献'};
+  const reviewsOfEvidence = {verified:'已核对',unsupported:'缺少支撑',uncertain:'未确定',bounded:'范围明确',overstated:'表述过强'};
+  const gaps = {reading:'补证中',checked:'已核对',unresolved:'未解决'};
   let data, timer, request, sending = false, tab, pinned, feedback = '';
   const pending = () => ['decision','blocked'].includes(data?.phase);
   const label = () => pending() ? '论文 · PI 决策 ›' :
     data?.phase === 'approved' ? '论文与导出 ›' : '论文工作台 ›';
   const latest = () => data.drafts.at(-1);
+  const approved = () => data.drafts.find(d => d.version === data.approved_version) ||
+    (data.phase === 'approved' ? latest() : null);
+  const withReader = () => !!data.reader && (data.research?.enabled || data.actions.includes('explore'));
 
   function team(parent) {
     const group = el('div', null, 'paperCrew');
     const state = view();
-    for (const [index, writer] of data.writers.entries()) {
+    const people = withReader() ? [...data.writers, data.reader] : data.writers;
+    for (const [index, writer] of people.entries()) {
       const member = el('div', null, 'entry');
       const heading = el('h3', writer.name);
       const avatar = state.team?.members.find(m => m.name === writer.name && m.role === writer.role)?.avatar;
       const profile = data.profiles?.find(p => p.id === writer.profile);
       heading.prepend(sprite(el('i'), 'p' + (avatar ?? (index ? 2 : 0)), 2));
-      member.append(heading, el('small',(index ? '评审 ' + index : '撰写') + ' · ' + writer.profile),
+      const role = writer === data.reader ? '文献补证' : index ? '评审 ' + index : '撰写';
+      member.append(heading, el('small',role + ' · ' + writer.profile),
         el('p',state.lenses?.[writer.lens] || writer.lens));
       if (profile) {
         member.append(el('small',profile.provider + ' / ' + profile.model));
@@ -35,7 +45,13 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
   }
 
   function live() {
-    entries.append(section('研究问题', data.question), el('h3','撰写与独立评审'));
+    entries.append(section('研究问题', data.question));
+    if (data.research?.enabled) {
+      const current = data.research.rounds.at(-1);
+      entries.append(button(current ? '补证第 ' + current.number + ' 轮 · ' + progress[current.phase] + ' ›'
+        : '查看文献补证 ›', () => draw('research'),'tool'));
+    }
+    entries.append(el('h3','撰写与独立评审'));
     team(entries);
     entries.append(el('h3','工作记录'));
     if (!data.events.length) entries.append(el('p','由 PI 授权后开始写作。'));
@@ -77,6 +93,15 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
       badge.dataset.verdict = review.recommendation;
       item.querySelector('h3').prepend(badge);
       item.append(el('small',review.id + ' · ' + review.section), el('p',review.comment));
+      if (review.audit) {
+        const {citations, novelty, reason} = review.audit;
+        item.append(el('strong','引文 · ' + reviewsOfEvidence[citations] + '　创新性 · ' + reviewsOfEvidence[novelty]),
+          el('p',reason));
+      }
+      if (review.gap) {
+        item.append(el('strong','证据缺口'),el('p',review.gap.question),
+          button('查看补证记录 ›',() => draw('research'),'tool'));
+      }
       if (review.request) item.append(el('strong','评审建议'),el('p',review.request));
       const reply = following?.responses.find(r => r.id === review.id);
       if (reply) item.append(el('strong','V' + following.version + ' 答复'),el('p',reply.response));
@@ -84,13 +109,154 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     }
   }
 
+  // Keep an open reading position while new search and review events arrive.
+  const articles = new Map();
+  function article(source, draft) {
+    const citation = draft?.citations?.[source.id];
+    const key = [source.id,source.sha256,citation ? draft.version : ''].join('/');
+    if (articles.has(key)) return articles.get(key);
+    const panel = el('details',null,'paperFull');
+    const summary = el('summary',citation ? '全文定位 · V' + draft.version + ' 引文' : '阅读存档全文 · 定位摘录');
+    panel.dataset.source = source.id;
+    panel.append(summary);
+    panel.ontoggle = async () => {
+      if (!panel.open || panel.childElementCount > 1) return;
+      const status = el('small','核对全文与引文位置…');
+      panel.append(status);
+      try {
+        const response = await fetch('api/paper/article/' + encodeURIComponent(source.id),
+          {cache:'no-store',redirect:'error'});
+        if (!response.ok) throw new Error();
+        const {text,offsets} = await response.json();
+        // The server counts Unicode code points, not UTF-16 code units.
+        const chars = Array.from(text);
+        const body = el('div',null,'paperText');
+        body.tabIndex = 0;
+        body.setAttribute('role','region');
+        body.setAttribute('aria-label',source.title);
+        const jumps = el('div',null,'paperRow');
+        let start = 0;
+        if (citation && (citation.sha256 !== source.sha256 || citation.quote !== draft.quotes[source.id]
+          || !offsets.some(n => n.offset <= citation.offset &&
+            n.offset + Array.from(n.quote).length >= citation.offset + Array.from(citation.quote).length)))
+          throw new Error();
+        const excerpts = citation ? [citation] : offsets.slice().sort((a,b) => a.offset - b.offset);
+        for (const {offset,quote} of excerpts) {
+          const end = offset + Array.from(quote).length;
+          if (!Number.isInteger(offset) || offset < start || !quote || chars.slice(offset,end).join('') !== quote)
+            throw new Error();
+          const mark = el('mark',quote);
+          body.append(chars.slice(start,offset).join(''),mark);
+          start = end;
+          jumps.append(button(citation ? '定位本版引文' : '摘录 ' + (jumps.childElementCount + 1),() => {
+            body.focus({preventScroll:true});
+            mark.scrollIntoView({block:'center'});
+          },'tool'));
+        }
+        body.append(chars.slice(start).join(''));
+        status.textContent = '全文提取文本 · SHA-256 · ' + source.sha256;
+        panel.append(jumps,body);
+        if (citation && panel.open && panel.isConnected) jumps.firstChild.click();
+      } catch {
+        status.textContent = '不能核对全文或摘录位置。请重新加载。';
+        panel.append(button('重试',() => { panel.open = false; panel.replaceChildren(summary); panel.open = true; },'tool'));
+      }
+    };
+    articles.set(key,panel);
+    return panel;
+  }
+
+  function comparison(box, source, draft) {
+    box.append(el('span',source.id + ' · ' + relations[source.relation],
+      source.relation === 'contradicts' ? 'chip gold' : 'chip'),
+      el('p',source.comparison),el('small','适用限制 · ' + source.limitation),article(source,draft));
+  }
+
+  function reading(paper, completed) {
+    const labels = {selected:'已入选',reading:'精读中',read:'全文已读',partial:'部分正文',failed:'未取到正文'};
+    const source = data.sources.find(s => s.id === paper.source_id);
+    const box = section(paper.title);
+    box.append(el('small',[paper.source_id,paper.id,paper.format,labels[paper.status]].filter(Boolean).join(' · ')));
+    if (paper.chunks) {
+      const bar = el('progress');
+      bar.max = paper.chunks;
+      bar.value = paper.processed;
+      bar.setAttribute('aria-label','已读段数');
+      const row = el('div',null,'paperMeter');
+      row.append(bar,el('span',paper.processed + ' / ' + paper.chunks + ' 段'));
+      box.append(row);
+    }
+    if (source) comparison(box,source);
+    else if (paper.status === 'read') {
+      box.append(el('small',completed ? '未找到可引用的摘录。' : '等待本轮比较完成。'),
+        article({id:paper.source_id,title:paper.title,sha256:paper.sha256}));
+    } else if (['partial','failed'].includes(paper.status))
+      box.append(el('small',(paper.error || '') + '未列入可引用的全文证据。'));
+    for (const note of paper.notes || []) {
+      const details = el('details');
+      details.append(el('summary',note.finding),el('blockquote',note.quote),el('p',note.limitation));
+      box.append(details);
+    }
+    return box;
+  }
+
+  function research() {
+    const {enabled,rounds = [],gaps:requests = [],plans = [],caution} = data.research || {};
+    const scope = section('文献补证 · ' + rounds.length + ' / 2 轮',
+      '按已读论文比较问题、方法和结果。有限检索不能证明首创，缺失的实验数据也无法通过文献补齐。','entry sel');
+    if (data.actions.includes('explore')) scope.append(button('前往 PI 授权 ›',() => draw('pi'),'tool gold'));
+    if (caution) scope.append(el('p',caution,'paperWarn'));
+    for (const plan of plans) {
+      const reasoning = el('details');
+      reasoning.append(el('summary',plan.gap ? '作者发起补证的依据' : '作者未提出进一步检索的依据'),el('p',plan.rationale));
+      scope.append(reasoning);
+    }
+    entries.append(scope);
+    if (!rounds.length && !requests.length)
+      entries.append(section(enabled ? '尚无补证记录' : '尚未授权联网补证',
+        '作者或评审提出证据缺口后，研究员可按授权搜索论文、分段阅读、核对摘录并比较最接近的工作。'));
+    for (const gap of requests.filter(item => !item.number)) {
+      const row = el('p',null,'paperGap');
+      row.append(el('span',gaps[gap.status] || gap.status,gap.status === 'unresolved' ? 'chip gold' : 'chip'),
+        el('strong',gap.origin + ' · '),gap.question);
+      entries.append(row);
+    }
+    for (const round of [...rounds].reverse()) {
+      const gap = requests.find(item => item.number === round.number);
+      const box = section('第 ' + round.number + ' 轮 · ' + (progress[round.phase] || round.phase) + ' · ' + round.origin,
+        round.question);
+      if (gap) box.querySelector('h3').prepend(el('span',gaps[gap.status] || gap.status,
+        gap.status === 'unresolved' ? 'chip gold' : 'chip'));
+      const queries = round.gap?.queries.map((query,i) => round.queries[i] || {query}) || round.queries;
+      for (const query of queries) {
+        const row = el('div',null,'paperQuery');
+        row.append(el('code',query.query),el('small',query.error || (query.count == null ? '等待结果' : query.count + ' 篇')));
+        box.append(row);
+      }
+      if (round.selection) box.append(el('small','筛选依据'),el('p',round.selection));
+      if (round.note && !round.assessment?.novelty) box.append(el('p',round.note));
+      entries.append(box);
+      if (round.assessment?.novelty) {
+        const {closest,novelty,unresolved} = round.assessment;
+        const source = data.sources.find(s => s.id === closest);
+        const assessment = section('最接近的研究 · ' + closest,source?.title,'entry paperCompare');
+        assessment.append(el('strong','创新性判断'),el('p',novelty));
+        if (unresolved) assessment.append(el('strong','仍待核对'),el('p',unresolved));
+        entries.append(assessment);
+      }
+      for (const paper of round.papers) entries.append(reading(paper,round.phase === 'done'));
+    }
+  }
+
   function checks(draft) {
     const scope = section('核对范围', data.check_note, 'entry sel');
     if (draft) for (const check of draft.checks) scope.append(el('p',check));
-    entries.append(scope, el('h3','证据来源 · ' + data.sources.length));
+    const sources = data.sources.filter(source => draft?.source_ids?.includes(source.id) ??
+      (!draft || source.kind !== 'full text'));
+    entries.append(scope, el('h3',(draft ? 'V' + draft.version + ' · ' : '') + '证据来源 · ' + sources.length));
     const kinds = {'local note':'本地笔记', 'article excerpts':'论文原文节选',
-      'arXiv abstract':'arXiv 摘要', model:'模型资料', dataset:'数据集资料'};
-    for (const source of data.sources) {
+      'arXiv abstract':'arXiv 摘要', model:'模型资料', dataset:'数据集资料', 'full text':'已核对全文'};
+    for (const source of sources) {
       const item = section(source.id + ' · ' + source.title);
       const note = source.kind === 'local note';
       item.append(el('span',kinds[source.kind] || source.kind,note ? 'chip gold' : 'chip'));
@@ -106,6 +272,7 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
       if (quote) {
         item.append(el('small','V' + draft.version + (note ? ' 引用的笔记摘录' : ' 引用摘录')),el('blockquote',quote));
       }
+      if (source.kind === 'full text') comparison(item,source,draft);
       if (source.excerpt) {
         const details = el('details');
         details.append(el('summary',note ? '查看存档笔记片段' : '查看存档片段'),el('p',source.excerpt));
@@ -113,11 +280,12 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
       }
       entries.append(item);
     }
-    entries.append(el('small','证据 SHA-256 · ' + data.evidence_sha256));
+    entries.append(el('small','原始证据 SHA-256 · ' + data.evidence_sha256));
+    if (draft?.input_sha256) entries.append(el('small','本版写作材料 SHA-256 · ' + draft.input_sha256));
   }
 
-  function exports() {
-    const box = section('已批准 V' + latest().version + ' · ' + latest().title, '文件仅供本地下载，未对外投稿。','entry sel');
+  function exports(draft) {
+    const box = section('已批准 V' + draft.version + ' · ' + draft.title, '文件仅供本地下载，未对外投稿。','entry sel');
     const row = el('div',null,'paperRow');
     for (const [name,path] of [['整包 ZIP','manuscript.zip'],['论文 HTML','paper.html'],
       ['正文 MD','paper.md'],['评审记录 JSON','history.json']]) {
@@ -130,11 +298,20 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     entries.append(box);
   }
 
+  function researchScope() {
+    return '允许研究员向 arXiv 和 Hugging Face Papers 发送公开检索词并获取论文正文。'
+      + '最多 2 轮、4 次关键词检索、4 篇论文。研究员、作者和评审合计最多追加 '
+      + data.research_limit + ' 次模型调用，计入项目预算。不重跑留出集。';
+  }
+
   function permissions(form, fields) {
-    const scope = section('授权范围 · 仅写作与评审',
+    const scope = section('写作与评审 · 授权范围',
       '向下列配置的模型发送研究问题、方案、文献摘录、配对数值与统计摘要、稿件及 PI 反馈。不会发送原始数据集或实验代码，不重跑留出集。','entry sel');
-    scope.append(el('p','首稿经独立评审后自动修订，再次评审后交给 PI。每次调用计入项目预算，恢复时重试也可能产生费用。'),
-      el('small','可用金额包含写作预留，评审仅可用未预留余额。'));
+    if (data.actions.includes('explore')) {
+      scope.append(el('strong','单独授权 · 联网补证与写作'),el('p',researchScope()),
+        el('small','模型会接收所选文献正文。请勿在 PI 意见中填写不适合公开检索的内容。'));
+    } else if (data.research?.enabled) scope.append(el('p','继续后仍在已授权范围内联网补证与评审。'));
+    scope.append(el('small','可用金额包含写作预留，评审和研究员仅可用未预留余额。恢复时重试也可能产生费用。'));
     form.append(scope);
     team(form);
     if (data.keys.length) {
@@ -145,6 +322,8 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
       const input = el('input');
       input.type = 'password';
       input.autocomplete = 'off';
+      const readerOnly = !data.writers.some(m => m.profile === key.id);
+      if (readerOnly) label.append(' · 仅联网补证时使用');
       input.required = key.required;
       input.placeholder = key.required ? '请输入 API 密钥' : 'API 密钥（选填）';
       fields.set(key.id,input);
@@ -154,28 +333,32 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
   }
 
   function decision() {
-    if (data.phase === 'approved') exports();
+    if (approved()) exports(approved());
     const draft = latest();
     if (data.actions.length) {
       const form = el('fieldset');
       const fields = new Map(), note = el('textarea'), row = el('div',null,'paperRow');
-      const needsCalls = action => ['start','resume','revise'].includes(action);
-      if (draft) {
+      const needsCalls = action => ['start','explore','resume','revise'].includes(action);
+      if (draft && draft !== approved()) {
         const votes = draft.reviews.map(r => r.reviewer + ' · ' + recommendations[r.recommendation]).join('　');
         const summary = section('当前稿件 V' + draft.version + ' · ' + draft.title,votes);
         summary.append(button('查看本轮评审 ›', () => { pinned = null; draw('reviews'); },'tool'));
         form.append(summary);
-      } else form.append(section('研究问题',data.question));
+      } else if (!draft) form.append(section('研究问题',data.question));
       if (data.actions.some(needsCalls)) permissions(form,fields);
-      const needsNote = draft?.reviews.some(r => r.recommendation === 'revise');
+      const needsNote = data.research?.caution || draft?.reviews.some(r => r.recommendation === 'revise');
+      if (data.research?.caution) form.append(el('p',data.research.caution,'paperWarn'));
       if (draft?.reviews.some(r => r.recommendation === 'reject')) {
         form.append(el('p','本轮存在拒稿意见，不能批准导出。','paperWarn'));
+      } else if (draft?.reviews.some(r => r.audit?.citations === 'unsupported' || r.audit?.novelty === 'overstated')) {
+        form.append(el('p','评审指出引证缺少支撑或夸大创新性，不能批准导出。','paperWarn'));
       }
       const label = el('label','PI 意见');
       note.id = 'paperReason';
       note.rows = 2;
       note.maxLength = 800;
       note.placeholder = '请写明主要判断或希望改动的内容，勿填写密钥';
+      if (data.actions.includes('explore')) note.placeholder = '可选填补证重点，例如核对最相近的方法和反例。请勿填写密钥。';
       note.value = feedback;
       note.oninput = () => {
         feedback = note.value;
@@ -184,7 +367,7 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
       label.append(note);
       if (data.actions.includes('revise')) label.append(el('small','退回修订需说明修改要求，将再执行一轮写作与评审。'));
       if (data.actions.includes('approve') && needsNote) {
-        label.append(el('small','仍有修改建议，批准导出需写明理由。'));
+        label.append(el('small','仍有证据或评审意见待确认，批准导出需写明理由。'));
       }
       form.append(label);
       if (data.actions.includes('stop')) form.append(el('small','结束写作将停止新调用，已发出的请求仍需结算。'));
@@ -205,15 +388,19 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
           if (action === 'stop' && !confirm('确认结束写作？已产生的稿件与评审会保留，之后无法继续修订。')) return;
           const keys = Object.create(null);
           if (needsCalls(action)) {
+            const reading = action === 'explore' || (action !== 'start' && data.research?.enabled);
             for (const [id,input] of fields) {
+              if (!reading && !data.writers.some(m => m.profile === id)) continue;
               input.setCustomValidity(input.required && !input.value.trim() ? '请填写 API 密钥。' : '');
               if (!input.reportValidity()) return;
               if (input.value.trim()) keys[id] = input.value.trim();
             }
           }
+          if (action === 'explore' && !confirm('确认授权联网补证与写作？\n\n' + researchScope())) return;
           for (const input of fields.values()) input.value = '';
           submit(action, reason, keys);
-        }, ['start','approve','resume'].includes(action) ? 'cmd gold' : 'cmd');
+        }, ['explore','approve','resume'].includes(action) || (action === 'start' && !data.actions.includes('explore'))
+          ? 'cmd gold' : 'cmd');
         control.dataset.action = action;
         row.append(control);
       }
@@ -236,10 +423,10 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
       control.setAttribute('aria-pressed',active);
       if (active) entries.setAttribute('aria-label',control.textContent);
     }
-    next.hidden = tab === 'pi' || data.phase === 'stopped';
-    next.textContent = data.phase === 'approved' ? '下载文件 ›' : 'PI 决策 ›';
+    next.hidden = tab === 'pi' || (data.phase === 'stopped' && !approved());
+    next.textContent = approved() && !data.actions.length ? '下载文件 ›' : 'PI 决策 ›';
     const draft = data.drafts.find(d => d.version === pinned) || latest();
-    versions.hidden = !draft || ['live','pi'].includes(tab);
+    versions.hidden = !draft || ['live','pi','research'].includes(tab);
     versions.replaceChildren();
     if (!versions.hidden) {
       for (const item of data.drafts) {
@@ -258,6 +445,7 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     entries.replaceChildren();
     if (tab === 'live') live();
     else if (tab === 'pi') decision();
+    else if (tab === 'research') research();
     else if (tab === 'checks') checks(draft);
     else if (!draft) entries.append(section('等待首稿', '稿件完成后，可在这里查看正文、图表和每轮评审。'));
     else if (tab === 'draft') preview(draft);
@@ -277,6 +465,10 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     data = result;
     if (label() !== previousLabel) displayState();
     if (!desk.open) return;
+    const round = $('#paperRound');
+    round.hidden = !data.research?.rounds.length;
+    round.textContent = round.hidden ? '' : data.research.rounds.length;
+    if (!round.hidden) round.setAttribute('aria-label','已启动 ' + round.textContent + ' 轮');
     const remaining = data.remaining_usd.toLocaleString('en-US',{maximumFractionDigits:6});
     $('#paperStatus').textContent = '调用 ' + data.calls + ' / ' + data.limit + '　可用 $' + remaining;
     $('#paperPhase').textContent = phases[data.phase];
@@ -285,7 +477,8 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     if (!tab || success) {
       pinned = null;
       feedback = '';
-      draw(data.phase === 'running' ? 'live' : data.phase === 'decision' ? 'draft' : 'pi');
+      const runningTab = data.research?.enabled ? 'research' : 'live';
+      draw(data.phase === 'running' ? runningTab : data.phase === 'decision' ? 'draft' : 'pi');
     } else if (changed) {
       draw(tab,true);
     }
@@ -361,6 +554,7 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
   $('#closePaper').onclick = () => desk.close();
   desk.onclose = () => {
     clearTimeout(timer);
+    articles.clear();
     tab = pinned = null;
     feedback = '';
     entries.replaceChildren();

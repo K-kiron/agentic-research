@@ -4,8 +4,9 @@
 #paperDesk .modalTop {gap:.7em}
 #paperTitle {font-size:1.14em;white-space:nowrap}
 #paperStatus {margin-right:auto;color:#fff1ad}
-#paperTabs {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.64em;padding:.8em 1em .65em}
+#paperTabs {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.54em;padding:.8em 1em .65em}
 #paperTabs .tab {display:flex;align-items:center;justify-content:center;gap:.4em;min-height:2.7em;padding-inline:.1em}
+#paperRound {background:#056677;color:white;border:1px solid var(--ink);padding:.09em .35em;box-shadow:inset 0 1px #76dce9;border-radius:.25em;font-size:.8em}
 #paperTabs i,#paperEntries i {mix-blend-mode:multiply;flex-shrink:0}
 #paperBanner {display:flex;gap:.8em;align-items:center;justify-content:space-between;padding:.52em .8em;margin-inline:.36em;background:#d9f4fa;color:#084765;border-block:1px solid #79acc4;overflow-wrap:anywhere}
 #paperBanner.pending {background:#ffefbf;color:#71390b;border-color:#e1a543}
@@ -13,7 +14,7 @@
 #paperNow {font-size:.9em}
 #paperError,#paperEntries .paperWarn {padding:.52em .8em;color:#801c09;background:#ffdfd1;overflow-wrap:anywhere}
 #paperVersions,.paperRow {display:flex;flex-wrap:wrap;align-items:center;gap:.55em}
-#paperVersions {padding:.65em 1em .32em}
+#paperVersions {padding:.65em 1em .32em;overflow:auto;max-height:22dvh}
 #paperEntries {flex:1;margin:.22em .38em .48em;padding:.12em .75em 1em;overscroll-behavior:contain;overflow-wrap:anywhere;line-height:1.5}
 #paperEntries.paperReader {padding:.25em;overflow:hidden}
 #paperEntries iframe {display:block;width:100%;height:100%;border:2px solid #83a8b8;border-radius:.4em;background:white}
@@ -27,7 +28,21 @@
 #paperEntries [data-verdict=accept] {background:#dcf6be;border-color:#3d7319}
 #paperEntries [data-verdict=revise] {background:#ffea9a;border-color:#9c6100}
 #paperEntries [data-verdict=reject] {background:#ffdfd1;border-color:#a22c0f}
+#paperEntries .paperCompare {background:#e3f8fa;border-color:#097d89}
+#paperEntries .paperGap {margin:.48em .16em;font-size:.95em}
+.paperQuery,.paperMeter {display:flex;align-items:center;gap:.7em;justify-content:space-between}
+.paperQuery {padding:.35em .5em;margin:.35em 0;background:#edf4fd;border-left:3px solid #2b73a7}
+.paperQuery small {min-width:4em;text-align:right}
+.paperMeter {max-width:30em;margin:.42em 0;color:#125b71;font-size:.9em}
+.paperMeter progress {flex:1;min-width:0;height:1.15em;accent-color:var(--teal)}
+.paperFull {border-block:1px solid #bad2de;margin:.58em 0;padding:.1em 0 .58em}
+.paperText {font:500 1em/1.56 Georgia,serif;white-space:pre-wrap;overflow:auto;overscroll-behavior:contain;height:min(42dvh,26em);padding:.85em;background:#fff;border:2px solid #88adc3;border-radius:.35em}
+.paperText mark {background:#ffe593;color:var(--ink)}
+.paperText:focus-visible {outline:2px solid #b25600}
 .paperCrew {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13em),1fr));gap:.62em;margin:.6em 0}
+@media(min-width:990px) {
+  .paperCrew:has(>:nth-child(5)) {grid-template-columns:repeat(5,minmax(0,1fr))}
+}
 .paperCrew .entry {margin:0;padding:.55em .65em;background:linear-gradient(#eef9ff,#fffdf6)}
 .paperCrew h3 {display:flex;align-items:center;gap:.42em;margin-bottom:.38em}
 .paperCrew p {font-size:.9em}
@@ -41,16 +56,21 @@
 #paperEntries textarea:focus,#paperEntries input:focus {outline:2px solid #c6760b}
 .paperRow {margin:.7em 0 .3em}
 .paperRow .cmd {min-height:2.6em;text-decoration:none}
-@media(max-width:780px) {
+@media(max-width:920px) {
   #paperTabs {padding:.58em .6em .48em;gap:.36em}
-  #paperTabs .tab {flex-direction:column;gap:.18em;font-size:.92em}
+  #paperTabs .tab {gap:.18em;font-size:.92em}
+  #paperTabs i {display:none}
   .paperCrew {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:620px) {
+  #paperTabs {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #paperTabs i {display:inline-block}
 }
 @media(max-width:500px) {
   #paperDesk .modalTop {gap:.4em;padding:.68em}
   #paperTitle {font-size:1.05em}
   #paperStatus {font-size:.78em}
-  #paperTabs .tab {font-size:clamp(10px,2.9vw,13px);padding:.52em .1em}
+  #paperTabs .tab {font-size:clamp(12px,3.3vw,14px);padding:.52em .1em}
   #paperBanner {gap:.45em;padding:.42em .55em}
   #paperBanner b {display:block}
   #paperNext {font-size:.88em;min-height:3em}
@@ -63,6 +83,7 @@
 }
 @media(max-width:360px) {
   .paperCrew {grid-template-columns:1fr}
+  #paperTabs i {display:none}
 }
 @media(max-height:520px) {
   #paperTabs i {display:none}
@@ -70,4 +91,5 @@
   #paperTabs .tab {min-height:2.28em}
   #paperBanner {max-height:18dvh;overflow:auto;align-items:flex-start}
   #paperEntries fieldset .paperRow {position:static}
+  #paperVersions {max-height:14dvh}
 }
