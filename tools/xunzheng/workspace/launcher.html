@@ -80,6 +80,10 @@
       <label>你想研究什么？
         <textarea id="topic" rows="3" required maxlength="2000" placeholder="例如，大语言模型的机制可解释性"></textarea>
       </label>
+      <label>实验阶段模型调用上限（6～16 次）
+        <input id="agentCalls" type="number" min="6" max="16" step="1" value="6" required>
+        <small>隔离实验的设计、编程、自动修复、评审和分析共享此上限。调研与评审选题另计，均受项目金额限制。</small>
+      </label>
       <div class="sourceChoice" role="group" aria-label="起始资料">
         <button class="tab" id="discovery" aria-pressed="true">自主调研</button>
         <button class="tab" id="arxiv" aria-pressed="false">检索 arXiv 摘要</button>

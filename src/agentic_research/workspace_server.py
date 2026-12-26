@@ -49,6 +49,7 @@ def _assets(launcher=False):
         "team.js": root / "workspace/team.js",
         "team.css": root / "workspace/team.css",
         "experiments.js": root / "workspace/experiments.js",
+        "isolated.js": root / "workspace/isolated.js",
         "experiments.css": root / "workspace/experiments.css",
         "style.css": root / "style.css",
         "scene.js": root / "scene.js",

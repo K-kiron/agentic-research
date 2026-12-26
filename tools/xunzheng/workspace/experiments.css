@@ -6,9 +6,9 @@
 #panel .labOption:has(:checked) {border-color:#bd760f;background:#fff1be}
 #panel .labOption input {margin:.1em 0;flex:none;accent-color:#007180}
 #panel .labOption small {display:block;margin-top:.22em;font-weight:500;line-height:1.55}
-#analysisMode {display:block;width:100%;min-width:0;margin:.5em 0;padding:.6em;background:#fff4cb;
+#analysisMode,#experimentType {display:block;width:100%;min-width:0;margin:.5em 0;padding:.6em;background:#fff4cb;
   border:2px solid #956727;border-radius:.38em;color:var(--ink);font:inherit}
-#analysisMode + small {display:block;margin-bottom:.7em}
+#analysisMode + small,#experimentType + small {display:block;margin-bottom:.7em;line-height:1.55}
 #lab {
   width:min(94%,980px);height:min(88dvh,47em);padding:0;overflow:hidden;color:var(--ink);
   font-size:clamp(14px,min(1.28vw,2.14vh),19px);font-variant-numeric:tabular-nums
@@ -67,6 +67,17 @@
   background:repeating-linear-gradient(90deg,transparent 0 11px,#11355859 11px 13px),
     linear-gradient(#a0ffdf 20%,#22bdb0 21% 65%,#04887f 66%)
 }
+.runLimits {display:flex;gap:.4em;flex-wrap:wrap;margin-block:.65em}
+.runLimits span {
+  border:2px solid #3b7595;background:#d7f4fd;border-radius:.3em;padding:.24em .5em;
+  box-shadow:inset 1px 1px white,0 2px #bdddea;font-size:.9em
+}
+.runWarning {color:#92290d;border-left:.28em solid #bc4b19;padding:.35em .62em;background:#fff0df}
+.runMetrics {grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+.runMetrics .labBar {grid-template-columns:auto minmax(2em,1fr) minmax(4em,29%)}
+.runMetrics .labBar span {position:relative;overflow:hidden}
+.runMetrics .labBar span::after {content:'';position:absolute;inset-block:0;left:var(--zero);border-left:1px solid #184661}
+.labCode .inputCode {direction:ltr;unicode-bidi:plaintext;tab-size:4}
 @media(max-width:670px) {
   #overview:has(#experiment:not([hidden])) .pair button {font-size:.87em;white-space:normal}
   #lab .modalTop {gap:.4em;padding:.65em}

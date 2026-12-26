@@ -6,7 +6,8 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
   const desk = $('#lab'), entries = $('#labEntries'), decision = $('#labDecision');
   const tabs = [...$('#labTabs').children];
   const phases = {design:'设计实验', protocol:'核对方案', pilot:'本地试跑', review:'复核试跑',
-    lock:'锁定方案', final:'留出集验证', analysis:'分析正式结果', archive:'归档中', done:'实验结束', blocked:'需检查'};
+    lock:'锁定方案', final:'留出集验证', analysis:'分析正式结果', archive:'归档中', done:'实验结束', blocked:'需检查',
+    repair:'自动调试', revise:'迭代实验', runtime:'检查隔离环境'};
   const verdicts = {pilot:'仅用于调试', supported:'支持假设', not_supported:'不支持假设', inconclusive:'证据不足'};
   const percent = n => Number.isFinite(n) ? (n * 100).toFixed(1) + '%' : '—';
   const precise = n => Number.isFinite(n) ? Number((n * 100).toPrecision(5)) + '%' : '—';
@@ -14,6 +15,8 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
   const metric = n => Number.isFinite(n) ? String(Number(n.toPrecision(4))) : '—';
   const phase = lab => '第 ' + lab.iteration + ' 轮 · ' + (phases[lab.phase] || lab.phase);
   const latest = lab => lab.attempts?.at(-1);
+  const isolated = window.isolatedTools?.({el, button, section, source, select, verdicts});
+  const adapter = lab => lab.kind === 'isolated' ? isolated : sae;
   const methods = {full:'全步长主分析 · 半步长单列 · 逐格检查稳定性',
     joint:'两种步长合算 · 按方向整体检查稳定性'};
 
@@ -35,7 +38,9 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     state.lab.analysis?.finding || state.events.at(-1)?.message || state.lab.question;
   let tab, stamp, connection;
 
-  function option(group) {
+  function option(group, state) {
+    if (state.isolated_available === true && state.team) return isolated.option(group, state.experiment_available === true);
+    if (!state.discovery || state.experiment_available !== true) return null;
     const label = el('label', null, 'labOption');
     const input = el('input');
     input.type = 'checkbox';
@@ -44,7 +49,7 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     text.append(el('small','仅用于检验按 A/B 和提示长短分组后，探针预测误差能否降低至少 50%。确认选题后先设计方案，由 PI 批准试跑，再决定是否锁定验证。'));
     label.append(input, text);
     group.append(label);
-    return input;
+    return () => input.checked;
   }
 
   function focus(state, node) {
@@ -52,7 +57,7 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     const title = lab.result ? '正式验证 · ' + verdicts[lab.result.verdict] : phase(lab);
     node.querySelector('strong').textContent = '实验台 · ' + title;
     node.querySelector('span').textContent = progress(state);
-    node.querySelector('small').textContent = lab.result ? '误差降幅 ' + percent(lab.result.reduction) + '　查看结果与证据 ›' :
+    node.querySelector('small').textContent = lab.result ? adapter(lab).headline(lab) + '　查看结果与证据 ›' :
       '已试跑 ' + lab.attempts.length + ' 次　查看实验现场 ›';
   }
 
@@ -77,23 +82,25 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     if (lab.code || lab.plan) nav.append(button('核对方案与代码 ›', () => show(1), 'tool'));
     if (attempt) nav.append(button('试跑记录 · ' + lab.attempts.length + ' ›', () => show(2), 'tool'));
     box.append(nav);
-    if (deciding) {
-      if (lab.result) {
-        box.append(measurements(lab.result, true));
-        if (lab.analysis?.finding) box.append(el('p',lab.analysis.finding));
-        box.append(el('p','正式验证已锁定。请先核对诊断、证据和结论，不能再次使用留出集调参。','sub'));
-      } else if (attempt && attempt.iteration === lab.iteration) {
-        box.append(measurements(attempt.summary, false));
-        diagnostics(box, attempt.summary);
-        if (attempt.review?.next_step) box.append(el('p','建议 · ' + attempt.review.next_step));
-        box.append(el('p','试跑仅用于诊断，最多 3 轮。锁定后只在留出集上验证一次。','sub'));
-      } else if (lab.plan) {
-        box.append(el('p',lab.plan.hypothesis), el('p',parameters(lab.config),'sub'),
-          el('p','本机只运行受限实验指令，不能执行任意 Python 代码。','sub'));
-      }
-    }
+    if (deciding) adapter(lab).approval(box,lab,attempt);
     files(box, lab);
     parent.append(box);
+  }
+
+  function approval(box, lab, attempt) {
+    if (lab.result) {
+      box.append(measurements(lab.result, true));
+      if (lab.analysis?.finding) box.append(el('p',lab.analysis.finding));
+      box.append(el('p','正式验证已锁定。请先核对诊断、证据和结论，不能再次使用留出集调参。','sub'));
+    } else if (attempt && attempt.iteration === lab.iteration) {
+      box.append(measurements(attempt.summary, false));
+      diagnostics(box, attempt.summary);
+      if (attempt.review?.next_step) box.append(el('p','建议 · ' + attempt.review.next_step));
+      box.append(el('p','试跑仅用于诊断，最多 3 轮。锁定后只在留出集上验证一次。','sub'));
+    } else if (lab.plan) {
+      box.append(el('p',lab.plan.hypothesis), el('p',parameters(lab.config),'sub'),
+        el('p','本机只运行受限实验指令，不能执行任意 Python 代码。','sub'));
+    }
   }
 
   function parameters(config) {
@@ -102,11 +109,11 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
       ' 个激活标准差 · 自助抽样 ' + config.bootstrap + ' 次\n' + (methods[config.analysis_mode] || '分析方式待 PI 确认');
   }
 
-  function source(parent, run, expanded = false) {
+  function source(parent, run, expanded = false, title = '实验代码 · 第 ' + run.iteration + ' 轮') {
     if (!run.code) return;
     const code = el('details', null, 'labCode');
     code.open = expanded;
-    code.append(el('summary','实验代码 · 第 ' + run.iteration + ' 轮'), el('pre',run.code,'inputCode'));
+    code.append(el('summary',title), el('pre',run.code,'inputCode'));
     if (run.digest) code.append(el('p','SHA-256 · ' + run.digest, 'sub'));
     parent.append(code);
   }
@@ -120,8 +127,7 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     for (const [key, label] of Object.entries({hypothesis:'研究假设',method:'实验方法',controls:'对照',limits:'局限'})) {
       if (lab.plan[key]) box.append(el('h3',label), el('p',lab.plan[key]));
     }
-    if (lab.config) box.append(el('h3','运行配置'), el('p',parameters(lab.config)));
-    box.append(el('p','实验员编写斜率与中心差分函数。本机只解释通过校验的算术表达式，不能执行任意 Python。','sub'));
+    adapter(lab).settings(box,lab);
     source(box, lab, true);
     return box;
   }
@@ -205,11 +211,13 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
   }
 
   function result(lab) {
-    if (!lab.result) return section('尚无正式结果','PI 锁定方案后，在留出集上验证四个特征方向。试跑数据不会作为正式结论。');
+    if (!lab.result) {
+      const box = adapter(lab).pending(lab);
+      files(box,lab);
+      return box;
+    }
     const box = section('留出集 · 一次性验证', lab.question);
-    box.append(el('p',lab.model + ' · ' + parameters(lab.config), 'sub'));
-    box.append(measurements(lab.result, true));
-    diagnostics(box, lab.result);
+    adapter(lab).resultDetails(box,lab);
     if (lab.analysis) {
       for (const [key, label] of Object.entries({finding:'研究发现', limitations:'局限', next_step:'后续建议'})) {
         if (lab.analysis[key]) box.append(el('h3',label),el('p',lab.analysis[key]));
@@ -223,8 +231,20 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     const lab = state.lab, attempt = latest(lab);
     const board = el('div');
     const title = section((state.selected || '选题') + ' · ' + lab.model, lab.question);
-    if (lab.config) title.append(el('p',parameters(lab.config),'sub'));
     board.append(title);
+    adapter(lab).current(board,title,lab,attempt);
+    const log = section('项目动态 · 最近 8 条');
+    for (const event of state.events.slice(-8).reverse()) {
+      const row = el('div', null, 'labEvent');
+      row.append(el('time',clock(event.at)), el('span',event.message));
+      log.append(row);
+    }
+    board.append(log);
+    return board;
+  }
+
+  function current(board,title,lab,attempt) {
+    if (lab.config) title.append(el('p',parameters(lab.config),'sub'));
     if (lab.result) {
       const box = section('正式验证 · 留出集');
       box.append(measurements(lab.result, true),button('核对结果与证据 ›', () => select(3),'tool'));
@@ -239,22 +259,30 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
       box.append(button('查看实验代码与对照 ›', () => select(1),'tool'));
       board.append(box);
     }
-    const log = section('项目动态 · 最近 8 条');
-    for (const event of state.events.slice(-8).reverse()) {
-      const row = el('div', null, 'labEvent');
-      row.append(el('time',clock(event.at)), el('span',event.message));
-      log.append(row);
-    }
-    board.append(log);
-    return board;
   }
+
+  const sae = {
+    approval, current, attempts,
+    headline:lab => '误差降幅 ' + percent(lab.result.reduction),
+    status:lab => '已试跑 ' + lab.attempts.length + '/3',
+    pending:() => section('尚无正式结果','PI 锁定方案后，在留出集上验证四个特征方向。试跑数据不会作为正式结论。'),
+    settings(box,lab) {
+      if (lab.config) box.append(el('h3','运行配置'), el('p',parameters(lab.config)));
+      box.append(el('p','实验员编写斜率与中心差分函数。本机只解释通过校验的算术表达式，不能执行任意 Python。','sub'));
+    },
+    resultDetails(box,lab) {
+      box.append(el('p',lab.model + ' · ' + parameters(lab.config), 'sub'));
+      box.append(measurements(lab.result, true));
+      diagnostics(box, lab.result);
+    }
+  };
 
   function update(state, signal) {
     connection = signal;
     if (!desk.open) return;
     if (!state.lab) return desk.close();
     const {lab} = state;
-    $('#labStatus').textContent = signal + ' · 已试跑 ' + lab.attempts.length + '/3';
+    $('#labStatus').textContent = signal + ' · ' + adapter(lab).status(lab);
     $('#labPhase').textContent = phase(lab);
     const meter = $('#labProgress'), now = $('#labNow');
     meter.hidden = !lab.progress?.total || !['pilot','final'].includes(lab.phase);
@@ -270,12 +298,12 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     decision.textContent = editing() ? '返回 PI 草稿 ›' : '处理 PI 决策 ›';
     $('#labBanner').classList.toggle('pending', !!state.decision);
     // Running progress does not disturb inspection of code, earlier pilots or evidence.
-    const next = JSON.stringify([tab, [state.seq, [lab.plan,lab.config,lab.code,lab.iteration,lab.digest],
-      lab.attempts, [lab.result,lab.analysis,lab.files]][tab]]);
+    const next = JSON.stringify([tab, [state.seq, [lab.plan,lab.config,lab.code,lab.iteration,lab.digest,lab.runtime],
+      lab.attempts, [lab.result,lab.analysis,lab.files,lab.final_run,lab.reason]][tab]]);
     if (stamp === next) return;
     const top = entries.scrollTop;
     const opened = new Map([...entries.querySelectorAll('.labCode')].map(d => [d.firstChild.textContent,d.open]));
-    entries.replaceChildren([() => live(state), protocol, attempts, result][tab](lab));
+    entries.replaceChildren([() => live(state), protocol, adapter(lab).attempts, result][tab](lab));
     for (const d of entries.querySelectorAll('.labCode')) d.open = opened.get(d.firstChild.textContent) ?? d.open;
     entries.scrollTop = top;
     stamp = next;

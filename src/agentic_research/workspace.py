@@ -141,9 +141,9 @@ class Project:
             self.budget.recover()
 
     def enrich(self, state):
-        if "discovery" in state and "lab" not in state:
-            from .lab_protocol import available
-            state = dict(state, experiment_available=available())
+        if "team" in state and not state["demo"] and "lab" not in state:
+            from .workspace_lab import options
+            state = dict(state, **options(state))
         if self.graphical:
             state = dict(state, graphical=True)
             if (state.get("decision") or {}).get("kind") == "execution":
@@ -195,8 +195,8 @@ class Project:
         driver = self.router.judge(judge) if judge else self.router
         label = LABELS[role] + (f" {judge}/3" if judge else "")
         if payload.get("experiment_task"):
-            label = {"design": "设计分层干预实验", "implement": "编写探针与中心差分代码",
-                     "review": "复核开发集诊断", "synthesis": "解释锁定的留出结果"}[role]
+            label = {"design": "设计实验与对照", "implement": "编写实验代码",
+                     "review": "复核开发集结果", "synthesis": "解释锁定的留出结果"}[role]
         fields = dict(role=role)
         if self.team_mode:
             state = self.store.snapshot()
@@ -339,8 +339,8 @@ class Project:
                     status="waiting", work="team", role="PI", decision=setup_decision(f"{exc}。")))
                 return
         if state["work"] == "lab":
-            from .workspace_lab import Lab
-            Lab(self, state).advance()
+            from .workspace_lab import advance
+            advance(self, state)
         elif state["work"] == "plan":
             self._plan()
         elif state["work"] == "execute":
@@ -363,7 +363,7 @@ class Project:
                 print(f"Workspace blocked: {error}", file=sys.stderr)
                 patch = dict(status="blocked", role="", active_member=None, decision=None)
                 if lab := self.store.snapshot().get("lab"):
-                    patch["lab"] = dict(lab, phase="blocked", reason="请检查本地记录、预算和权重。未自动重试。")
+                    patch["lab"] = dict(lab, phase="blocked", reason="请检查本地记录、预算和执行环境。未自动重试。")
                 self.store.publish("research.blocked", "研究已暂停，请在本机终端检查错误和证据。", patch=patch)
 
 

@@ -309,13 +309,13 @@
   $('create').onclick = async () => {
     if (!validBudget()) return;
     const ids = {discovery:[], arxiv:['query','limit'], local:['sourceTitle','sourceUrl','sourceText']};
-    for (const id of ['topic', ...ids[mode]]) {
+    for (const id of ['topic', 'agentCalls', ...ids[mode]]) {
       const field = $(id);
       field.setCustomValidity(field.required && !field.value.trim() ? '请填写此项。' : '');
       if (!field.reportValidity()) return;
     }
     const topic = $('topic').value.trim();
-    const project = {action:'create',profiles,topic,...funding()};
+    const project = {action:'create',profiles,topic,agent_calls:$('agentCalls').valueAsNumber,...funding()};
     if (mode === 'discovery') {
       await submit({...project,discovery:true},'正在保存研究方向并创建团队…');
       return;
