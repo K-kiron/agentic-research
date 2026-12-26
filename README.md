@@ -109,6 +109,14 @@ to start with a direction alone. Watch the team refine searches, read accessible
 papers, follow references and identify missing evidence. Inspect each quotation
 in its retained context before deciding which question deserves an experiment.
 
+For a paired study with scientific Python packages, public data or a local
+language model, choose [**实证实验 · 数据与 GPU**](docs/workspace.md#configured-experiments).
+The team proposes resources from a pinned catalog and explains its choice
+of statistical test. The PI approves resource preparation and the actual
+program separately. This optional route uses a non-root Ubuntu worker with
+Bubblewrap. CPU execution targets Ubuntu 22.04 on x86-64. CUDA requires
+a compatible NVIDIA GPU in WSL2.
+
 For a self-contained simulation or algorithm comparison, choose
 [**通用隔离实验 · Docker**](docs/workspace.md#isolated-python-experiments)
 at question selection. Review the team's complete Python program, watch
@@ -312,14 +320,15 @@ a subprocess. Remove it explicitly when intending to continue a stopped search.
 | Serial study stages, bounded campaigns and concurrent taste ballots | Parallel campaign workers and multi-file candidate editing |
 | Question, gap, hypothesis, design, and synthesis contracts | Automatic proof of novelty, feasibility, or scientific validity |
 | Local sources, arXiv discovery, body text and exact quote checks | Comprehensive literature coverage or independent citation verification |
-| Self-contained Python evaluators and explicit seed lists | External dataset/dependency snapshots and GPU scheduling |
+| Paired tests, pinned packages, two public datasets and optional local CUDA in Xunzheng | Arbitrary package and dataset URLs or GPU cluster scheduling |
 | Call and evaluation limits, timeouts, optional project ledger with model reservations | A provider-side cost guarantee or a cap on unmetered external tools |
-| Hash checks, sealed evaluation and optional offline Docker runs in Xunzheng | Hostile-code protection or isolation for all workflows |
+| Hash checks, sealed evaluation and offline Docker or Bubblewrap runs in Xunzheng | Hostile-code protection or isolation for all workflows |
 | HTML reports and an evidence-linked Markdown draft | Submission-ready papers or research-quality guarantees |
 | [Xunzheng](#visualization) live project events and first-trial replay | Remote Docker workers or live shell access |
 
-**Run trusted, cooperative code only.** The Docker option isolates the experiment
-program. External agent commands and conventional campaign evaluators run with the
+**Run trusted, cooperative code only.** The Docker and Bubblewrap options
+isolate experiment programs. A CUDA program can access the local GPU.
+External agent commands and conventional campaign evaluators run with the
 host account's permissions. Project files remain on the same machine.
 
 Disjoint seeds do not prove disjoint datasets. Hashes detect changes while the local

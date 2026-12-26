@@ -6,6 +6,7 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
   const desk = $('#lab'), entries = $('#labEntries'), decision = $('#labDecision');
   const tabs = [...$('#labTabs').children];
   const phases = {design:'设计实验', protocol:'核对方案', pilot:'本地试跑', review:'复核试跑',
+    environment:'选择运行环境', resources:'核对实验资源', provision:'准备实验环境',
     lock:'锁定方案', final:'留出集验证', analysis:'分析正式结果', archive:'归档中', done:'实验结束', blocked:'需检查',
     repair:'自动调试', revise:'迭代实验', runtime:'检查隔离环境'};
   const verdicts = {pilot:'仅用于调试', supported:'支持假设', not_supported:'不支持假设', inconclusive:'证据不足'};
@@ -13,10 +14,11 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
   const precise = n => Number.isFinite(n) ? Number((n * 100).toPrecision(5)) + '%' : '—';
   const cellName = name => name.replace('short','短').replace('long','长');
   const metric = n => Number.isFinite(n) ? String(Number(n.toPrecision(4))) : '—';
-  const phase = lab => '第 ' + lab.iteration + ' 轮 · ' + (phases[lab.phase] || lab.phase);
+  const phase = lab => ['environment','resources','provision'].includes(lab.phase)
+    ? phases[lab.phase] : '第 ' + lab.iteration + ' 轮 · ' + (phases[lab.phase] || lab.phase);
   const latest = lab => lab.attempts?.at(-1);
   const isolated = window.isolatedTools?.({el, button, section, source, select, verdicts});
-  const adapter = lab => lab.kind === 'isolated' ? isolated : sae;
+  const adapter = lab => ['isolated','configured'].includes(lab.kind) ? isolated : sae;
   const methods = {full:'全步长主分析 · 半步长单列 · 逐格检查稳定性',
     joint:'两种步长合算 · 按方向整体检查稳定性'};
 
@@ -34,6 +36,7 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     return select;
   }
   const progress = state => state.decision?.title || state.lab.reason ||
+    (state.lab.phase === 'provision' && state.lab.preparation) ||
     (['pilot','final'].includes(state.lab.phase) && state.lab.progress?.message) ||
     state.lab.analysis?.finding || state.events.at(-1)?.message || state.lab.question;
   let tab, stamp, connection;
@@ -80,6 +83,7 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     const nav = el('div', null, 'labFiles');
     nav.append(button('查看实验台 ›', () => show(), 'tool'));
     if (lab.code || lab.plan) nav.append(button('核对方案与代码 ›', () => show(1), 'tool'));
+    else if (lab.resources) nav.append(button('核对实验资源 ›', () => show(1), 'tool'));
     if (attempt) nav.append(button('试跑记录 · ' + lab.attempts.length + ' ›', () => show(2), 'tool'));
     box.append(nav);
     if (deciding) adapter(lab).approval(box,lab,attempt);
@@ -121,7 +125,8 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
   function protocol(lab) {
     const box = section(lab.model, lab.question);
     if (!lab.plan) {
-      box.append(el('p','等待研究员提交假设、方法与对照。','sub'));
+      if (lab.kind === 'configured') isolated.resources(box,lab);
+      else box.append(el('p','等待研究员提交假设、方法与对照。','sub'));
       return box;
     }
     for (const [key, label] of Object.entries({hypothesis:'研究假设',method:'实验方法',controls:'对照',limits:'局限'})) {
@@ -298,7 +303,8 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     decision.textContent = editing() ? '返回 PI 草稿 ›' : '处理 PI 决策 ›';
     $('#labBanner').classList.toggle('pending', !!state.decision);
     // Running progress does not disturb inspection of code, earlier pilots or evidence.
-    const next = JSON.stringify([tab, [state.seq, [lab.plan,lab.config,lab.code,lab.iteration,lab.digest,lab.runtime],
+    const next = JSON.stringify([tab, [state.seq, [lab.plan,lab.config,lab.code,lab.iteration,lab.digest,lab.runtime,
+      lab.resources,lab.environment,lab.preparation,lab.resources && !lab.plan && lab.phase],
       lab.attempts, [lab.result,lab.analysis,lab.files,lab.final_run,lab.reason]][tab]]);
     if (stamp === next) return;
     const top = entries.scrollTop;

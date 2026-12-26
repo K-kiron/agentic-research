@@ -1,29 +1,41 @@
 'use strict';
-// Only this view knows about container runs and generic paired measurements.
+// Only this view knows about isolated runs and generic paired measurements.
 // The workspace owns navigation, the PI draft and the committed event stream.
 window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
   const number = value => Number.isFinite(value) ? String(Number(value.toPrecision(6))) : '—';
   const value = (n,plan) => number(n) + (plan.unit ? ' ' + plan.unit : '');
-  const target = plan => (plan.threshold === 0 ? '> ' : '≥ ') + plan.threshold + ' ' + plan.unit;
-  const headline = lab => '改善量 ' + value(lab.result.effect,lab.plan);
+  const methods = {
+    paired_bootstrap:'配对自助法',paired_t:'配对 t 检验',sign:'精确符号检验',mcnemar:'精确 McNemar 检验'
+  };
+  const test = plan => plan.analysis?.test || 'paired_bootstrap';
+  const byWins = plan => ['mcnemar','sign'].includes(test(plan));
+  const direction = plan => plan.direction === 'lower' ? '越低越好' : '越高越好';
+  const target = plan => byWins(plan) ? '非平局中的候选胜率 > 50%' :
+    '目标改善量 ' + (test(plan) === 'paired_t' || plan.threshold === 0 ? '> ' : '≥ ') + plan.threshold + ' ' + plan.unit;
+  const wins = s => '候选 ' + s.wins + ' 胜 · ' + s.losses + ' 负 · ' + s.ties + ' 平';
+  const headline = lab => byWins(lab.plan) ? wins(lab.result) : '改善量 ' + value(lab.result.effect,lab.plan);
   const status = lab => '试跑 ' + lab.attempts.length + ' 次';
   const label = run => '第 ' + run.iteration + ' 轮 · ' +
     (run.repair ? '自动修复 ' + run.repair : '首次运行');
   const warning = message => el('p',message,'runWarning');
   const limits = '批准一轮试跑，即允许实验员在同一方案下自动修复最多 2 次。锁定后只在留出集运行一次，不能自动修复或重跑。';
   const sampling = '系统随机分配两组互不重叠的种子。试跑复用开发集，留出集在锁定后才交给程序。若方案指定了固定种子，请在首次试跑前退回修改。';
+  const split = lab => lab.environment?.dataset ?
+    '每个种子对应一条记录。开发集与留出集的记录互不重叠，试跑只使用开发集。请核实记录能否视为独立样本。' : sampling;
 
   function option(group, saeAvailable) {
     const field = el('label','实验方式');
     const menu = el('select');
     menu.id = 'experimentType';
-    menu.append(new Option('常规研究流程',''),new Option('通用隔离实验 · Docker','isolated'));
+    menu.append(new Option('常规研究流程',''),new Option('通用隔离实验 · Docker','isolated'),
+      new Option('实证实验 · 数据与 GPU','configured'));
     if (saeAvailable) menu.append(new Option('首字母实验 · GPT-2 Small + SAE','sae'));
     const note = el('small');
     note.setAttribute('aria-live','polite');
     const descriptions = {
       '':'沿用原有的规划和实验审批流程。',
       isolated:'实验员编写完整 Python 程序，PI 核对方案与代码后在禁网容器中试跑。' + limits,
+      configured:'团队按问题选择依赖、数据、模型、设备与统计方法。先批准准备资源，再核对方案和程序。需在 Linux 或 WSL 使用 Bubblewrap 隔离试跑。',
       sae:'仅用于首字母任务，检验按 A/B 与提示长短分组后，探针预测误差能否降低至少 50%。'
     };
     menu.onchange = () => { note.textContent = descriptions[menu.value]; };
@@ -34,45 +46,120 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
   }
 
   function criterion(plan) {
-    const direction = plan.direction === 'lower' ? '越低越好' : '越高越好';
-    return plan.metric + ' · ' + direction + ' · 目标改善量 ' + target(plan) +
-      ' · 每个数据集 ' + plan.samples + ' 对观测';
+    return [plan.metric,direction(plan),methods[test(plan)],target(plan),'每组 ' + plan.samples + ' 对观测'].join(' · ');
   }
 
-  function environment(box, runtime) {
-    if (!runtime) return;
-    const cfg = runtime.limits;
-    box.append(el('h3','Docker · ' + runtime.image),
-      el('p','禁网 · 只读根文件系统 · 非特权用户 · 无主机目录挂载','sub'));
-    if (cfg) {
-      const tags = el('div',null,'runLimits');
-      for (const text of [cfg.cpus + ' CPU',cfg.memory_mb + ' MB 内存',cfg.tmpfs_mb + ' MB 临时空间',
-                          cfg.pids + ' 个进程',cfg.timeout_seconds + ' 秒上限']) {
-        tags.append(el('span',text));
-      }
-      box.append(tags);
+  function rule(plan) {
+    if (byWins(plan)) return '仅对非平局做双侧精确检验。p ≤ 0.05 且胜多于负才支持假设，显著反向则不支持。均值差仅供描述。';
+    if (test(plan) === 'paired_t') return '对配对均值差与预设阈值做双侧检验。p ≤ 0.05 且改善量超过阈值才支持假设，显著反向则不支持。';
+    return '留出集改善量的 95% 配对自助法区间下界达标才支持假设。若上界仍未达标，则不支持。其余情况为证据不足。';
+  }
+
+  function analysis(box,plan) {
+    if (plan.analysis) {
+      box.append(el('h3',methods[test(plan)]),el('p','配对单位 · ' + plan.analysis.unit),
+        el('p',plan.analysis.rationale));
     }
-    if (runtime.image_id) box.append(el('p','镜像 ID · ' + runtime.image_id,'sub'));
+    box.append(el('p',rule(plan),'sub'));
+  }
+
+  function badges(box, labels) {
+    const tags = el('div',null,'runLimits');
+    for (const text of labels) tags.append(el('span',text));
+    box.append(tags);
+  }
+
+  function capacity(box,cfg) {
+    if (cfg) badges(box,[cfg.cpus + ' CPU',cfg.memory_mb + ' MB 内存',cfg.tmpfs_mb + ' MB 临时空间',
+      cfg.pids + ' 个进程',cfg.timeout_seconds + ' 秒上限']);
+  }
+
+  function sourceCard(heading, item) {
+    const box = el('div',null,'runOrigin');
+    box.append(el('strong',heading + ' · ' + item.title),el('p',item.license,'sub'));
+    if (item.unit) box.append(el('p','数据单位 · ' + item.unit,'sub'));
+    if (URL.canParse(item.source)) {
+      const url = new URL(item.source);
+      if (url.protocol === 'https:' && !url.username && !url.password) {
+        const link = el('a',url.hostname + ' ↗','chip');
+        link.setAttribute('aria-label','查看' + heading + '来源 · ' + item.title);
+        link.href = url.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        box.append(link);
+      }
+    }
+    const details = el('details',null,'labCode');
+    details.append(el('summary',heading + '说明、版本与校验值'));
+    if (item.description) details.append(el('p',item.description));
+    details.append(el('p','版本 · ' + item.revision,'sub'));
+    for (const file of item.files) {
+      details.append(el('b',file.name + ' · ' + file.bytes.toLocaleString() + ' 字节'),
+        el('p','SHA-256 · ' + file.sha256,'sub'));
+    }
+    box.append(details);
+    return box;
+  }
+
+  function resources(box,lab) {
+    const {environment:env,resources:spec} = lab;
+    if (!env || !spec) {
+      box.append(el('p',lab.reason || '团队正在根据问题选择运行环境和数据。','sub'));
+      return;
+    }
+    const device = env.device === 'cuda' ? 'GPU · CUDA' : 'CPU';
+    box.append(el('h3',device + ' · 预计下载 ' + number(spec.download_mb) + '\u00a0MB'),
+      el('p',env.rationale));
+    if (lab.preparation) {
+      const note = el('p',lab.preparation,'runProgress');
+      note.setAttribute('role','status');
+      box.append(note);
+    }
+    if (spec.packages.length) badges(box,spec.packages);
+    const origins = el('div',null,'runOrigins');
+    if (spec.dataset) origins.append(sourceCard('数据集',spec.dataset));
+    if (spec.model) origins.append(sourceCard('模型',spec.model));
+    if (origins.childElementCount) box.append(origins);
+    if (env.device === 'cuda') box.append(warning('此环境可访问本机 GPU，显存未单独限额。'));
+    if (lab.phase === 'resources') box.append(el('p','批准后将下载资源并在专用缓存中安装依赖。请核对来源、许可和资源占用。','sub'));
+    if (!lab.plan) environment(box,lab);
+  }
+
+  function environment(box, lab) {
+    const runtime = lab.runtime;
+    const configured = lab.kind === 'configured';
+    if (configured) {
+      box.append(el('h3',runtime?.image || 'Linux 或 WSL · Bubblewrap'),
+        el('p','程序运行时禁网，使用非特权用户。运行环境、依赖和模型只读，临时目录独立可写。','sub'));
+      if (runtime?.gpu) box.append(el('p','已检测 GPU · ' + runtime.gpu));
+    } else if (runtime) {
+      box.append(el('h3','Docker · ' + runtime.image),
+        el('p','禁网 · 只读根文件系统 · 非特权用户 · 无主机目录挂载','sub'));
+    }
+    capacity(box,runtime?.limits || lab.resources?.limits);
+    if (runtime?.image_id) box.append(el('p',(configured ? '环境摘要 · ' : '镜像 ID · ') + runtime.image_id,'sub'));
   }
 
   function settings(box,lab) {
-    box.append(el('h3','预设判据'),el('p',criterion(lab.plan)),
-      el('p',sampling,'sub'),
-      el('p','留出集改善量的 95% 配对自助法区间下界达标才支持假设。若上界仍未达标，则不支持。其余情况为证据不足。','sub'));
+    box.append(el('h3','预设判据'),el('p',criterion(lab.plan)),el('p',split(lab),'sub'));
+    analysis(box,lab.plan);
     if (Object.keys(lab.plan.parameters || {}).length) {
       box.append(el('h3','输入参数'),el('pre',JSON.stringify(lab.plan.parameters,null,2),'inputCode'));
     }
-    environment(box,lab.runtime);
+    if (lab.resources) resources(box,lab);
+    environment(box,lab);
     box.append(el('p',limits,'sub'));
   }
 
   function comparison(plan, summary, final) {
     const box = el('div',null,'labMetrics runMetrics');
+    const exact = byWins(plan);
     box.append(el('strong',final ? verdicts[summary.verdict] : '开发集 · 仅供调试'),
-      el('span','改善量 ' + value(summary.effect,plan),'labValue'));
+      el('span',exact ? wins(summary) : '改善量 ' + value(summary.effect,plan),'labValue'));
     const lower = plan.direction === 'lower';
-    box.append(el('p',plan.metric + (lower ? '越低越好' : '越高越好') + ' · ' + summary.n + ' 对观测 · 改善量 = ' +
-      (lower ? '基线 − 候选' : '候选 − 基线'),'sub'));
+    box.append(el('p',[plan.metric,direction(plan),summary.n + ' 对观测',methods[test(plan)]].join(' · '),'sub'),
+      el('p',(exact ? '描述性均值差' : '改善量') + ' = ' + (lower ? '基线 − 候选' : '候选 − 基线') +
+        (exact ? ' = ' + value(summary.effect,plan) : ''),'sub'));
     // Draw both means from the same zero, including negative-valued metrics.
     const low = Math.min(0,summary.baseline,summary.candidate);
     const high = Math.max(0,summary.baseline,summary.candidate);
@@ -90,15 +177,28 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
     }
     if (summary.ci?.length === 2) {
       // Keep endpoints precise when they lie just above or below the registered threshold.
-      box.append(el('p','改善量的 95% 配对自助法区间 · ' + summary.ci.join(' 至 ') + ' ' + plan.unit));
+      box.append(el('p','改善量的 95% ' + (test(plan) === 'paired_t' ? '配对 t ' : '配对自助法') +
+        '区间 · ' + summary.ci.join(' 至 ') + ' ' + plan.unit));
     }
-    box.append(el('p','预设目标 ' + target(plan) +
-      (final ? '。区间下界达标才支持假设。' : '。试跑结果不能作为正式结论。'),'sub'));
+    if (final && exact && Number.isFinite(summary.win_rate)) {
+      box.append(el('p','非平局 ' + summary.effective_n + ' 对 · 候选胜率 ' + number(summary.win_rate*100) + '%'));
+      box.append(el('p','胜率的 95% 精确区间 · ' + summary.win_ci.map(n => number(n*100) + '%').join(' 至 ')));
+    }
+    if (final && Number.isFinite(summary.p_value)) box.append(el('p','双侧 p = ' + summary.p_value +
+      ' · 显著性水平 ' + summary.alpha));
+    if (summary.reason === 'all_ties') box.append(warning('全部配对持平，无法估计非平局胜率。'));
+    if (summary.reason === 'zero_variance') box.append(warning('配对差值的方差为零，无法做 t 检验。'));
+    box.append(el('p',target(plan) + '。' + (final ? rule(plan) : '试跑结果不能作为正式结论。'),'sub'));
     return box;
   }
 
   function output(box,run,title) {
     if (run.error) box.append(warning(run.error));
+    if (run.gpu) {
+      const peak = Number.isFinite(run.peak_bytes) ? ' · PyTorch 峰值显存分配 ' +
+        number(run.peak_bytes / 2**20) + ' MiB' : '';
+      box.append(el('p','本次设备 · ' + run.gpu + peak,'sub'));
+    }
     if (Number.isFinite(run.elapsed_ms)) {
       box.append(el('p','本次耗时 ' + number(run.elapsed_ms) + ' ms' +
         (Number.isInteger(run.exit_code) ? ' · 退出码 ' + run.exit_code : ''),'sub'));
@@ -148,14 +248,19 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
       output(box,lab.final_run,'留出集');
     } else if (lab.plan) {
       box.append(el('p',lab.plan.hypothesis),el('p',criterion(lab.plan),'sub'));
-      if (!lab.attempts.length) box.append(el('p',sampling,'sub'));
+      if (!lab.attempts.length) {
+        box.append(el('p',split(lab),'sub'));
+        if (lab.plan.analysis) analysis(box,lab.plan);
+      }
       if (attempt?.iteration === lab.iteration) {
         if (attempt.summary) box.append(comparison(lab.plan,attempt.summary,false));
         if (attempt.error) box.append(warning(attempt.error));
         if (attempt.review?.next_step) box.append(el('p','建议 · ' + attempt.review.next_step));
       }
-      environment(box,lab.runtime);
+      environment(box,lab);
       box.append(el('p',limits,'sub'));
+    } else if (lab.resources) {
+      resources(box,lab);
     }
   }
 
@@ -179,8 +284,12 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
       const box = section('待检验假设',lab.plan.hypothesis);
       box.append(button('核对方案、代码与隔离环境 ›', () => select(1),'tool'));
       board.append(box);
+    } else if (lab.kind === 'configured' && (lab.resources || !lab.reason)) {
+      const box = section('运行环境与数据');
+      resources(box,lab);
+      board.append(box);
     }
   }
 
-  return {option, headline, status, approval, settings, current, attempts, pending, resultDetails};
+  return {option, headline, status, approval, settings, current, attempts, pending, resultDetails, resources};
 };

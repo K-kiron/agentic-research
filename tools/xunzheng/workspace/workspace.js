@@ -9,7 +9,7 @@
   const verbs = {select:'确认选题', supplement:'补充证据', revise:'修改题目', execute:'批准实验',
     increase:'增加预算', stop:'停止研究', pause:'暂停研究', resume:'继续研究',
     save_team:'保存团队', launch:'启动研究', reconfigure:'重新组队', retry_search:'继续检索',
-    pilot:'批准试跑', iterate:'迭代实验', redesign:'重新设计', retry:'重新检查环境',
+    provision:'批准准备环境', pilot:'批准试跑', iterate:'迭代实验', redesign:'重新设计', retry:'重新检查环境',
     seal:'锁定方案并验证', analyze:'重新分析', finish:'归档实验'};
   const crew = [
     ['撰写员', '拟题与写作', ['agenda', 'proposal', 'synthesis']],
@@ -664,7 +664,7 @@
     for (const row of [...(state.history || [])].reverse()) {
       const action = state.demo && row.action === 'revise' ? '提出改题' : verbs[row.action] || row.action;
       const title = ['V'+row.revision, row.team_version && '团队 T'+row.team_version, action, row.selected,
-        row.experiment && (row.experiment === 'isolated' ? '通用隔离实验' : '首字母实验')].filter(Boolean);
+        row.experiment && ({isolated:'通用隔离实验',configured:'实证实验'}[row.experiment] || '首字母实验')].filter(Boolean);
       const notes = [...new Set([row.previous && '原题 · ' + row.previous,row.question,row.reason,row.amount && usd(row.amount)])].filter(Boolean);
       const entry = section(title.join(' · '), notes.join('\n'));
       if (row.cards?.length) teams.archive(entry,row);
@@ -780,7 +780,7 @@
     const group = el('fieldset'), bar = el('div', null, 'actions');
     group.append(el('legend','提交决定'));
     const experiment = decision.kind === 'review' ? lab.option(group, view()) : null;
-    const analysisMode = view().lab?.kind !== 'isolated' && decision.actions.some(a => a.id === 'pilot')
+    const analysisMode = view().lab?.config && decision.actions.some(a => a.id === 'pilot')
       ? lab.analysisChoice(group, view().lab.config) : null;
     const label = el('label',decision.kind === 'review' ? 'PI 意见（改题时请在此填写新问题）' :
       decision.actions.some(a => a.id === 'redesign') ? 'PI 意见（退回时请填写修改意见）' : 'PI 意见（选填）');
@@ -830,13 +830,17 @@
         if (!confirm('确认增加 ' + usd(Math.round(cmd.amount * 1e6)) + ' 的预算？')) return;
       }
       if (action === 'stop' && !confirm('确认停止本项目的研究？已产生的费用和已有证据将保留。')) return;
+      if (action === 'provision') {
+        const access = view().lab.environment.device === 'cuda' ? '允许访问本机 GPU，显存未单独限额。' : '';
+        if (!confirm('确认按清单下载资源、安装依赖并检查本机设备？' + access + '实验代码仍需单独批准后才能试跑。')) return;
+      }
       if (action === 'execute' && !confirm('批准本次实验设计并执行本地程序？')) return;
       if (action === 'seal' && !confirm('锁定当前方案，使用留出集进行一次正式验证？锁定后不能再调参或重跑。')) return;
       submit(cmd);
     }
     for (const action of decision.actions) {
       const cls = action.id === 'stop' ? 'stop' :
-        ['select','execute','increase','pilot','seal','finish'].includes(action.id) ? 'cmd gold' : 'cmd';
+        ['select','execute','increase','provision','pilot','seal','finish'].includes(action.id) ? 'cmd gold' : 'cmd';
       const item = button(action.label, () => act(action.id), cls);
       if (action.id === 'reconfigure') item.id = 'reconfigureTeam';
       bar.append(item);
@@ -862,7 +866,7 @@
       if (response.ok && result.ok) {
         if (command.decision_id && command.decision_id === activeDecision) {
           panel.close();
-          showLab = command.experiment || ['pilot','iterate','redesign','retry','seal','analyze','finish'].includes(command.action);
+          showLab = command.experiment || ['provision','pilot','iterate','redesign','retry','seal','analyze','finish'].includes(command.action);
         }
       } else {
         if (!panel.open) open('指令未生效');

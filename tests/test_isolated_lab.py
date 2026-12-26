@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 
+from agentic_research import experiment_environment as env
 from agentic_research import isolated_runner, lab_protocol
 from agentic_research.launcher import SetupError, _brief
 from agentic_research.llm import ChatDriver
@@ -38,7 +39,8 @@ def advance(project):
 
 
 @pytest.fixture
-def lab(tmp_path, monkeypatch):
+def lab(tmp_path, monkeypatch, request):
+    kind = getattr(request, "param", "isolated")
     log = dict(calls=[], runs=[], image="local", sources=[], outcomes=[])
 
     def inspect():
@@ -65,10 +67,16 @@ def lab(tmp_path, monkeypatch):
         driver.usage.update(requests=1, prompt_tokens=100, completion_tokens=20, reported_requests=1)
         log["calls"].append(data)
         if role == "design":
+            if data["experiment_task"].startswith("environment-"):
+                assert "iris" in data["catalog"]["datasets"]
+                return dict(packages=["numpy"], model=None, dataset="iris", device="cpu", rationale="measure")
             assert data["references"]["local"]["text"] == "queue"
-            return dict(applicable=not log.get("unsupported"), hypothesis="H", method="M", controls="C",
+            plan = dict(applicable=not log.get("unsupported"), hypothesis="H", method="M", controls="C",
                         limits="L", metric="waiting", unit="s", direction="lower", threshold=0.5,
                         parameters=dict(rate=2), samples=8)
+            if kind == "configured":
+                plan.update(threshold=0, analysis=dict(test="sign", unit="one record", rationale="win rate"))
+            return plan
         if role == "implement":
             return dict(source=log["sources"].pop(0) if log["sources"] else f"print({len(log['calls'])})")
         if role == "review":
@@ -94,8 +102,73 @@ def lab(tmp_path, monkeypatch):
         decision=review_decision(False, None, team=True)))
     with pytest.raises(ValueError):
         command(project, "select", choice="RQ1", experiment="host")
-    command(project, "select", choice="RQ1", experiment="isolated")
+    command(project, "select", choice="RQ1", experiment=kind)
     return project, log
+
+
+@pytest.mark.parametrize("lab", ["configured"], indirect=True)
+def test_resources_to_sealed_test(lab, monkeypatch):
+    project, log = lab
+    requests = []
+    records = {k: [f"{k}{i}" for i in range(8)] for k in ("dev", "final")}
+
+    def provision(directory, spec, approved, emit):
+        assert approved == env.resources(spec)
+        requests.append(spec)
+        emit("checking")
+        if len(requests) == 1:
+            raise ValueError("installation failed")
+        return dict(image="Linux", gpu=None, environment=spec, limits=approved["limits"],
+                    resources=env.digest(approved))
+
+    def execute(code, inputs, runtime):
+        assert runtime["environment"] == requests[-1]
+        assert inputs["records"] == records["dev" if len(log["runs"]) < 2 else "final"]
+        return isolated_runner.run_program(code, inputs, {"image_id": "local"})
+
+    monkeypatch.setattr(env, "provision", provision)
+    monkeypatch.setattr(env.data, "partition", lambda *args: records)
+    monkeypatch.setattr(env, "run_program", execute)
+    log["outcomes"] = ["crash", "success"]
+    assert advance(project)["phase"] == "resources"
+    with pytest.raises(ValueError):
+        command(project, "pilot")
+    assert not requests and not log["runs"]
+    command(project, "provision")
+    assert advance(project)["phase"] == "resources" and not log["runs"]
+    command(project, "provision")
+    assert advance(project)["phase"] == "protocol" and not log["runs"]
+    command(project, "pilot")
+    project = resume(project)
+    state = advance(project)
+    assert state["phase"] == "lock" and len(log["runs"]) == 2
+    assert state["attempts"][-1]["summary"]["p_value"] is None
+    assert log["calls"][-1]["execution"]["elapsed_ms"] == 23
+    assert "final0" not in json.dumps(log["calls"])
+    command(project, "seal")
+    project = resume(project)
+    result = advance(project)["result"]
+    assert result["test"] == "sign" and result["p_value"] == 2/256
+    with pytest.raises(ValueError):
+        command(project, "seal")
+    command(project, "finish")
+    advance(project)
+    assert len(requests) == 2 and len(log["runs"]) == 3
+    assert "review/lab/environment-1.json" in project.reports()
+    assert project.study.audit()["ok"]
+
+
+@pytest.mark.parametrize("lab", ["configured"], indirect=True)
+def test_resource_change_requires_new_decision(lab, monkeypatch):
+    project, log = lab
+    assert advance(project)["phase"] == "resources"
+    monkeypatch.setattr(env, "_policy", lambda: "changed")
+    with pytest.raises(ValueError, match="策略"):
+        command(project, "provision")
+    command(project, "redesign", reason="review changes")
+    assert advance(project)["resources"]["policy"] == "changed"
+    assert log["calls"][-1]["pi_feedback"][-1]["reason"] == "review changes"
+    assert not log["runs"]
 
 
 def test_repair_iteration_and_frozen_holdout(lab):

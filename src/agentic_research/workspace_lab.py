@@ -21,6 +21,9 @@ def adapter(lab):
     if lab["kind"] == "isolated":
         from . import isolated_lab
         return isolated_lab
+    if lab["kind"] == "configured":
+        from . import configured_lab
+        return configured_lab
     raise ValueError("Unknown experiment type")
 
 
@@ -104,7 +107,7 @@ class Lab:
                 raise ValueError("Selection evidence changed")
             self.card = next(c for c in cards if c["id"] == self.state["selected"])
             self.pi = [r for r in self.state["history"] if r["action"] in {
-                "select", "redesign", "pilot", "iterate", "seal"}]
+                "select", "redesign", "provision", "pilot", "iterate", "seal"}]
             if self.pi[0].get("question") != self.card["question"] or self.card["question"] != self.lab["question"]:
                 raise ValueError("Question changed")
             reviews = [b for b in ballots if b["ranking"][0] == self.card["id"]]

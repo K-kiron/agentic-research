@@ -73,6 +73,22 @@
   box-shadow:inset 1px 1px white,0 2px #bdddea;font-size:.9em
 }
 .runWarning {color:#92290d;border-left:.28em solid #bc4b19;padding:.35em .62em;background:#fff0df}
+.runProgress {
+  color:#084765;padding:.58em .74em;background:#d9f4fa;border:2px solid #3b7595;
+  border-radius:.34em;box-shadow:inset 0 0 0 2px white
+}
+.runProgress::before {
+  content:'';display:inline-block;background:#87df4a;border:2px solid #285519;
+  box-shadow:inset 2px 2px #c9ff86;width:.54em;height:.54em;margin-right:.56em
+}
+.runOrigins {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(19em,100%),1fr));gap:.65em;margin:.65em 0}
+.runOrigin {
+  min-width:0;border:2px solid #83a8b8;border-radius:.36em;padding:.56em .72em;
+  background:#ecfaff;box-shadow:inset 0 0 0 2px white,0 2px #bed1d5
+}
+.runOrigin .chip {margin:0 0 .45em;color:#025c75}
+.runOrigin details {font-size:.91em;user-select:text}
+.runOrigin summary {font-weight:700;color:#06546b}
 .runMetrics {grid-template-columns:minmax(0,1fr) minmax(0,auto)}
 .runMetrics .labBar {grid-template-columns:auto minmax(2em,1fr) minmax(4em,29%)}
 .runMetrics .labBar span {position:relative;overflow:hidden}
@@ -93,4 +109,7 @@
   .labMetrics {padding:.48em}
   .labBar {gap:.42em;grid-template-columns:auto 1fr 5.5em}
   .labValue {grid-column:1/-1}
+}
+@media(max-width:360px) {
+  #labTabs {grid-template-columns:1fr 1.25fr 1fr 1fr}
 }

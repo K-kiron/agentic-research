@@ -5,6 +5,7 @@ from random import Random
 from statistics import fmean, quantiles
 
 from .contracts import finite, shape, strict_loads
+from .experiment_statistics import paired_test
 
 
 _PLAN_FIELDS = ("hypothesis", "method", "controls", "limits", "metric", "unit",
@@ -28,7 +29,8 @@ def _number(value):
 
 
 def _validate_plan(plan):
-    shape(plan, _PLAN_FIELDS, "experiment plan")
+    specified = isinstance(plan, dict) and "analysis" in plan
+    shape(plan, _PLAN_FIELDS + (("analysis",) if specified else ()), "experiment plan")
     for name in ("hypothesis", "method", "controls", "limits"):
         _text(plan[name], name)
     for name in ("metric", "unit"):
@@ -37,6 +39,15 @@ def _validate_plan(plan):
         raise ValueError("Set direction to lower or higher")
     if not _number(plan["threshold"]) or plan["threshold"] < 0:
         raise ValueError("Expected a nonnegative, bounded absolute threshold")
+    if specified:
+        spec = plan["analysis"]
+        shape(spec, ("test", "unit", "rationale"), "statistical analysis")
+        _text(spec["unit"], "independent sampling unit", 500)
+        _text(spec["rationale"], "test rationale")
+        if spec["test"] not in ("paired_bootstrap", "paired_t", "sign", "mcnemar"):
+            raise ValueError("Unsupported statistical test")
+        if spec["test"] in ("sign", "mcnemar") and plan["threshold"] != 0:
+            raise ValueError("Direction tests require a zero threshold")
     if type(plan["samples"]) is not int or not 8 <= plan["samples"] <= 64:
         raise ValueError("Expected 8 to 64 paired samples per split")
     params = plan["parameters"]
@@ -58,6 +69,8 @@ def design(answer):
     del plan["applicable"]
     _validate_plan(plan)
     plan["parameters"] = dict(plan["parameters"])
+    if "analysis" in plan:
+        plan["analysis"] = dict(plan["analysis"])
     return plan
 
 
@@ -128,6 +141,9 @@ def score(stdout, plan, seeds, *, final):
         raise ValueError("Expected the registered number of distinct integer seeds")
 
     pairs = _pairs(stdout, seeds)
+    test = plan.get("analysis", {}).get("test")
+    if test == "mcnemar" and any(x not in (0, 1) for pair in pairs for x in pair):
+        raise ValueError("McNemar requires binary measurements (0 or 1) in both arms")
     baseline, candidate = zip(*pairs, strict=True)
     sign = 1 if plan["direction"] == "higher" else -1
     # Keep decimal differences through interpolation. Binary rounding can turn
@@ -135,6 +151,11 @@ def score(stdout, plan, seeds, *, final):
     differences = [sign * (Decimal(str(y)) - Decimal(str(x))) for x, y in pairs]
     summary = dict(n=len(pairs), baseline=fmean(baseline), candidate=fmean(candidate),
                    effect=float(sum(differences) / len(pairs)), ci=None, verdict="pilot")
+    # Historical plans retain the exact original summary schema on resume.
+    if test:
+        summary.update(paired_test(test, differences, plan["threshold"], final))
+        if test != "paired_bootstrap":
+            return summary
     if final:
         ci = _interval(differences)
         threshold = plan["threshold"]
