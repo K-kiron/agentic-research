@@ -11,6 +11,7 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
     (run.repair ? '自动修复 ' + run.repair : '首次运行');
   const warning = message => el('p',message,'runWarning');
   const limits = '批准一轮试跑，即允许实验员在同一方案下自动修复最多 2 次。锁定后只在留出集运行一次，不能自动修复或重跑。';
+  const sampling = '系统随机分配两组互不重叠的种子。试跑复用开发集，留出集在锁定后才交给程序。若方案指定了固定种子，请在首次试跑前退回修改。';
 
   function option(group, saeAvailable) {
     const field = el('label','实验方式');
@@ -56,6 +57,7 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
 
   function settings(box,lab) {
     box.append(el('h3','预设判据'),el('p',criterion(lab.plan)),
+      el('p',sampling,'sub'),
       el('p','留出集改善量的 95% 配对自助法区间下界达标才支持假设。若上界仍未达标，则不支持。其余情况为证据不足。','sub'));
     if (Object.keys(lab.plan.parameters || {}).length) {
       box.append(el('h3','输入参数'),el('pre',JSON.stringify(lab.plan.parameters,null,2),'inputCode'));
@@ -146,6 +148,7 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
       output(box,lab.final_run,'留出集');
     } else if (lab.plan) {
       box.append(el('p',lab.plan.hypothesis),el('p',criterion(lab.plan),'sub'));
+      if (!lab.attempts.length) box.append(el('p',sampling,'sub'));
       if (attempt?.iteration === lab.iteration) {
         if (attempt.summary) box.append(comparison(lab.plan,attempt.summary,false));
         if (attempt.error) box.append(warning(attempt.error));
