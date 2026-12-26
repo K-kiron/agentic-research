@@ -215,7 +215,7 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     return list;
   }
 
-  function result(lab) {
+  function result(lab, history) {
     if (!lab.result) {
       const box = adapter(lab).pending(lab);
       files(box,lab);
@@ -223,6 +223,17 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     }
     const box = section('留出集 · 一次性验证', lab.question);
     adapter(lab).resultDetails(box,lab);
+    if (lab.kind === 'configured') {
+      const labels = {select:'选题',redesign:'退回修改',provision:'准备环境',pilot:'批准试跑',
+        iterate:'迭代',seal:'锁定验证',finish:'归档'};
+      const notes = history.filter(row => Object.hasOwn(labels,row.action) && row.reason);
+      if (notes.length) {
+        const record = el('details',null,'labCode');
+        record.append(el('summary','PI 决策记录 · ' + notes.length));
+        for (const row of notes) record.append(el('p',labels[row.action] + ' · ' + row.reason));
+        box.append(record);
+      }
+    }
     if (lab.analysis) {
       for (const [key, label] of Object.entries({finding:'研究发现', limitations:'局限', next_step:'后续建议'})) {
         if (lab.analysis[key]) box.append(el('h3',label),el('p',lab.analysis[key]));
@@ -305,11 +316,12 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     // Running progress does not disturb inspection of code, earlier pilots or evidence.
     const next = JSON.stringify([tab, [state.seq, [lab.plan,lab.config,lab.code,lab.iteration,lab.digest,lab.runtime,
       lab.resources,lab.environment,lab.preparation,lab.resources && !lab.plan && lab.phase],
-      lab.attempts, [lab.result,lab.analysis,lab.files,lab.final_run,lab.reason]][tab]]);
+      lab.attempts, [lab.result,lab.analysis,lab.files,lab.final_run,lab.reason,state.history]][tab]]);
     if (stamp === next) return;
     const top = entries.scrollTop;
     const opened = new Map([...entries.querySelectorAll('.labCode')].map(d => [d.firstChild.textContent,d.open]));
-    entries.replaceChildren([() => live(state), protocol, adapter(lab).attempts, result][tab](lab));
+    entries.replaceChildren([() => live(state), protocol, adapter(lab).attempts,
+      () => result(lab, state.history || [])][tab](lab));
     for (const d of entries.querySelectorAll('.labCode')) d.open = opened.get(d.firstChild.textContent) ?? d.open;
     entries.scrollTop = top;
     stamp = next;

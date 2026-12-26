@@ -105,7 +105,11 @@ class Session(isolated_lab.Session):
     def _call(self, key, role, instructions, **data):
         if role in ("review", "synthesis"):
             run = self.lab["final_run"] if role == "synthesis" else self.lab["attempts"][-1]
-            data.update(runtime=self.lab["runtime"], execution={
+            instructions += (
+                "\nCompare the registered plan with the chronological PI decisions in pi_feedback. "
+                "The plan approved before the pilot governs scoring. Identify any superseded proposal "
+                "details separately from unresolved issues. Later notes cannot change the test.")
+            data.update(pi_feedback=self.pi, runtime=self.lab["runtime"], execution={
                 k: run.get(k) for k in ("gpu", "peak_bytes", "elapsed_ms", "exit_code")})
         return super()._call(key, role, instructions, **data)
 

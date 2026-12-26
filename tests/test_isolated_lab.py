@@ -136,7 +136,7 @@ def test_resources_to_sealed_test(lab, monkeypatch):
     assert not requests and not log["runs"]
     command(project, "provision")
     assert advance(project)["phase"] == "resources" and not log["runs"]
-    command(project, "provision")
+    command(project, "provision", reason="two-sided, exact ties")
     assert advance(project)["phase"] == "protocol" and not log["runs"]
     command(project, "pilot")
     project = resume(project)
@@ -144,10 +144,16 @@ def test_resources_to_sealed_test(lab, monkeypatch):
     assert state["phase"] == "lock" and len(log["runs"]) == 2
     assert state["attempts"][-1]["summary"]["p_value"] is None
     assert log["calls"][-1]["execution"]["elapsed_ms"] == 23
+    prior = log["calls"][-1]["pi_feedback"]
+    assert prior[-2]["reason"] == "two-sided, exact ties"
+    assert prior[-1]["action"] == "pilot"
     assert "final0" not in json.dumps(log["calls"])
     command(project, "seal")
     project = resume(project)
     result = advance(project)["result"]
+    decisions = log["calls"][-1]["pi_feedback"]
+    assert decisions[:-1] == prior and decisions[-1]["action"] == "seal"
+    assert decisions[-1]["protocol"] == prior[-1]["protocol"]
     assert result["test"] == "sign" and result["p_value"] == 2/256
     with pytest.raises(ValueError):
         command(project, "seal")
