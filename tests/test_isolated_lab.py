@@ -80,14 +80,25 @@ def lab(tmp_path, monkeypatch, request):
             plan = dict(applicable=not log.get("unsupported"), hypothesis="H", method="M", controls="C",
                         limits="L", metric="waiting", unit="s", direction="lower", threshold=0.5,
                         parameters=dict(rate=2), samples=8)
+            assert "sensitivity" in data["instructions"] and "require_agreement" in data["instructions"]
             if kind in ("configured", "hub"):
-                plan.update(threshold=0, analysis=dict(test="sign", unit="one record", rationale="win rate"))
+                plan.update(threshold=0, analysis=dict(test="sign", unit="one record", rationale="win rate",
+                            alpha=0.05, sensitivity=dict(test="sign", alpha=0.01), rule="require_agreement"))
+            else:
+                plan["analysis"] = dict(test="paired_bootstrap", unit="one seed", rationale="paired mean",
+                                        alpha=0.05, resamples=1100, seed=83, rule="require_agreement",
+                                        sensitivity=dict(test="paired_bootstrap", alpha=0.05,
+                                                         resamples=1500, seed=84))
+            if "analysis" in log:
+                plan["analysis"] = log["analysis"]
+            if "parameters" in log:
+                plan["parameters"] = log["parameters"]
             return plan
         if role == "implement":
             return dict(source=log["sources"].pop(0) if log["sources"] else f"print({len(log['calls'])})")
         if role == "review":
             return dict(analysis="review", next_step="validate")
-        assert role == "synthesis" and data["measurements"]["verdict"] == "supported"
+        assert role == "synthesis" and data["measurements"]["verdict"] == log.get("expected", "supported")
         return dict(finding="finding", limitations="limitations", next_step="proposal")
 
     monkeypatch.setattr(lab_protocol, "available", lambda: pytest.fail("specialized dependency"))
@@ -161,6 +172,8 @@ def test_resources_to_sealed_test(lab, monkeypatch):
     assert decisions[:-1] == prior and decisions[-1]["action"] == "seal"
     assert decisions[-1]["protocol"] == prior[-1]["protocol"]
     assert result["test"] == "sign" and result["p_value"] == 2/256
+    assert result["primary"]["alpha"] == 0.05 and result["sensitivity"]["alpha"] == 0.01
+    assert result["agreement"] and result["rule"] == "require_agreement"
     with pytest.raises(ValueError):
         command(project, "seal")
     command(project, "finish")
@@ -309,6 +322,52 @@ def test_no_second_holdout(lab, failure):
             with pytest.raises(ValueError):
                 command(project, action)
     assert len(log["runs"]) == 2
+
+
+def test_missing_check_blocks_new_measurements_before_coding(lab):
+    project, log = lab
+    log["analysis"] = dict(test="paired_t", unit="one seed", rationale="mean difference")
+    assert advance(project)["phase"] == "blocked"
+    assert not log["runs"] and len(log["calls"]) == 1
+    assert project.panel._read("lab/split-1") is None
+    del log["analysis"]
+    command(project, "redesign", reason="add sensitivity")
+    assert advance(project)["phase"] == "protocol"
+    assert log["calls"][-1]["plan"]["analysis"]["sensitivity"]["resamples"] == 1500
+
+
+def test_only_the_preapproved_rule_can_resolve_conflicting_tests(lab):
+    project, log = lab
+    log.update(expected="inconclusive", analysis=dict(test="paired_bootstrap", unit="one seed",
+               rationale="mean", alpha=0.1, resamples=1400, seed=17, rule="require_agreement",
+               sensitivity=dict(test="paired_t", alpha=0.05)))
+    assert advance(project)["phase"] == "protocol"
+    command(project, "pilot")
+    pilot = advance(project)["attempts"][-1]["summary"]
+    assert pilot["agreement"] is None and pilot["sensitivity"]["verdict"] == "pilot"
+    command(project, "seal", reason="ignore the second check")
+    project = resume(project)
+    result = advance(project)["result"]
+    assert len(log["runs"]) == 2
+    assert result["primary"]["verdict"] == "supported"
+    assert result["sensitivity"]["reason"] == "zero_variance"
+    assert result["verdict"] == "inconclusive" and result["agreement"] is False
+    assert log["calls"][-1]["measurements"] == result
+    assert project.panel._read("lab/report")["summary"] == result
+
+
+def test_sensitivity_changes_after_approval_block_dispatch(lab):
+    project, log = lab
+    advance(project)
+    command(project, "pilot")
+    advance(project)
+    command(project, "seal")
+    state = project.store.snapshot()["lab"]
+    state["plan"]["analysis"]["sensitivity"]["seed"] += 1
+    project.store.publish("changed", "changed", patch={"lab": state})
+    with pytest.raises(ValueError, match="registered artifacts"):
+        project.advance()
+    assert len(log["runs"]) == 1 and project.panel._read("lab/final-started") is None
 
 
 @pytest.mark.parametrize("calls", [True, 5, 17, "9", 8.5])

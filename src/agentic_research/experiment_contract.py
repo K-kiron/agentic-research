@@ -12,6 +12,22 @@ _PLAN_FIELDS = ("hypothesis", "method", "controls", "limits", "metric", "unit",
                 "direction", "threshold", "samples", "parameters")
 _IO_BYTES = 64 * 1024
 _MAX_NUMBER = 1e100  # Leave headroom for differences, sums and interpolation.
+_MEAN_TESTS = ("paired_bootstrap", "paired_t")
+_EXACT_TESTS = ("sign", "mcnemar")
+_LEGACY_ANALYSIS = {"test", "unit", "rationale"}
+_QUANTILE_GROUPS = {0.01: 200, 0.02: 100, 0.05: 40, 0.10: 20}  # 2 / two-sided alpha
+_ANALYSIS_NAMES = {
+    "test", "statisticaltest", "analysis", "alpha", "significancelevel", "confidence", "confidencelevel",
+    "alternative", "sidedness", "threshold", "tierule", "rule", "decisionrule", "sensitivity",
+    "seed", "resamples", "nresamples", "bootstrap", "bootstrapseed", "bootstrapresamples", "bootstrapdraws",
+    "bootstrapiterations", "nbootstrap", "sensitivityresamples", "sensitivityseed", "sensitivityalpha",
+}
+
+
+def measurement_parameters(parameters):
+    """Separate legacy analysis directives from the measurement parameters for a read-only replay."""
+    return {key: value for key, value in parameters.items()
+            if "".join(c for c in key.casefold() if c.isalnum()) not in _ANALYSIS_NAMES}
 
 
 def _text(value, name, limit=3000):
@@ -28,6 +44,46 @@ def _number(value):
     return finite(value) and abs(value) <= _MAX_NUMBER
 
 
+def _settings(spec, *, primary):
+    if not isinstance(spec, dict) or spec.get("test") not in _MEAN_TESTS + _EXACT_TESTS:
+        raise ValueError("Unsupported statistical test")
+    keys = ("test", "alpha")
+    if spec["test"] == "paired_bootstrap":
+        keys += ("resamples", "seed")
+    extra = ("unit", "rationale", "sensitivity", "rule") if primary else ()
+    shape(spec, keys + extra, "statistical analysis")
+    if not finite(spec["alpha"]) or spec["alpha"] not in _QUANTILE_GROUPS:
+        raise ValueError("Choose a two-sided alpha of 0.01, 0.02, 0.05 or 0.10")
+    if spec["test"] == "paired_bootstrap":
+        if type(spec["resamples"]) is not int or not 1000 <= spec["resamples"] <= 50000:
+            raise ValueError("Expected 1000 to 50000 bootstrap resamples")
+        if type(spec["seed"]) is not int or not 0 <= spec["seed"] <= 2147483647:
+            raise ValueError("Expected a bootstrap seed from 0 to 2147483647")
+    return {k: spec[k] for k in keys}
+
+
+def _validate_analysis(spec, threshold, params):
+    if isinstance(spec, dict) and set(spec) == _LEGACY_ANALYSIS:
+        if spec["test"] not in _MEAN_TESTS + _EXACT_TESTS:
+            raise ValueError("Unsupported statistical test")
+    else:
+        primary = _settings(spec, primary=True)
+        check = _settings(spec["sensitivity"], primary=False)
+        if check == primary:
+            raise ValueError("Change a sensitivity setting or select a compatible alternative test")
+        compatible = _MEAN_TESTS if primary["test"] in _MEAN_TESTS else (primary["test"],)
+        if check["test"] not in compatible:
+            raise ValueError("Sensitivity must target the same estimand and outcome type")
+        if spec["rule"] not in ("require_agreement", "report_only"):
+            raise ValueError("Choose a sensitivity decision rule")
+        if len(measurement_parameters(params)) != len(params):
+            raise ValueError("Register statistical settings only in analysis, outside program parameters")
+    _text(spec["unit"], "independent sampling unit", 500)
+    _text(spec["rationale"], "test rationale")
+    if spec["test"] in _EXACT_TESTS and threshold != 0:
+        raise ValueError("Direction tests require a zero threshold")
+
+
 def _validate_plan(plan):
     specified = isinstance(plan, dict) and "analysis" in plan
     shape(plan, _PLAN_FIELDS + (("analysis",) if specified else ()), "experiment plan")
@@ -39,15 +95,6 @@ def _validate_plan(plan):
         raise ValueError("Set direction to lower or higher")
     if not _number(plan["threshold"]) or plan["threshold"] < 0:
         raise ValueError("Expected a nonnegative, bounded absolute threshold")
-    if specified:
-        spec = plan["analysis"]
-        shape(spec, ("test", "unit", "rationale"), "statistical analysis")
-        _text(spec["unit"], "independent sampling unit", 500)
-        _text(spec["rationale"], "test rationale")
-        if spec["test"] not in ("paired_bootstrap", "paired_t", "sign", "mcnemar"):
-            raise ValueError("Unsupported statistical test")
-        if spec["test"] in ("sign", "mcnemar") and plan["threshold"] != 0:
-            raise ValueError("Direction tests require a zero threshold")
     if type(plan["samples"]) is not int or not 8 <= plan["samples"] <= 64:
         raise ValueError("Expected 8 to 64 paired samples per split")
     params = plan["parameters"]
@@ -59,6 +106,8 @@ def _validate_plan(plan):
             _text(value, "parameter value", 512)
         elif not isinstance(value, bool) and not _number(value):
             raise ValueError("Parameters must be bounded numbers, booleans or short strings")
+    if specified:
+        _validate_analysis(plan["analysis"], plan["threshold"], params)
 
 
 def design(answer):
@@ -71,6 +120,8 @@ def design(answer):
     plan["parameters"] = dict(plan["parameters"])
     if "analysis" in plan:
         plan["analysis"] = dict(plan["analysis"])
+        if "sensitivity" in plan["analysis"]:
+            plan["analysis"]["sensitivity"] = dict(plan["analysis"]["sensitivity"])
     return plan
 
 
@@ -122,13 +173,34 @@ def _pairs(stdout, seeds):
     return [pairs[seed] for seed in sorted(seeds)]
 
 
-def _interval(differences):
+def _interval(differences, *, resamples=2000, seed=42, alpha=0.05):
     # Draw whole seed pairs from a stable order, independently of model code or global RNG state.
-    rng = Random(42)
+    rng = Random(seed)
     n = len(differences)
-    draws = [sum(rng.choices(differences, k=n)) / n for _ in range(2000)]
-    cuts = quantiles(draws, n=40, method="inclusive")
+    draws = [sum(rng.choices(differences, k=n)) / n for _ in range(resamples)]
+    cuts = quantiles(draws, n=_QUANTILE_GROUPS[alpha], method="inclusive")
     return [float(cuts[0]), float(cuts[-1])]
+
+
+def _inference(spec, differences, threshold, final):
+    # Only legacy plans omit alpha or rely on the implicit 2000 draws and seed 42.
+    test = spec.get("test")
+    alpha = spec.get("alpha", 0.05)
+    result = paired_test(test, differences, threshold, final, alpha=alpha) if test else {}
+    if test and test != "paired_bootstrap":
+        return result
+    sampling = {key: spec[key] for key in ("resamples", "seed") if key in spec}
+    result.update(sampling)
+    if final:
+        ci = _interval(differences, alpha=alpha, **sampling)
+        if ci[0] > 0 and ci[0] >= threshold:
+            verdict = "supported"
+        elif ci[1] <= 0 or ci[1] < threshold:
+            verdict = "not_supported"
+        else:
+            verdict = "inconclusive"
+        result.update(ci=ci, verdict=verdict)
+    return result
 
 
 def score(stdout, plan, seeds, *, final):
@@ -141,8 +213,8 @@ def score(stdout, plan, seeds, *, final):
         raise ValueError("Expected the registered number of distinct integer seeds")
 
     pairs = _pairs(stdout, seeds)
-    test = plan.get("analysis", {}).get("test")
-    if test == "mcnemar" and any(x not in (0, 1) for pair in pairs for x in pair):
+    spec = plan.get("analysis", {})
+    if spec.get("test") == "mcnemar" and any(x not in (0, 1) for pair in pairs for x in pair):
         raise ValueError("McNemar requires binary measurements (0 or 1) in both arms")
     baseline, candidate = zip(*pairs, strict=True)
     sign = 1 if plan["direction"] == "higher" else -1
@@ -151,19 +223,17 @@ def score(stdout, plan, seeds, *, final):
     differences = [sign * (Decimal(str(y)) - Decimal(str(x))) for x, y in pairs]
     summary = dict(n=len(pairs), baseline=fmean(baseline), candidate=fmean(candidate),
                    effect=float(sum(differences) / len(pairs)), ci=None, verdict="pilot")
-    # Historical plans retain the exact original summary schema on resume.
-    if test:
-        summary.update(paired_test(test, differences, plan["threshold"], final))
-        if test != "paired_bootstrap":
-            return summary
-    if final:
-        ci = _interval(differences)
-        threshold = plan["threshold"]
-        if ci[0] > 0 and ci[0] >= threshold:
-            verdict = "supported"
-        elif ci[1] <= 0 or ci[1] < threshold:
-            verdict = "not_supported"
-        else:
-            verdict = "inconclusive"
-        summary.update(ci=ci, verdict=verdict)
-    return summary
+    threshold = plan["threshold"]
+    if "sensitivity" not in spec:
+        # Historical plans retain the exact original summary schema on resume.
+        return summary | _inference(spec, differences, threshold, final)
+
+    summary.update(threshold=threshold, direction=plan["direction"], alternative="two-sided")
+    primary = summary | _inference(spec, differences, threshold, final)
+    check = summary | _inference(spec["sensitivity"], differences, threshold, final)
+    agreement = primary["verdict"] == check["verdict"] if final else None
+    verdict = primary["verdict"]
+    if agreement is False and spec["rule"] == "require_agreement":
+        verdict = "inconclusive"
+    return dict(primary, primary=primary, sensitivity=check, agreement=agreement,
+                rule=spec["rule"], verdict=verdict)

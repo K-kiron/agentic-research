@@ -171,6 +171,12 @@ class _Handler(BaseHTTPRequestHandler):
             if route == "api/snapshot":
                 snapshot = self.server.enrich(self.server.store.snapshot())
                 return self._reply(200, dict(snapshot, csrf=self.server.csrf))
+            if route == "api/analysis-review":
+                from .analysis_review import review
+                try:
+                    return self._reply(200, review(self.server.store))
+                except (ValueError, OSError, KeyError, TypeError, RuntimeError):
+                    return self._reply(409, {"error": "仅可核验完整归档，证据缺失或不一致。"})
             if match := re.fullmatch(r"api/papers/([0-9]{4}\.[0-9]{4,5})", route):
                 from .discovery import article_text
                 text = article_text(self.server.store, match[1])

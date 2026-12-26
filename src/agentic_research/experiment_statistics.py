@@ -5,9 +5,6 @@ from math import comb, exp, fsum, lgamma, log, log1p
 from statistics import stdev
 
 
-_ALPHA = 0.05
-
-
 def _bisect(increasing, target, high):
     low = 0.0
     for _ in range(60):
@@ -46,7 +43,7 @@ def _t_probability(t, df):
     return 1 - tail if complement else tail
 
 
-def _t_test(differences, threshold):
+def _t_test(differences, threshold, alpha):
     n = len(differences)
     mean = sum(differences) / n
     error = stdev(differences) / Decimal(n).sqrt()
@@ -54,14 +51,14 @@ def _t_test(differences, threshold):
         return dict(reason="zero_variance", verdict="inconclusive")
     delta = mean - Decimal(str(threshold))
     p = _t_probability(float(delta / error), n - 1)
-    # With df >= 7 the two-sided 95% critical value is between 0 and 4.
-    critical = _bisect(lambda t: -_t_probability(t, n - 1), -_ALPHA, 4.0)
+    # With df >= 7 and alpha >= .01 the two-sided critical value is below 4.
+    critical = _bisect(lambda t: -_t_probability(t, n - 1), -alpha, 4.0)
     margin = error * Decimal(str(critical))
     return dict(p_value=p, ci=[float(mean - margin), float(mean + margin)],
-                verdict=_verdict(p, delta > 0))
+                verdict=_verdict(p, delta > 0, alpha))
 
 
-def _binomial_lower(k, n):
+def _binomial_lower(k, n, alpha):
     """Lower Clopper-Pearson endpoint by inversion of P(X >= k)."""
     if k == 0:
         return 0.0
@@ -69,24 +66,24 @@ def _binomial_lower(k, n):
     def tail(p):
         return fsum(comb(n, i) * p**i * (1-p)**(n-i) for i in range(k, n+1))
 
-    return _bisect(tail, _ALPHA / 2, 1.0)
+    return _bisect(tail, alpha / 2, 1.0)
 
 
-def _verdict(p, favorable):
-    if p > _ALPHA:
+def _verdict(p, favorable, alpha):
+    if p > alpha:
         return "inconclusive"
     return "supported" if favorable else "not_supported"
 
 
-def paired_test(test, differences, threshold, final):
+def paired_test(test, differences, threshold, final, *, alpha=0.05):
     """Keep descriptive mean changes separate from conditional win inference."""
     n = len(differences)
-    result = dict(test=test, alpha=_ALPHA, estimand="mean_improvement", effective_n=n, p_value=None)
+    result = dict(test=test, alpha=alpha, estimand="mean_improvement", effective_n=n, p_value=None)
     if test == "paired_bootstrap":
         return result
     if test == "paired_t":
         if final:
-            result.update(_t_test(differences, threshold))
+            result.update(_t_test(differences, threshold, alpha))
         return result
     if test not in ("sign", "mcnemar"):
         raise ValueError("Unsupported statistical test")
@@ -101,6 +98,6 @@ def paired_test(test, differences, threshold, final):
             return dict(result, verdict="inconclusive", reason="all_ties")
         tail = sum(comb(total, k) for k in range(min(wins, losses) + 1))
         p = min(1.0, 2 * tail / 2**total)
-        result.update(p_value=p, verdict=_verdict(p, wins > losses),
-                      win_ci=[_binomial_lower(wins, total), 1 - _binomial_lower(losses, total)])
+        result.update(p_value=p, verdict=_verdict(p, wins > losses, alpha),
+                      win_ci=[_binomial_lower(wins, total, alpha), 1 - _binomial_lower(losses, total, alpha)])
     return result
