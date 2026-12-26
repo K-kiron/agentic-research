@@ -1,0 +1,302 @@
+{
+  "certifi": {
+    "license": "MPL-2.0",
+    "metadata_sha256": "940f90089b8c6f2bbd0fa6e93a66634289853a5bc1453e9f9b88ae53859a2553",
+    "source": "https://pypi.org/project/certifi/2026.11.20/",
+    "wheel": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f"
+  },
+  "charset-normalizer": {
+    "license": "MIT",
+    "metadata_sha256": "e2670ffc491022ebfae4daab957be0b54fdde29dabbdfea1e104c58d664f98e3",
+    "source": "https://pypi.org/project/charset-normalizer/3.5.3/",
+    "wheel": "b6dad86d938104f9d43404029e5fc8392f82762d171933be4f192a6008bffa53"
+  },
+  "cloudpickle": {
+    "license": "BSD-3-Clause",
+    "metadata_sha256": "29419274b4938274ce7d4f3f8fc392aa7033a0be25bfbf185e846e797c5c8c9e",
+    "source": "https://pypi.org/project/cloudpickle/3.1.3/",
+    "wheel": "1654f4f18e416447210a63c5c25a135d65a292156aa5fa519dfa4baf7726dddb"
+  },
+  "filelock": {
+    "license": "MIT",
+    "metadata_sha256": "f494bfbd4ce00128759bc0ff21e7b5cad77a6397902f53a5d0f4398292b6979f",
+    "source": "https://pypi.org/project/filelock/4.1.0/",
+    "wheel": "2ce9818e3e2d8f284c1a964414447ef148d42a5fd5e2a477a7118e574b293ec1"
+  },
+  "fsspec": {
+    "license": "BSD-3-Clause",
+    "metadata_sha256": "68f5a262767510638e9b1933b1493f2baadc9616fe1e696f62aedd59c8c0a37c",
+    "source": "https://pypi.org/project/fsspec/2026.9.0/",
+    "wheel": "8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f"
+  },
+  "hf-xet": {
+    "license": "Apache-2.0",
+    "metadata_sha256": "54a13218e4eb5d9961e2e2a7162fe32b3d308e5714bcc657044604b393f9d797",
+    "source": "https://pypi.org/project/hf-xet/1.8.2/",
+    "wheel": "37ca99065226ae1795d51108603d3b7822e2f95b6e643aa10a10ab59d0704802"
+  },
+  "huggingface-hub": {
+    "license": "Apache",
+    "metadata_sha256": "4dc2b0a3fb27bcba8b091f98bccff4b94369d269c9768aeaecd0b99d970665d9",
+    "source": "https://pypi.org/project/huggingface-hub/0.36.2/",
+    "wheel": "48f0c8eac16145dfce371e9d2d7772854a4f591bcb56c9cf548accf531d54270"
+  },
+  "idna": {
+    "license": "BSD-3-Clause",
+    "metadata_sha256": "cd6f4b1f0b35d68da5da0e00fafbc5880c3624709bc4cf77759b34e3608e0416",
+    "source": "https://pypi.org/project/idna/3.22/",
+    "wheel": "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4"
+  },
+  "jinja2": {
+    "license": "BSD License",
+    "metadata_sha256": "68c5548fb67c4132a13898d9b31ec50c6bea2abdd915d921f214355c3a6499c8",
+    "source": "https://pypi.org/project/jinja2/3.1.6/",
+    "wheel": "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67"
+  },
+  "joblib": {
+    "license": "BSD-3-Clause",
+    "metadata_sha256": "c5fd6509906c5795fd6724d97bc1709d1f266b78aff92c0156d6cf5ad7c045e3",
+    "source": "https://pypi.org/project/joblib/1.6.0/",
+    "wheel": "3dbbf9f6e4b592a2357b854608e980fe6390d131d7a82f011a377ef2ebef7aba"
+  },
+  "markupsafe": {
+    "license": "BSD-3-Clause",
+    "metadata_sha256": "66767d76388ece15d49d50dafb655891ef5d868715e7128e7f7d737a70b353c4",
+    "source": "https://pypi.org/project/markupsafe/3.0.4/",
+    "wheel": "d1aca03ede943eb80ab3d63bb082c84b7aab85ea83bd0fd0c200260945fb49d9"
+  },
+  "mpmath": {
+    "license": "BSD",
+    "metadata_sha256": "44b66ea444b9c0d19ae94815d356bf047ae6b680c19268b5c265687cd6a81406",
+    "source": "https://pypi.org/project/mpmath/1.3.0/",
+    "wheel": "a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c"
+  },
+  "networkx": {
+    "license": "BSD License",
+    "metadata_sha256": "2e5265dda876ef3c44fefa9e9553499bc564c89a16c95e38bdaf9babc556d1d7",
+    "source": "https://pypi.org/project/networkx/3.4.2/",
+    "wheel": "df5d4365b724cf81b8c6a7312509d0c22386097011ad1abe274afd5e9d3bbc5f"
+  },
+  "numpy": {
+    "license": "BSD License (see bundled notices)",
+    "metadata_sha256": "22d648f53848429464ca643b40d73b49a920d47876fc77c395d4dca4e834904a",
+    "source": "https://pypi.org/project/numpy/2.2.6/",
+    "wheel": "fc7b73d02efb0e18c000e9ad8b83480dfcd5dfd11065997ed4c6747470ae8915"
+  },
+  "nvidia-cublas-cu12": {
+    "license": "NVIDIA Proprietary Software",
+    "metadata_sha256": "310556f1c2c31ec517d4b049eaf12374081d1c52c8ef4d8eceab2aaf1edff2df",
+    "source": "https://pypi.org/project/nvidia-cublas-cu12/12.8.4.1/",
+    "wheel": "8ac4e771d5a348c551b2a426eda6193c19aa630236b418086020df5ba9667142"
+  },
+  "nvidia-cuda-cupti-cu12": {
+    "license": "NVIDIA Proprietary Software",
+    "metadata_sha256": "6df7fa2fcdfa046eb952f3f8c172f524b2e19a654ec037da3dbb32e93d9671d1",
+    "source": "https://pypi.org/project/nvidia-cuda-cupti-cu12/12.8.90/",
+    "wheel": "ea0cb07ebda26bb9b29ba82cda34849e73c166c18162d3913575b0c9db9a6182"
+  },
+  "nvidia-cuda-nvrtc-cu12": {
+    "license": "NVIDIA Proprietary Software",
+    "metadata_sha256": "376458a22054b4a36e110dfab570df4bc658c037a2fb47184bdc4dff7ab90d23",
+    "source": "https://pypi.org/project/nvidia-cuda-nvrtc-cu12/12.8.93/",
+    "wheel": "a7756528852ef889772a84c6cd89d41dfa74667e24cca16bb31f8f061e3e9994"
+  },
+  "nvidia-cuda-runtime-cu12": {
+    "license": "NVIDIA Proprietary Software",
+    "metadata_sha256": "00431338ea983d4be2f46f9fd29cec2fd9bfa39553933ca59fd37192e7d0f82f",
+    "source": "https://pypi.org/project/nvidia-cuda-runtime-cu12/12.8.90/",
+    "wheel": "adade8dcbd0edf427b7204d480d6066d33902cab2a4707dcfc48a2d0fd44ab90"
+  },
+  "nvidia-cudnn-cu12": {
+    "license": "LicenseRef-NVIDIA-Proprietary",
+    "metadata_sha256": "7dc7ea3541119ddea15ed9a68e9f01e4a160b164607abad22f9dec54e2937266",
+    "source": "https://pypi.org/project/nvidia-cudnn-cu12/9.10.2.21/",
+    "wheel": "949452be657fa16687d0930933f032835951ef0892b37d2d53824d1a84dc97a8"
+  },
+  "nvidia-cufft-cu12": {
+    "license": "NVIDIA Proprietary Software",
+    "metadata_sha256": "ed11d2273b98e3897dc87ae88fcd7a0661b8a4c96529b93a5d22799fd4898de5",
+    "source": "https://pypi.org/project/nvidia-cufft-cu12/11.3.3.83/",
+    "wheel": "4d2dd21ec0b88cf61b62e6b43564355e5222e4a3fb394cac0db101f2dd0d4f74"
+  },
+  "nvidia-cufile-cu12": {
+    "license": "NVIDIA Proprietary Software",
+    "metadata_sha256": "df713a26389a8052d17fee3c1521563e060b24a037983b3889fff54f906ef288",
+    "source": "https://pypi.org/project/nvidia-cufile-cu12/1.13.1.3/",
+    "wheel": "1d069003be650e131b21c932ec3d8969c1715379251f8d23a1860554b1cb24fc"
+  },
+  "nvidia-curand-cu12": {
+    "license": "NVIDIA Proprietary Software",
+    "metadata_sha256": "7d4df14884c3de2ec922c546d995cee62f9a0e5225b3eaf2d8951520212cbf6f",
+    "source": "https://pypi.org/project/nvidia-curand-cu12/10.3.9.90/",
+    "wheel": "b32331d4f4df5d6eefa0554c565b626c7216f87a06a4f56fab27c3b68a830ec9"
+  },
+  "nvidia-cusolver-cu12": {
+    "license": "NVIDIA Proprietary Software",
+    "metadata_sha256": "1f06a55dc8f2aef9eb20f018044bfa7731124698ba7b435d11c250c62eaf4dc3",
+    "source": "https://pypi.org/project/nvidia-cusolver-cu12/11.7.3.90/",
+    "wheel": "4376c11ad263152bd50ea295c05370360776f8c3427b30991df774f9fb26c450"
+  },
+  "nvidia-cusparse-cu12": {
+    "license": "NVIDIA Proprietary Software",
+    "metadata_sha256": "e83b3bf81e6a2c1dc4d4ddcd73b283a88e6f7f9d20385d280ec030dbf5384f22",
+    "source": "https://pypi.org/project/nvidia-cusparse-cu12/12.5.8.93/",
+    "wheel": "1ec05d76bbbd8b61b06a80e1eaf8cf4959c3d4ce8e711b65ebd0443bb0ebb13b"
+  },
+  "nvidia-cusparselt-cu12": {
+    "license": "NVIDIA Proprietary Software",
+    "metadata_sha256": "b264cea6951b70b52a3fd2ffaa88f9109eaf379633aa8d6e0832ecc92ddf6fba",
+    "source": "https://pypi.org/project/nvidia-cusparselt-cu12/0.7.1/",
+    "wheel": "f1bb701d6b930d5a7cea44c19ceb973311500847f81b634d802b7b539dc55623"
+  },
+  "nvidia-nccl-cu12": {
+    "license": "BSD-3-Clause",
+    "metadata_sha256": "f10617dee00ecd377a03e9103ebcf20c33305d0df47191a540498ab45f8ac67d",
+    "source": "https://pypi.org/project/nvidia-nccl-cu12/2.27.5/",
+    "wheel": "ad730cf15cb5d25fe849c6e6ca9eb5b76db16a80f13f425ac68d8e2e55624457"
+  },
+  "nvidia-nvjitlink-cu12": {
+    "license": "NVIDIA Proprietary Software",
+    "metadata_sha256": "776feab012c1f3efce8918975dc08aa01793aa33832d87b377caa0448cad4435",
+    "source": "https://pypi.org/project/nvidia-nvjitlink-cu12/12.8.93/",
+    "wheel": "81ff63371a7ebd6e6451970684f916be2eab07321b73c9d244dc2b4da7f73b88"
+  },
+  "nvidia-nvshmem-cu12": {
+    "license": "BSD-3-Clause",
+    "metadata_sha256": "5eeceb625d2604e342e726a758bee9be1639b6b47db3460c7eaae0bcc4f2be6e",
+    "source": "https://pypi.org/project/nvidia-nvshmem-cu12/3.3.20/",
+    "wheel": "d00f26d3f9b2e3c3065be895e3059d6479ea5c638a3f38c9fec49b1b9dd7c1e5"
+  },
+  "nvidia-nvtx-cu12": {
+    "license": "Apache 2.0",
+    "metadata_sha256": "c63c23e04e8cf04143721ff718cba87a2ae5630a50451b77f8357a0d26133cf1",
+    "source": "https://pypi.org/project/nvidia-nvtx-cu12/12.8.90/",
+    "wheel": "5b17e2001cc0d751a5bc2c6ec6d26ad95913324a4adb86788c944f8ce9ba441f"
+  },
+  "packaging": {
+    "license": "Apache-2.0 OR BSD-2-Clause",
+    "metadata_sha256": "f2fe7a3440ed0e67f703ec9cf0275c9f9b27be0eae3844258606caa7b0c56d62",
+    "source": "https://pypi.org/project/packaging/26.4/",
+    "wheel": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2"
+  },
+  "pandas": {
+    "license": "BSD License (see bundled notices)",
+    "metadata_sha256": "40ee953dc7ca155840b639a1881ff84578075187fce0ac20eeda55a7fa0d9a90",
+    "source": "https://pypi.org/project/pandas/2.3.3/",
+    "wheel": "dd7478f1463441ae4ca7308a70e90b33470fa593429f9d4c578dd00d1fa78838"
+  },
+  "python-dateutil": {
+    "license": "BSD License / Apache Software License",
+    "metadata_sha256": "e10ead93598aed51bdb28aa30ef64ee5d6ccc871e88741d220e504e979af4695",
+    "source": "https://pypi.org/project/python-dateutil/3.0.0/",
+    "wheel": "3c79630202e4152c6add678446984236efe4f57e84d8e892aab0637bab82e9fd"
+  },
+  "pytz": {
+    "license": "MIT",
+    "metadata_sha256": "25de974e5d389a44fdedb89074f9ce19de3c7ab685b682e9a945d1ab36fc60a5",
+    "source": "https://pypi.org/project/pytz/2026.6/",
+    "wheel": "7fed3fee8fd6bd4a2b7b75a8d56021d0624127bf69bd5691f115db929ac570b3"
+  },
+  "pyyaml": {
+    "license": "MIT",
+    "metadata_sha256": "a1784fe204710a47f24ede2e0416a0a809f65d254aa8ed3b21cd125cbab5164a",
+    "source": "https://pypi.org/project/pyyaml/6.0.5/",
+    "wheel": "b8af7b47814023c0a0be0a7d33e1d33100c02d11a3adbd77c04eb9e1d25c32b6"
+  },
+  "regex": {
+    "license": "Apache-2.0 AND CNRI-Python",
+    "metadata_sha256": "33859377dbf8dd38ee3de73fd97faebf4a63d50576e3cc1a9dfe44df08b0936a",
+    "source": "https://pypi.org/project/regex/2026.9.29/",
+    "wheel": "4fb41211d2333eb930a51e0546a65999761cf1f572a4da56ef9b8a62966c06f2"
+  },
+  "requests": {
+    "license": "Apache-2.0",
+    "metadata_sha256": "8c384ba3e979480faae2859d3c5e6c1276dd2c3616e322e124d52c8cfc556f27",
+    "source": "https://pypi.org/project/requests/2.34.2/",
+    "wheel": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0"
+  },
+  "safetensors": {
+    "license": "Apache Software License",
+    "metadata_sha256": "8768f97439fd846ac9bec48a5e4cba450b268142529db527ce4681d29833a736",
+    "source": "https://pypi.org/project/safetensors/0.6.2/",
+    "wheel": "8045db2c872db8f4cbe3faa0495932d89c38c899c603f21e9b6486951a5ecb8f"
+  },
+  "scikit-learn": {
+    "license": "BSD-3-Clause",
+    "metadata_sha256": "a301770d816e5ef5e2a262886115f1e6002637324f3bfe73f92378897dea8c63",
+    "source": "https://pypi.org/project/scikit-learn/1.7.2/",
+    "wheel": "7a58814265dfc52b3295b1900cfb5701589d30a8bb026c7540f1e9d3499d5ec8"
+  },
+  "scipy": {
+    "license": "BSD License (see bundled notices)",
+    "metadata_sha256": "c75caf32b67a13a9fc16aacf993a8bb883b7a69744ffe77cbbd4f3bfbad28f3d",
+    "source": "https://pypi.org/project/scipy/1.15.3/",
+    "wheel": "9e2abc762b0811e09a0d3258abee2d98e0c703eee49464ce0069590846f31d40"
+  },
+  "six": {
+    "license": "MIT",
+    "metadata_sha256": "562042078c2752549f6d8a7c86dbc5dd708088a7be6d80672ec7b07100b72468",
+    "source": "https://pypi.org/project/six/1.17.0/",
+    "wheel": "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274"
+  },
+  "sympy": {
+    "license": "BSD",
+    "metadata_sha256": "b756c2fbfd5be05ac5bdb0ebca61f55618f30f633ed92d88a5687429313a7595",
+    "source": "https://pypi.org/project/sympy/1.14.0/",
+    "wheel": "e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5"
+  },
+  "threadpoolctl": {
+    "license": "BSD-3-Clause",
+    "metadata_sha256": "029ce653dcfe225efdebe95d40c6539948bb7048d15de74bb8d9899c88a3de4f",
+    "source": "https://pypi.org/project/threadpoolctl/3.8.0/",
+    "wheel": "f1b49c82704d50f13ffae019c727b0fa4f6791a58f48f06a09c45face1be66da"
+  },
+  "tokenizers": {
+    "license": "Apache Software License",
+    "metadata_sha256": "15a5ddaf489f592b77e0a934c0eeb46b51130a94064ca129232afdb0a3868efc",
+    "source": "https://pypi.org/project/tokenizers/0.22.2/",
+    "wheel": "369cc9fc8cc10cb24143873a0d95438bb8ee257bb80c71989e3ee290e8d72c67"
+  },
+  "torch": {
+    "license": "BSD-3-Clause",
+    "metadata_sha256": "a7976fb5ed9044fb2bf421b99d888356a3a180d9e9ddd6ac10a46230bf68fc1a",
+    "source": "https://pypi.org/project/torch/2.9.1/",
+    "wheel": "9fd35c68b3679378c11f5eb73220fdcb4e6f4592295277fbb657d31fd053237c"
+  },
+  "tqdm": {
+    "license": "MPL-2.0 AND MIT",
+    "metadata_sha256": "b58a0f7908a7d7f3237756aca5f737864fc0ec4751ccc7dc81093853a01e6994",
+    "source": "https://pypi.org/project/tqdm/4.70.2/",
+    "wheel": "5420da0446299e28e4ffacbf567e78f76c304202c830ce2d8333284137ec592e"
+  },
+  "transformers": {
+    "license": "Apache 2.0 License",
+    "metadata_sha256": "ab7bf54a8650a611b6e045af2b681993f261302f7ee4dca8857712de0737c577",
+    "source": "https://pypi.org/project/transformers/4.57.3/",
+    "wheel": "c77d353a4851b1880191603d36acb313411d3577f6e2897814f333841f7003f4"
+  },
+  "triton": {
+    "license": "MIT License",
+    "metadata_sha256": "bbc16183b5b32e3cbcd2d59f725614443ec8e3fed7d244b9c8403b908bb10e07",
+    "source": "https://pypi.org/project/triton/3.5.1/",
+    "wheel": "5fc53d849f879911ea13f4a877243afc513187bc7ee92d1f2c0f1ba3169e3c94"
+  },
+  "typing-extensions": {
+    "license": "PSF-2.0",
+    "metadata_sha256": "b05084ca1d50879865178d9fff9fabeab61bdfb1f361bfbde95421ffc8f9be46",
+    "source": "https://pypi.org/project/typing-extensions/4.16.0/",
+    "wheel": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+  },
+  "tzdata": {
+    "license": "Apache-2.0",
+    "metadata_sha256": "8173da8700dd125e60c9caf7663d02ee3318851ee60d387b2b080f23a74a86a8",
+    "source": "https://pypi.org/project/tzdata/2026.6/",
+    "wheel": "0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec"
+  },
+  "urllib3": {
+    "license": "MIT",
+    "metadata_sha256": "8d8b17e8dc39bab931424002d4d59ebdb82dd623f177a5971710c911baa90e6d",
+    "source": "https://pypi.org/project/urllib3/2.8.1/",
+    "wheel": "12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435"
+  }
+}

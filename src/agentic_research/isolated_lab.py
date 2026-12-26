@@ -192,7 +192,10 @@ class Session(Lab):
         split = self.panel._read(key)
         if split is None:
             seeds = SystemRandom().sample(range(1, 2**31), 2*n)
-            split = self._split(seeds, n)
+            try:
+                split = self._split(seeds, n)
+            except (ValueError, OSError):
+                return self._invalid("无法按预设样本量划分两组。请核对文件、记录格式和可用样本数后修改方案。")
             self.panel._save(key, split)
         lab.update(split=digest(split))
         self.panel._save(f"lab/protocol-{self.version}", _protocol(lab))

@@ -13,10 +13,11 @@ authors = [{name = "Wenhao XU"}]
 dependencies = []
 
 [project.optional-dependencies]
-models = ["pydantic-ai-slim[openai,anthropic,google]>=2.84,<3", "genai-prices>=0.4,<1", "httpx2>=2.7,<3", "pypdf>=6.8,<7"]
+models = ["pydantic-ai-slim[openai,anthropic,google]>=2.84,<3", "genai-prices>=0.4,<1", "httpx2>=2.7,<3", "pypdf>=6.8,<7", "packaging>=24.2"]
+hub = ["packaging>=24.2"]
 taste = ["numpy>=1.24", "scipy>=1.10", "scikit-learn>=1.4", "threadpoolctl>=3.1"]
 experiments = ["numpy>=1.24", "torch>=2.3", "transformers>=4.40,<5", "tokenizers>=0.19", "safetensors>=0.4"]
-dev = ["pytest>=8", "ruff>=0.9", "build>=1", "pypdf>=6.8,<7", "numpy>=1.24"]
+dev = ["pytest>=8", "ruff>=0.9", "build>=1", "pypdf>=6.8,<7", "numpy>=1.24", "packaging>=24.2"]
 
 [project.scripts]
 agentic-research = "agentic_research.cli:main"
@@ -33,7 +34,7 @@ where = ["src"]
 "share/agentic-research/xunzheng/workspace" = ["tools/xunzheng/workspace/*.html", "tools/xunzheng/workspace/*.css", "tools/xunzheng/workspace/*.js"]
 
 [tool.setuptools.package-data]
-agentic_research = ["linux_wheels.json", "fixtures/*.py", "fixtures/*.json", "fixtures/*.txt", "fixtures/taste_corpus/*.json"]
+agentic_research = ["linux_wheels.json", "wheel_licenses.json", "fixtures/*.py", "fixtures/*.json", "fixtures/*.txt", "fixtures/taste_corpus/*.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

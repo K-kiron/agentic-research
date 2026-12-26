@@ -117,6 +117,13 @@ program separately. This optional route uses a non-root Ubuntu worker with
 Bubblewrap. CPU execution targets Ubuntu 22.04 on x86-64. CUDA requires
 a compatible NVIDIA GPU in WSL2.
 
+To explore resources beyond the catalog, choose
+[**Hugging Face · 自主检索**](docs/workspace.md#hugging-face-discovery).
+The team searches public Hub metadata, selects a model and a dataset file,
+and resolves compatible PyPI wheels. Check the pinned revisions, license
+declarations and download size before approving installation. The same
+isolated worker runs the program after separate PI approval.
+
 For a self-contained simulation or algorithm comparison, choose
 [**通用隔离实验 · Docker**](docs/workspace.md#isolated-python-experiments)
 at question selection. Review the team's complete Python program, watch

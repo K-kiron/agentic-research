@@ -6,6 +6,7 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
   const desk = $('#lab'), entries = $('#labEntries'), decision = $('#labDecision');
   const tabs = [...$('#labTabs').children];
   const phases = {design:'设计实验', protocol:'核对方案', pilot:'本地试跑', review:'复核试跑',
+    search:'拟定资源检索词', discover:'搜索与比较资源', resolve:'锁定版本与依赖',
     environment:'选择运行环境', resources:'核对实验资源', provision:'准备实验环境',
     lock:'锁定方案', final:'留出集验证', analysis:'分析正式结果', archive:'归档中', done:'实验结束', blocked:'需检查',
     repair:'自动调试', revise:'迭代实验', runtime:'检查隔离环境'};
@@ -14,11 +15,12 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
   const precise = n => Number.isFinite(n) ? Number((n * 100).toPrecision(5)) + '%' : '—';
   const cellName = name => name.replace('short','短').replace('long','长');
   const metric = n => Number.isFinite(n) ? String(Number(n.toPrecision(4))) : '—';
-  const phase = lab => ['environment','resources','provision'].includes(lab.phase)
+  const phase = lab => ['search','discover','resolve','environment','resources','provision'].includes(lab.phase)
     ? phases[lab.phase] : '第 ' + lab.iteration + ' 轮 · ' + (phases[lab.phase] || lab.phase);
   const latest = lab => lab.attempts?.at(-1);
   const isolated = window.isolatedTools?.({el, button, section, source, select, verdicts});
-  const adapter = lab => ['isolated','configured'].includes(lab.kind) ? isolated : sae;
+  const provisioned = lab => lab.kind === 'configured' || lab.kind === 'hub';
+  const adapter = lab => lab.kind === 'isolated' || provisioned(lab) ? isolated : sae;
   const methods = {full:'全步长主分析 · 半步长单列 · 逐格检查稳定性',
     joint:'两种步长合算 · 按方向整体检查稳定性'};
 
@@ -36,7 +38,7 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     return select;
   }
   const progress = state => state.decision?.title || state.lab.reason ||
-    (state.lab.phase === 'provision' && state.lab.preparation) ||
+    (['search','discover','resolve','provision'].includes(state.lab.phase) && state.lab.preparation) ||
     (['pilot','final'].includes(state.lab.phase) && state.lab.progress?.message) ||
     state.lab.analysis?.finding || state.events.at(-1)?.message || state.lab.question;
   let tab, stamp, connection;
@@ -125,7 +127,8 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
   function protocol(lab) {
     const box = section(lab.model, lab.question);
     if (!lab.plan) {
-      if (lab.kind === 'configured') isolated.resources(box,lab);
+      if (lab.reason) box.append(el('p',lab.reason,'runWarning'));
+      if (provisioned(lab)) isolated.resources(box,lab);
       else box.append(el('p','等待研究员提交假设、方法与对照。','sub'));
       return box;
     }
@@ -223,7 +226,7 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     }
     const box = section('留出集 · 一次性验证', lab.question);
     adapter(lab).resultDetails(box,lab);
-    if (lab.kind === 'configured') {
+    if (provisioned(lab)) {
       const labels = {select:'选题',redesign:'退回修改',provision:'准备环境',pilot:'批准试跑',
         iterate:'迭代',seal:'锁定验证',finish:'归档'};
       const notes = history.filter(row => Object.hasOwn(labels,row.action) && row.reason);
@@ -315,14 +318,15 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     $('#labBanner').classList.toggle('pending', !!state.decision);
     // Running progress does not disturb inspection of code, earlier pilots or evidence.
     const next = JSON.stringify([tab, [state.seq, [lab.plan,lab.config,lab.code,lab.iteration,lab.digest,lab.runtime,
-      lab.resources,lab.environment,lab.preparation,lab.resources && !lab.plan && lab.phase],
+      lab.resources,lab.environment,lab.preparation,lab.queries,lab.candidates,lab.previous,lab.reason,!lab.plan && lab.phase],
       lab.attempts, [lab.result,lab.analysis,lab.files,lab.final_run,lab.reason,state.history]][tab]]);
     if (stamp === next) return;
     const top = entries.scrollTop;
-    const opened = new Map([...entries.querySelectorAll('.labCode')].map(d => [d.firstChild.textContent,d.open]));
+    const key = item => item.dataset.key || item.firstChild.textContent;
+    const opened = new Map([...entries.querySelectorAll('.labCode')].map(d => [key(d),d.open]));
     entries.replaceChildren([() => live(state), protocol, adapter(lab).attempts,
       () => result(lab, state.history || [])][tab](lab));
-    for (const d of entries.querySelectorAll('.labCode')) d.open = opened.get(d.firstChild.textContent) ?? d.open;
+    for (const d of entries.querySelectorAll('.labCode')) d.open = opened.get(key(d)) ?? d.open;
     entries.scrollTop = top;
     stamp = next;
   }

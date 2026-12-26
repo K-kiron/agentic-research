@@ -94,6 +94,7 @@ button to reopen the setup page. Keep the private local links to yourself.
    ceilings use the same funds.
 5. Open the **PI 收件箱** to select, revise or reject proposals. When selecting
    a question, choose **实验方式**. The [configured](#configured-experiments),
+   [Hugging Face](#hugging-face-discovery),
    [Docker](#isolated-python-experiments) and [first-letter](#first-letter-intervention-lab)
    labs have separate approval steps. Leave host execution disabled for these labs.
 6. For **常规研究流程** only, expand the experiment files at design review
@@ -308,6 +309,93 @@ difference counts against it. Other results are inconclusive. Sign and
 McNemar require a zero threshold. They report ties separately, use only
 non-ties for the win probability and give an inconclusive verdict if all
 pairs tie. Their mean change is descriptive.
+
+## Hugging Face discovery
+
+Choose **Hugging Face · 自主检索** in a model-backed team project when the
+question calls for a model and dataset outside the bundled catalog. The team
+searches by repository name, selects one model and one dataset file, then
+proposes Python dependencies, a device and a paired experiment.
+
+### Start and review a search
+
+1. From the repository root, run `python -m pip install -e ".[hub]"` in the
+   launcher's virtual environment if using the standard-library chat driver.
+   The `[models]` extra already includes the required `packaging` dependency.
+   [Prepare the Ubuntu worker](#prepare-the-worker) with **CPython 3.10.12**.
+   The resolver targets that exact interpreter on Ubuntu 22.04 x86-64.
+2. In **研究方向**, allow at least six experiment calls. Twelve leaves room
+   for revised searches, repairs or a new proposal. In **PI 收件箱**, select
+   the question and set **实验方式** to **Hugging Face · 自主检索**.
+3. **确认选题** starts public metadata requests before resource approval.
+   Hugging Face receives search terms and repository lookups. PyPI and its
+   file service receive project and wheel metadata requests. These lookups
+   use no account tokens. Keep sensitive terms out of the topic and PI notes.
+   Calls to the team's configured providers remain subject to the project budget.
+4. Open **实验台** and expand **候选比较**. Each round uses one or two terms
+   per resource type and returns up to three eligible repositories per term.
+   If discovery or resolution fails, the team can try one more round within
+   budget. For a more targeted search, use **退回修改** when available and
+   suggest a public repository ID or a smaller model before the first pilot.
+5. Check the selection rationale, files, revisions, download estimate, device
+   and **依赖清单**, including transitive packages. Review the publishers'
+   license declarations, linked terms and any upstream restrictions on use,
+   sharing and attribution. Hashes identify files. They cannot
+   establish permission, code safety or scientific suitability.
+
+### Eligible resources
+
+The Hub search accepts public, ungated repositories with a single recognized
+[license declaration](https://huggingface.co/docs/hub/repositories-licenses)
+in the pinned card matching the Hub license tag. Supported IDs are `mit`,
+`apache-2.0`, `bsd-2-clause`, `bsd-3-clause`, `isc`, `cc0-1.0`, `cc-by-4.0`,
+`cc-by-sa-4.0`, `cdla-sharing-1.0`, `cdla-permissive-1.0` and
+`cdla-permissive-2.0`. Missing, custom or ambiguous declarations are rejected.
+
+- **Model.** One native Transformers architecture with root-level
+  `config.json` (up to 1 MiB), `tokenizer.json` (32 MiB) and a single
+  `model.safetensors` (2 GiB). Loading uses local files in `/model`.
+  Repository code, pickle weights and sharded checkpoints are unsupported.
+- **Dataset.** One UTF-8 file up to 32 MiB. Up to 20 compatible files appear
+  per candidate. Text (`.txt`) yields consecutive 768-character blocks and
+  drops the short tail. Blocks may cross documents. CSV (`.csv`) requires
+  unique column names in the first row. Each nonblank JSON Lines (`.jsonl`)
+  record must be a nonempty object. Both tabular formats yield JSON object
+  strings. Keep each serialized record within 7,600 JSON-escaped
+  characters and supply 8–64 distinct records per split. Limit physical CSV
+  and JSONL lines to 16,384 characters and the pool to 250,000 unique rows.
+- **Packages.** The team requests up to 12 distribution names including
+  `torch` and `transformers`. Bundled versions stay pinned. New dependencies
+  need stable compatible wheels from public PyPI, hashed wheel metadata and
+  a recognized license expression. Resolution can stop on conflicting pins.
+  No source builds, package extras or custom URLs are supported. The limits
+  for new wheels including transitive dependencies are 12 wheels, 128 MiB
+  each and 512 MiB combined. Extraction is limited to 1 GiB and
+  30,000 entries. Wheels needing installer scripts, `.data` layouts or
+  `.pth` files are unsupported.
+
+### Approve preparation and preserve evidence
+
+**批准准备环境** authorizes file downloads, installation and the worker
+self-test. The host rechecks the approved Hub commits and manifests, verifies
+Git blob IDs or LFS SHA-256 digests and records SHA-256 for the acquired files.
+New wheels are verified and unpacked without running build hooks. Review
+packages carefully because imported code runs inside the experiment sandbox.
+
+If preparation fails, check connectivity, disk space, the worker and GPU
+before approving another attempt. Use a new proposal for changed resources.
+The self-test checks the device, installed versions, architecture and
+tokenizer. The model still has to fit the [worker limits](#where-resources-come-from).
+CUDA targets NVIDIA on WSL2 and has no separate video memory quota.
+
+Follow [the pilot and lock steps](#review-and-run) for the offline Bubblewrap
+program. **批准试跑** authorizes development. **锁定并验证** authorizes a
+single held-out execution. Preserve `resources/hub-<version>/` and
+`study/review/lab/` with the project. The latter contains
+`registry-<version>.json` for the search, candidates and locked selection,
+`environment-<version>.json` for provisioning evidence and
+`split-<version>.json` for the assigned inputs. These records can include
+dataset excerpts and PI notes. Keep them private unless sharing is permitted.
 
 ## Isolated Python experiments
 
