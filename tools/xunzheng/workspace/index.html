@@ -9,8 +9,10 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="workspace.css">
   <link rel="stylesheet" href="team.css">
+  <link rel="stylesheet" href="experiments.css">
   <script defer src="scene.js"></script>
   <script defer src="team.js"></script>
+  <script defer src="experiments.js"></script>
   <script defer src="workspace.js"></script>
 </head>
 <body>
@@ -47,6 +49,7 @@
       <div class="pair">
         <button class="cmd" id="literature" aria-haspopup="dialog" hidden><i class="sym-books" aria-hidden="true"></i>文献追踪</button>
         <button class="cmd" id="choices"><i class="sym-bulb" aria-hidden="true"></i>选题与评审</button>
+        <button class="cmd" id="experiment" aria-haspopup="dialog" hidden><i class="sym-r3" aria-hidden="true"></i>实验台</button>
         <button class="cmd gold" id="primary">正在读取</button>
       </div>
     </section>
@@ -67,6 +70,28 @@
   </div>
   <div class="modalBody"></div>
   <div id="notice" role="alert" hidden></div>
+</dialog>
+<dialog id="lab" class="frame" aria-labelledby="labTitle">
+  <div class="modalTop">
+    <h2 id="labTitle">实验台</h2>
+    <small id="labStatus" role="status"></small>
+    <button class="tool" id="closeLab" autofocus>关闭 ×</button>
+  </div>
+  <div id="labTabs" role="group" aria-label="查看实验记录">
+    <button class="tab"><i class="sym-r3" aria-hidden="true"></i>实验现场</button>
+    <button class="tab"><i class="sym-bulb" aria-hidden="true"></i>方案与代码</button>
+    <button class="tab"><i class="sym-log" aria-hidden="true"></i>试跑记录</button>
+    <button class="tab"><i class="sym-books" aria-hidden="true"></i>正式结果</button>
+  </div>
+  <div id="labBanner">
+    <div>
+      <b id="labPhase"></b>
+      <span id="labNow"></span>
+      <progress id="labProgress" aria-label="当前任务进度" hidden></progress>
+    </div>
+    <button id="labDecision" class="cmd gold" hidden>处理 PI 决策 ›</button>
+  </div>
+  <div id="labEntries" class="scroll" role="region" tabindex="0"></div>
 </dialog>
 <dialog id="library" class="frame" aria-labelledby="libraryTitle">
   <div class="modalTop">

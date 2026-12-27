@@ -12,7 +12,7 @@ from .core import Campaign, _atomic, _hash, _json, _load, _lock, _IntegrityError
 from .research_contracts import STAGES, STAGE_INSTRUCTIONS, validate_brief, validate_stage
 
 
-_TERMINAL = {"rejected", "revision_required", "blocked", "interrupted", "complete"}
+_TERMINAL = {"rejected", "revision_required", "blocked", "interrupted", "complete", "lab_active", "lab_complete"}
 _IN_FLIGHT = {"planning", "executing", "synthesizing"}
 
 

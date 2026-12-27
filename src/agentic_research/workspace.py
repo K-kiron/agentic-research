@@ -141,6 +141,9 @@ class Project:
             self.budget.recover()
 
     def enrich(self, state):
+        if "discovery" in state and "lab" not in state:
+            from .lab_protocol import available
+            state = dict(state, experiment_available=available())
         if self.graphical:
             state = dict(state, graphical=True)
             if (state.get("decision") or {}).get("kind") == "execution":
@@ -155,7 +158,11 @@ class Project:
 
     def reports(self):
         """Serve generated reports and retained public evidence, never raw model traffic."""
-        if self.store.snapshot()["status"] != "complete":
+        state = self.store.snapshot()
+        if "lab" in state:
+            from .workspace_lab import reports
+            return reports(self.study, state["lab"])
+        if state["status"] != "complete":
             return {}
         root = self.study.directory
         files = {"study-report.html": root / "study-report.html"}
@@ -187,6 +194,9 @@ class Project:
     def call(self, role, payload, *, judge=None, capped=False, review_key=None, member=None):
         driver = self.router.judge(judge) if judge else self.router
         label = LABELS[role] + (f" {judge}/3" if judge else "")
+        if payload.get("experiment_task"):
+            label = {"design": "设计分层干预实验", "implement": "编写探针与中心差分代码",
+                     "review": "复核开发集诊断", "synthesis": "解释锁定的留出结果"}[role]
         fields = dict(role=role)
         if self.team_mode:
             state = self.store.snapshot()
@@ -328,7 +338,10 @@ class Project:
                 self.store.publish("team.unavailable", "所选模型尚不可用，未发出请求", patch=dict(
                     status="waiting", work="team", role="PI", decision=setup_decision(f"{exc}。")))
                 return
-        if state["work"] == "plan":
+        if state["work"] == "lab":
+            from .workspace_lab import Lab
+            Lab(self, state).advance()
+        elif state["work"] == "plan":
             self._plan()
         elif state["work"] == "execute":
             self._execute(state)
@@ -348,8 +361,10 @@ class Project:
         except Exception as error:
             if self.store.snapshot()["status"] != "stopped":
                 print(f"Workspace blocked: {error}", file=sys.stderr)
-                self.store.publish("research.blocked", "研究已暂停，请在本机终端检查错误和证据。",
-                                   patch=dict(status="blocked", role="", active_member=None, decision=None))
+                patch = dict(status="blocked", role="", active_member=None, decision=None)
+                if lab := self.store.snapshot().get("lab"):
+                    patch["lab"] = dict(lab, phase="blocked", reason="请检查本地记录、预算和权重。未自动重试。")
+                self.store.publish("research.blocked", "研究已暂停，请在本机终端检查错误和证据。", patch=patch)
 
 
 def serve_project(args):

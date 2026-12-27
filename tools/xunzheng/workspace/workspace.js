@@ -8,7 +8,8 @@
   const statuses = {running:'研究中', waiting:'待 PI 决策', complete:'已完成', stopped:'已停止', blocked:'需检查'};
   const verbs = {select:'确认选题', supplement:'补充证据', revise:'修改题目', execute:'批准实验',
     increase:'增加预算', stop:'停止研究', pause:'暂停研究', resume:'继续研究',
-    save_team:'保存团队', launch:'启动研究', reconfigure:'重新组队', retry_search:'继续检索'};
+    save_team:'保存团队', launch:'启动研究', reconfigure:'重新组队', retry_search:'继续检索',
+    pilot:'批准试跑', iterate:'迭代实验', redesign:'重新设计', seal:'锁定方案并验证', analyze:'重新分析', finish:'归档实验'};
   const crew = [
     ['撰写员', '拟题与写作', ['agenda', 'proposal', 'synthesis']],
     ['研究员', '文献与设计', ['literature', 'gap', 'design']],
@@ -59,6 +60,8 @@
     sprite(node, node.className.slice(4), 1.25));
   const teams = window.teamTools({el, button, sprite, open, body, panel, section, submit, view, notice,
     usd, figure, canSend, bind:id => {activeDecision = id; displayState();}});
+  const lab = window.experimentTools({el, button, section, view, clock, inbox,
+    editing:() => panel.open && activeDecision && activeDecision === view().decision?.id});
   function inspectCrew(i) {
     if (!view()) return;
     if (view().team) teams.show(i);
@@ -92,6 +95,7 @@
 
   function progress(state) {
     const idx = state.status === 'complete' ? steps.length : Object.keys(stages).indexOf(state.stage);
+    steps.at(-1).lastChild.textContent = state.lab && !state.draft ? '归档' : stages.writing;
     steps.forEach((node, i) => {
       node.className = i < idx ? 'past' : i === idx ? 'now' : '';
       node.firstChild.textContent = i < idx ? '✓' : i+1;
@@ -154,6 +158,7 @@
       $('#panel fieldset').disabled = expired || current.paused || !canSend();
     }
     teams.update(state);
+    lab.update(state, !online ? '重连中' : held ? '画面暂停' : state.paused ? '研究暂停中' : 'LIVE · 已连接');
     if ($('#library').open) libraryStatus(state);
     progress(state);
   }
@@ -186,7 +191,8 @@
     $('#primary').textContent = decision?.kind === 'team' ? '配置研究团队 ›' :
       decision ? '处理 PI 决策 ›' : status === 'complete' ? '查看研究结果 ›' : '查看研究档案 ›';
     $('#choices').disabled = !state.cards?.length;
-    $('#choices').hidden = !!state.discovery && !state.cards?.length;
+    $('#choices').hidden = !!state.lab || (!!state.discovery && !state.cards?.length);
+    $('#experiment').hidden = !state.lab;
     $('#literature').hidden = !state.discovery;
     if (state.discovery) {
       const d = state.discovery;
@@ -197,6 +203,7 @@
       }
       if ($('#library').open) drawLibrary(state);
     }
+    if (state.lab && !decision) lab.focus(state, focus);
     $('#position').textContent = '第 ' + state.seq + ' 条';
     $('#latest').replaceChildren(...events.slice(-3).reverse().map(event => {
       const node = button('', () => openLog(null,event.seq), 'event');
@@ -635,6 +642,7 @@
     scores.id = 'scores';
     body.append(reportLinks(state),scores,section(state.project || '研究方向',state.topic));
     libraryButton(state);
+    if (state.lab) lab.link(body, state.lab);
     updateFigures(state);
     if (state.cards?.length) {
       const chosen = state.cards.find(c => c.id === state.selected);
@@ -654,7 +662,8 @@
     if (!state.history?.length) body.append(el('p','暂无已提交的决策。','sub'));
     for (const row of [...(state.history || [])].reverse()) {
       const action = state.demo && row.action === 'revise' ? '提出改题' : verbs[row.action] || row.action;
-      const title = ['V'+row.revision, row.team_version && '团队 T'+row.team_version, action, row.selected].filter(Boolean);
+      const title = ['V'+row.revision, row.team_version && '团队 T'+row.team_version, action, row.selected,
+        row.experiment && '首字母实验'].filter(Boolean);
       const notes = [...new Set([row.previous && '原题 · ' + row.previous,row.question,row.reason,row.amount && usd(row.amount)])].filter(Boolean);
       const entry = section(title.join(' · '), notes.join('\n'));
       if (row.cards?.length) teams.archive(entry,row);
@@ -743,6 +752,7 @@
     if (decision) {
       body.append(el('p',decision.summary,'info warn'));
       libraryButton(state);
+      if (state.lab) lab.link(body, state.lab, decision.kind === 'lab');
       if (decision.kind === 'execution') {
         if (state.plan) body.append(section('实验设计',state.plan));
         if (state.inputs) {
@@ -768,7 +778,12 @@
   function actions(decision, choice = () => null) {
     const group = el('fieldset'), bar = el('div', null, 'actions');
     group.append(el('legend','提交决定'));
-    const label = el('label',decision.kind === 'review' ? 'PI 意见（改题时请在此填写新问题）' : 'PI 意见（选填）');
+    const experimentMode = decision.kind === 'review' && view().discovery && view().experiment_available === true
+      ? lab.option(group) : null;
+    const analysisMode = decision.actions.some(a => a.id === 'pilot')
+      ? lab.analysisChoice(group, view().lab.config) : null;
+    const label = el('label',decision.kind === 'review' ? 'PI 意见（改题时请在此填写新问题）' :
+      decision.actions.some(a => a.id === 'redesign') ? 'PI 意见（退回时请填写修改意见）' : 'PI 意见（选填）');
     const reason = el('textarea');
     reason.rows = 2;
     reason.maxLength = 2000;
@@ -788,13 +803,22 @@
     function act(action) {
       if (!canSend() || activeDecision !== current.decision?.id) return;
       const cmd = {action, decision_id:decision.id};
+      if (action === 'pilot') {
+        if (!analysisMode.reportValidity()) return;
+        cmd.analysis_mode = analysisMode.value;
+      }
       if (['select','revise'].includes(action)) {
         const card = choice();
         if (!card || (action === 'select' && card.runnable === false))
           return notice('请选择能用当前材料验证的问题。');
         cmd.choice = card.id;
+        if (action === 'select' && experimentMode?.checked) cmd.experiment = true;
       }
       if (reason.value.trim()) cmd.reason = reason.value.trim();
+      if (action === 'redesign' && !cmd.reason) {
+        reason.focus();
+        return notice('请在 PI 意见中填写需要修改的实验条件。');
+      }
       if (action === 'revise' && !cmd.reason) {
         reason.focus();
         return notice('请在 PI 意见中填写修改后的研究问题。');
@@ -806,10 +830,12 @@
       }
       if (action === 'stop' && !confirm('确认停止本项目的研究？已产生的费用和已有证据将保留。')) return;
       if (action === 'execute' && !confirm('批准本次实验设计并执行本地程序？')) return;
+      if (action === 'seal' && !confirm('锁定当前方案，使用留出集进行一次正式验证？锁定后不能再调参或重跑。')) return;
       submit(cmd);
     }
     for (const action of decision.actions) {
-      const cls = action.id === 'stop' ? 'stop' : ['select','execute','increase'].includes(action.id) ? 'cmd gold' : 'cmd';
+      const cls = action.id === 'stop' ? 'stop' :
+        ['select','execute','increase','pilot','seal','finish'].includes(action.id) ? 'cmd gold' : 'cmd';
       const item = button(action.label, () => act(action.id), cls);
       if (action.id === 'reconfigure') item.id = 'reconfigureTeam';
       bar.append(item);
@@ -822,6 +848,7 @@
 
   async function submit(command) {
     if (!canSend()) return;
+    let showLab = false;
     pending = true;
     displayState();
     try {
@@ -832,7 +859,10 @@
       });
       const result = await response.json();
       if (response.ok && result.ok) {
-        if (command.decision_id && command.decision_id === activeDecision) panel.close();
+        if (command.decision_id && command.decision_id === activeDecision) {
+          panel.close();
+          showLab = command.experiment || ['pilot','iterate','redesign','seal','analyze','finish'].includes(command.action);
+        }
       } else {
         if (!panel.open) open('指令未生效');
         notice(result.error || '提交失败，请检查最新状态。');
@@ -844,6 +874,7 @@
       await refresh();
       pending = false;
       displayState();
+      if (showLab && current.lab && !panel.open && !held) lab.show();
     }
   }
 
@@ -894,7 +925,10 @@
           return;
         }
         render();
-        if (location.hash === '#literature') {
+        if (location.hash === '#experiment' && current.lab) {
+          history.replaceState(null,'',location.pathname);
+          lab.show();
+        } else if (location.hash === '#literature') {
           history.replaceState(null,'',location.pathname);
           showLibrary();
         } else if (['#team','#pi'].includes(location.hash)) {
@@ -910,7 +944,8 @@
   panel.onclose = () => { if (!panel.open) { activeDecision = null; teams.clear(); } };
   const primary = () => view()?.decision ? inbox() : project();
   for (const [key, fn] of Object.entries({
-    primary, focus:() => readingNow(view()) ? showLibrary() : primary(), literature:() => showLibrary(),
+    primary, focus:() => view().lab && !view().decision ? lab.show() : readingNow(view()) ? showLibrary() : primary(),
+    literature:() => showLibrary(), experiment:() => lab.show(),
     inbox, project, team:() => teams.show(), topic:project, journal:() => openLog(),
     ledger, budget:ledger, choices:() => review(), display:toggleDisplay,
     pause:() => submit({action:current.paused ? 'resume' : 'pause'})

@@ -109,6 +109,12 @@ to start with a direction alone. Watch the team refine searches, read accessible
 papers, follow references and identify missing evidence. Inspect each quotation
 in its retained context before deciding which question deserves an experiment.
 
+For the first-letter probe question, use the optional
+[GPT-2 intervention lab](docs/workspace.md#first-letter-intervention-lab).
+Inspect the team's design and estimator code, approve development runs,
+then lock one evaluation on separate words. Measurements run locally and
+stream to the same project. This path ends with an evidence archive.
+
 Start **Xunzheng (寻证号)** with a new offline research project and open the
 loopback URL printed in the terminal.
 

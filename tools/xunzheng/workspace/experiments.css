@@ -1,0 +1,85 @@
+#overview:has(#experiment:not([hidden])) .pair .icon {display:none}
+#panel .modalBody .labOption {
+  display:flex;align-items:flex-start;gap:.65em;margin:.48em 0;padding:.66em .86em;cursor:pointer;
+  border:2px solid #6b9eb4;background:#e9f8ff;box-shadow:inset 0 0 0 2px white;border-radius:.42em
+}
+#panel .labOption:has(:checked) {border-color:#bd760f;background:#fff1be}
+#panel .labOption input {margin:.1em 0;flex:none;accent-color:#007180}
+#panel .labOption small {display:block;margin-top:.22em;font-weight:500;line-height:1.55}
+#analysisMode {display:block;width:100%;min-width:0;margin:.5em 0;padding:.6em;background:#fff4cb;
+  border:2px solid #956727;border-radius:.38em;color:var(--ink);font:inherit}
+#analysisMode + small {display:block;margin-bottom:.7em}
+#lab {
+  width:min(94%,980px);height:min(88dvh,47em);padding:0;overflow:hidden;color:var(--ink);
+  font-size:clamp(14px,min(1.28vw,2.14vh),19px);font-variant-numeric:tabular-nums
+}
+#lab[open] {display:flex;flex-direction:column}
+#lab::backdrop {background:#03193394}
+#lab .modalTop {gap:.72em}
+#labTitle {font-size:1.14em;white-space:nowrap}
+#labStatus {margin-right:auto;color:#fff1ad}
+#labTabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7em;padding:.8em 1em .65em}
+#labTabs .tab {display:flex;align-items:center;justify-content:center;gap:.5em;min-height:2.7em}
+#labTabs i {mix-blend-mode:multiply}
+#labBanner {
+  display:flex;gap:.8em;align-items:center;padding:.54em .8em;margin-inline:.36em;
+  background:#d9f4fa;color:#084765;border-block:1px solid #79acc4
+}
+#labBanner.pending {background:#ffefbf;color:#71390b;border-color:#e1a543}
+#labBanner>div {flex:1;min-width:0}
+#labPhase:before {
+  content:'';display:inline-block;background:#87df4a;border:2px solid #285519;
+  box-shadow:inset 2px 2px #c9ff86;width:.54em;height:.54em;margin-right:.56em
+}
+#labBanner.pending #labPhase:before {background:#ffaf1e;border-color:#763e0e;box-shadow:inset 2px 2px #fff6b0}
+#labNow {display:block;font-size:.93em;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin-top:.12em}
+#labProgress {display:block;width:100%;height:.68em;accent-color:#088190;margin-top:.24em}
+#labDecision {min-height:2.6em}
+#labEntries {flex:1;margin:.25em .38em .45em;padding:.2em .75em 1em;overscroll-behavior:contain;overflow-wrap:anywhere}
+#labEntries h3 {font-size:1.09em;line-height:1.48;margin-top:.55em}
+#labEntries h3:first-child {margin-top:0}
+#labEntries p {white-space:pre-line}
+#lab .inputCode {
+  background:#0b2d49;color:#d5f7ff;border:2px solid #001e31;box-shadow:inset 0 0 0 2px #27728f;
+  padding:1em;font:500 .94em/1.55 ui-monospace,Consolas,monospace;margin:.35em 0
+}
+.labFiles {display:flex;flex-wrap:wrap;gap:.64em;margin:.6em 0}
+.labFiles .tool {text-decoration:none;white-space:normal;overflow-wrap:anywhere;min-height:2.5em}
+.labEvent {display:flex;gap:.8em;padding:.54em .2em;line-height:1.5;border-bottom:1px solid #bed3d9;font-size:.94em}
+.labEvent time {font-weight:800;color:var(--teal)}
+.labMetrics {
+  display:grid;grid-template-columns:1fr auto;gap:.52em .38em;margin:.6em 0;padding:.65em .78em;
+  border:2px solid #81adbe;background:#ecfaff;box-shadow:inset 0 0 0 2px white;border-radius:.4em;
+  font-variant-numeric:tabular-nums
+}
+.labValue {color:#0a4158;font-weight:800}
+.labBar,.labMetrics p {grid-column:1/-1}
+.entry .labMetrics p {margin:0}
+.labMetrics .labWarning {color:#962d0c}
+.labBar {display:grid;align-items:center;gap:.7em;grid-template-columns:auto 1fr 6em;font-size:.94em}
+.labBar b:last-child {text-align:right}
+.labBar span {height:1em;border:2px solid #184661;background:#c4deeb;box-shadow:0 1px white}
+.labBar i {
+  display:block;width:0;height:100%;background:repeating-linear-gradient(90deg,transparent 0 11px,#11355859 11px 13px),
+    linear-gradient(#bcdffd 20%,#5d98ed 21% 65%,#416cc1 66%)
+}
+.labBar+.labBar i {
+  background:repeating-linear-gradient(90deg,transparent 0 11px,#11355859 11px 13px),
+    linear-gradient(#a0ffdf 20%,#22bdb0 21% 65%,#04887f 66%)
+}
+@media(max-width:670px) {
+  #overview:has(#experiment:not([hidden])) .pair button {font-size:.87em;white-space:normal}
+  #lab .modalTop {gap:.4em;padding:.65em}
+  #labStatus {font-size:.8em}
+  #labTitle {font-size:1.06em}
+  #labTabs {gap:.3em;padding:.72em .58em}
+  #labTabs .tab {font-size:.88em;padding:.5em .1em}
+  #labTabs i {display:none}
+  #labBanner {padding:.46em .5em;gap:.4em}
+  #labDecision {font-size:.88em;padding-inline:.44em}
+  #labEntries {padding:.2em .4em 1em}
+  #labEntries .entry {padding:.54em .68em}
+  .labMetrics {padding:.48em}
+  .labBar {gap:.42em;grid-template-columns:auto 1fr 5.5em}
+  .labValue {grid-column:1/-1}
+}
