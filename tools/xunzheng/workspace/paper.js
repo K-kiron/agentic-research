@@ -4,10 +4,12 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
   const $ = selector => document.querySelector(selector);
   const desk = $('#paperDesk'), entries = $('#paperEntries'), versions = $('#paperVersions');
   const tabs = [...$('#paperTabs').children], error = $('#paperError'), next = $('#paperNext');
-  const phases = {ready:'等待授权', running:'写作与评审中', decision:'待 PI 决策', gaps:'待 PI 处理缺口',
+  const phases = {ready:'等待授权', running:'写作与评审中', decision:'待 PI 决策', gaps:'待 PI 处理缺口', evidence:'核证待 PI 处理',
     approved:'已批准导出', blocked:'写作中断', stopped:'已结束写作'};
   const actions = {start:'仅用存档写作', explore:'联网补证与写作', revise:'退回修订', approve:'批准本地导出',
-    resume:'继续写作', stop:'结束写作', investigate:'授权独立审读', extend:'追加额度并续查', conclude:'保留缺口并修稿'};
+    resume:'继续写作', stop:'结束写作', investigate:'授权独立审读', extend:'追加额度并续查', conclude:'保留缺口并修稿',
+    audit:'逐条核证并修稿',fund:'追加核证额度'};
+  const claimActions = ['start','explore','investigate','revise','audit','fund'];
   const recommendations = {accept:'接受', revise:'建议修改', reject:'不建议接收'};
   const progress = {search:'检索中',select:'筛选中',fetch:'获取正文',read:'分段阅读',compare:'对照研究',done:'本轮结束',
     adapt:'调整检索策略'};
@@ -19,8 +21,8 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
   const reviewsOfEvidence = {verified:'已核对',unsupported:'缺少支撑',uncertain:'未确定',bounded:'范围明确',overstated:'表述过强'};
   const gaps = {reading:'补证中',checked:'已核对',unresolved:'未解决'};
   let data, timer, request, sending = false, tab, pinned, feedback = '', selectedSeat, setup;
-  let configuring = false, panelVersion, allowance = '24';
-  const pending = () => ['decision','blocked','gaps'].includes(data?.phase);
+  let configuring = false, panelVersion, allowance = '24', claimAllowance = '48';
+  const pending = () => ['decision','blocked','gaps','evidence'].includes(data?.phase);
   const label = () => pending() ? '论文 · PI 决策 ›' :
     data?.phase === 'approved' ? '论文与导出 ›' : '论文工作台 ›';
   const latest = () => data.drafts.at(-1);
@@ -44,6 +46,26 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     const info = profileInfo(id);
     return info ? info.provider + ' / ' + info.model : id;
   };
+  const claimsView = window.paperClaims({el,button,section,article,queryTrail,stage});
+  function claimStatus(parent) {
+    const actions = data.actions;
+    if (!data.claims && !actions.includes('audit')) return;
+    const box = claimsView.status(data);
+    if (data.claims) {
+      box.append(button('逐条查看依据 ›',() => { pinned = null; draw('claims'); },'tool'));
+    }
+    if (actions.includes('audit') || actions.includes('fund')) {
+      box.append(button(actions.includes('fund') ? '追加核证额度 ›' : '设置核证额度 ›',authorizeClaims,'tool gold'));
+    }
+    parent.append(box);
+  }
+
+  function authorizeClaims() {
+    if (tab !== 'pi') draw('pi');
+    const field = $('#claimBudget');
+    field.focus({preventScroll:true});
+    field.scrollIntoView({block:'center'});
+  }
 
   function team(parent) {
     const group = el('div', null, 'paperCrew');
@@ -70,6 +92,7 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
 
   function live() {
     entries.append(section('研究问题', data.question));
+    claimStatus(entries);
     if (data.independent || data.actions.includes('investigate')) entries.append(inspectButton());
     if (data.research?.enabled) {
       const current = data.research.rounds.at(-1);
@@ -87,13 +110,13 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     }
   }
 
-  function preview(draft) {
+  function preview(draft, sentence) {
     pinned = draft.version;
     const frame = el('iframe');
     frame.title = '论文 V' + draft.version + ' · ' + draft.title;
     frame.setAttribute('sandbox','');
     frame.referrerPolicy = 'no-referrer';
-    frame.src = 'paper/v' + Number(draft.version) + '.html';
+    frame.src = 'paper/v' + Number(draft.version) + '.html' + (sentence ? '#sentence-' + encodeURIComponent(sentence) : '');
     entries.append(frame);
   }
 
@@ -143,12 +166,29 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
 
   // Keep an open reading position while new search and review events arrive.
   const articles = new Map();
-  function article(source, draft, reading) {
-    const citation = draft?.citations?.[source.id];
-    const key = [source.id,source.sha256,draft?.version,reading?.round].join('/');
+  function anchored(citation, offsets, chars, side) {
+    const start = citation.offset, end = start + Array.from(citation.quote).length;
+    // Merged aliases can reorder notes. Locate the actual span, never its list index.
+    return offsets.some(note => {
+      const left = note.offset, right = left + Array.from(note.quote).length;
+      if (!side) return left <= start && end <= right;
+      if (!Number.isInteger(left) || left < 0 || !note.quote || chars.slice(left,right).join('') !== note.quote)
+        return false;
+      // The server trims whitespace from each adjacent 220-code-point window.
+      return side === 'before'
+        ? start >= left - 220 && end <= left && !chars.slice(end,left).join('').trim()
+        : start >= right && end <= right + 220 && !chars.slice(right,start).join('').trim();
+    });
+  }
+
+  function article(source, draft, reading, link, occurrence) {
+    const citation = link || draft?.citations?.[source.id];
+    // A passage may appear under several claims. They need separate disclosure state.
+    const key = JSON.stringify([source.id,source.sha256,draft?.version,reading?.round,occurrence,link?.id,link?.offset,link?.quote]);
     if (articles.has(key)) return articles.get(key);
     const panel = el('details',null,'paperFull');
-    const summary = el('summary',citation ? '全文定位 · V' + draft.version + ' 引文' : '阅读存档全文 · 定位摘录');
+    const summary = el('summary',!citation ? '阅读存档全文 · 定位摘录' :
+      draft ? '全文定位 · V' + draft.version + ' 引文' : '全文定位 · 字符 ' + citation.offset);
     panel.dataset.source = source.id;
     panel.append(summary);
     panel.ontoggle = async () => {
@@ -168,9 +208,14 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
         body.setAttribute('aria-label',source.title);
         const jumps = el('div',null,'paperRow');
         let start = 0;
-        if (citation && (citation.sha256 !== source.sha256 || citation.quote !== draft.quotes[source.id]
-          || !offsets.some(n => n.offset <= citation.offset &&
-            n.offset + Array.from(n.quote).length >= citation.offset + Array.from(citation.quote).length)))
+        if (link) {
+          const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+          const hash = Array.from(new Uint8Array(bytes),b => b.toString(16).padStart(2,'0')).join('');
+          if (hash !== link.sha256) throw new Error();
+        }
+        const side = link?.id.match(/\.(before|after)$/)?.[1];
+        if (citation && (citation.sha256 !== source.sha256 || (draft && citation.quote !== draft.quotes[source.id])
+          || !anchored(citation,offsets,chars,side)))
           throw new Error();
         // A later reread can add passages to the same article. Keep each round's highlights separate.
         const notes = reading?.notes ?? offsets;
@@ -183,7 +228,7 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
           const mark = el('mark',quote);
           body.append(chars.slice(start,offset).join(''),mark);
           start = end;
-          jumps.append(button(citation ? '定位本版引文' : '摘录 ' + (jumps.childElementCount + 1),() => {
+          jumps.append(button(citation ? (draft ? '定位本版引文' : '定位论断依据') : '摘录 ' + (jumps.childElementCount + 1),() => {
             body.focus({preventScroll:true});
             mark.scrollIntoView({block:'center'});
           },'tool'));
@@ -502,6 +547,7 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
   function checks(draft) {
     const scope = section('核对范围', data.check_note, 'entry sel');
     if (draft) for (const check of draft.checks) scope.append(el('p',check));
+    if (draft?.claim_rows) scope.append(button('查看逐条论断与依据 ›',() => draw('claims'),'tool gold'));
     const sources = data.sources.filter(source => draft?.source_ids?.includes(source.id) ??
       (!draft || source.kind !== 'full text'));
     entries.append(scope, el('h3',(draft ? 'V' + draft.version + ' · ' : '') + '证据来源 · ' + sources.length));
@@ -555,7 +601,7 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
   function researchScope() {
     return '允许研究员向 arXiv 和 Hugging Face Papers 发送公开检索词并获取论文正文。'
       + '最多 2 轮、4 次关键词检索、4 篇论文。研究员、作者和评审合计最多追加 '
-      + data.research_limit + ' 次模型调用，计入项目预算。不重跑留出集。';
+      + data.research_limit + ' 次模型调用，计入项目预算。送审前的逐条核证与补读另按核证额度执行。不重跑留出集。';
   }
 
   function credentials(form, fields, profiles, reader) {
@@ -597,18 +643,24 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
   const networkScope = '向 arXiv 和 Hugging Face Papers 发送公开检索词及论文编号。所选模型会收到稿件正文、引文、封存结果和相关论文内容。';
   const panelScope = '报告、修稿与复审另预留至多 22 次模型尝试（含纠错和一次退修）。所有模型调用仍受个人、角色和项目预算约束。不重跑实验。';
 
-  function budgetField(parent, extend = false) {
-    const label = el('label',extend ? '每个待处理席位追加' : '每席审读额度','paperAllowance');
+  function budgetField(parent, extend = false, claims = false) {
+    const title = claims ? (extend ? '追加核证额度' : '逐条核证额度') : (extend ? '每个待处理席位追加' : '每席审读额度');
+    const label = el('label',title,'paperAllowance');
     const input = el('input');
-    input.id = 'paperBudget';
+    input.id = claims ? 'claimBudget' : 'paperBudget';
     input.type = 'number';
     input.inputMode = 'numeric';
     input.min = 1;
     input.max = 10000;
     input.required = true;
-    input.value = allowance;
-    input.oninput = () => { allowance = input.value; };
-    label.append(input,'点',el('small','各席分开计。审读期间每次模型请求、关键词检索或获取正文各用 1 点，按剩余额度调整轮数。'));
+    input.value = claims ? claimAllowance : allowance;
+    input.oninput = () => {
+      if (claims) claimAllowance = input.value;
+      else allowance = input.value;
+    };
+    label.append(input,'点',el('small',claims
+      ? '作者送审前逐句核对。每次核证、改写、检索或取文各用 1 点，含重试。正式撰稿和评审另计。'
+      : '各席分开计。审读期间每次模型请求、关键词检索或获取正文各用 1 点，按剩余额度调整轮数。'));
     parent.append(label);
     return input;
   }
@@ -677,6 +729,7 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     status.append(warning);
     if (data.independent) status.append(inspectButton());
     const budget = budgetField(form);
+    const claims = budgetField(form,false,true);
     info.append(el('strong','授权范围 · 作者 ' + writer.name + ' · ' + profileName(writer.profile)),
       el('p',networkScope + panelScope),el('small','策略限单行 500 字，请勿填写密钥或私密信息。'));
     const note = el('textarea'), label = el('label','PI 意见（可选，将发给三位评审）');
@@ -695,13 +748,13 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
         if (!input.reportValidity()) return;
       }
       for (const choice of cards.querySelectorAll('select')) if (!choice.reportValidity()) return;
-      if (!budget.reportValidity()) return;
+      if (!budget.reportValidity() || !claims.reportValidity()) return;
       const keys = collectKeys(fields,profiles());
       if (!keys || !confirm('确认授权 V' + latest().version + ' 独立审读与修订，每席 ' +
-        budget.valueAsNumber + ' 点？\n\n' + networkScope + panelScope)) return;
+        budget.valueAsNumber + ' 点，作者另有 ' + claims.valueAsNumber + ' 点可联网核证？\n\n' + networkScope + panelScope)) return;
       for (const input of fields.values()) input.value = '';
       const reviewers = setup.map(r => ({profile:r.profile,strategy:r.strategy.trim()}));
-      submit('investigate',note.value.trim(),keys,reviewers,budget.valueAsNumber);
+      submit('investigate',note.value.trim(),keys,reviewers,budget.valueAsNumber,claims.valueAsNumber);
     },'cmd gold');
     launch.dataset.action = 'investigate';
     const row = el('div',null,'paperRow');
@@ -750,7 +803,9 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     if (data.actions.includes('explore')) {
       scope.append(el('strong','单独授权 · 联网补证与写作'),el('p',researchScope()),
         el('small','模型会接收所选文献正文。请勿在 PI 意见中填写不适合公开检索的内容。'));
-    } else if (data.independent || data.research?.enabled) scope.append(el('p','继续后仍在已授权范围内联网补证与评审。'));
+    } else if (data.actions.includes('resume') && data.claims) {
+      scope.append(el('p',data.claims.online ? '从断点继续，沿用已授权的联网核证范围。' : '从断点继续，核证仍仅用存档。'));
+    }
     scope.append(el('small','可用金额包含写作预留，评审和研究员仅可用未预留余额。恢复时重试也可能产生费用。'));
     form.append(scope);
     team(form);
@@ -759,10 +814,13 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
 
   function decision() {
     const gaps = data.phase === 'gaps';
+    const funding = data.phase === 'evidence';
+    const offline = action => action === 'start' || (action === 'fund' && !data.claims.online);
     if (gaps) gapDecision();
-    if (approved() && !gaps) exports(approved());
+    if (!gaps) claimStatus(entries);
+    if (approved() && !gaps && !funding) exports(approved());
     const draft = latest();
-    if (!gaps && (data.independent || data.actions.includes('investigate'))) {
+    if (!gaps && !funding && (data.independent || data.actions.includes('investigate'))) {
       const info = section('独立审读 · V' + (data.independent?.version || draft.version),
         !data.independent ? '为每位评审选择模型与检索策略，主动查找反例。' :
           data.independent.revealed ? '三份报告已公开，可对照段落查看反证和证据缺口。' : '各席意见保密，三份报告完成后一起公开。');
@@ -774,14 +832,20 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     if (available.length) {
       const form = el('fieldset');
       const fields = new Map(), note = el('textarea'), row = el('div',null,'paperRow');
-      const needsCalls = action => ['start','explore','resume','revise','extend','conclude'].includes(action);
+      const needsCalls = action => claimActions.includes(action) || ['resume','extend','conclude'].includes(action);
       if (draft && draft !== approved() && !gaps) {
         const votes = draft.reviews.map(r => r.reviewer + ' · ' + recommendations[r.recommendation]).join('　');
         const summary = section('当前稿件 V' + draft.version + ' · ' + draft.title,votes);
         summary.append(button('查看本轮评审 ›', () => { pinned = null; draw('reviews'); },'tool'));
         form.append(summary);
       } else if (!draft) form.append(section('研究问题',data.question));
-      let budget;
+      let budget, claims;
+      if (available.some(a => claimActions.includes(a))) {
+        claims = budgetField(form,funding,true);
+        if (available.some(offline)) form.append(el('small','仅用存档写作时不检索新文献。证据不足的表述会被收窄或提交 PI 判断。'));
+        if (available.some(a => !offline(a) && claimActions.includes(a)))
+          form.append(el('small','授权联网后，作者可针对证据不足的论断追加检索、精读和改写。' + networkScope));
+      }
       if (gaps) {
         budget = budgetField(form,true);
         form.append(el('small','仅续查时追加点数。'+networkScope+panelScope));
@@ -808,6 +872,8 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
       };
       label.append(note);
       if (gaps) label.append(el('small','必填。续查指导请写成一行，将发给所有待处理席位，勿夹带其他席位的检索结果、摘录或意见。'));
+      if (available.includes('audit')) label.append(el('small','逐条核证需说明关注点。原稿保留，修订后由三席复审，仍需 PI 批准导出。'));
+      if (funding) label.append(el('small','请说明追加核证的原因和核对重点。原有依据与核证进度保留。'));
       if (data.actions.includes('revise')) label.append(el('small','退回修订需说明修改要求，将再执行一轮写作与评审。'));
       if (data.actions.includes('approve') && needsNote) {
         label.append(el('small','仍有证据或评审意见待确认，批准导出需写明理由。'));
@@ -823,7 +889,7 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
             note.reportValidity();
             return;
           }
-          if (!reason && (['revise','extend','conclude'].includes(action) || (action === 'approve' && needsNote))) {
+          if (!reason && (['revise','extend','conclude','audit','fund'].includes(action) || (action === 'approve' && needsNote))) {
             note.setCustomValidity('请补充 PI 意见。');
             note.reportValidity();
             return;
@@ -835,17 +901,26 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
           }
           if (action === 'stop' && !confirm('确认结束写作？已产生的稿件与评审会保留，之后无法继续修订。')) return;
           if (action === 'extend' && !budget.reportValidity()) return;
+          const checkClaims = claimActions.includes(action);
+          if (checkClaims && !claims.reportValidity()) return;
           const profiles = new Set(data.writers.map(m => m.profile));
           if (withReader() && (action === 'explore' || data.research?.enabled)) profiles.add(data.reader.profile);
           const keys = needsCalls(action) ? collectKeys(fields,profiles) : {};
           if (!keys) return;
-          if (action === 'explore' && !confirm('确认授权联网补证与写作？\n\n' + researchScope())) return;
+          if (checkClaims) {
+            const mode = offline(action) ? '仅用存档，不检索新文献。模型仍会接收稿件和封存证据。' : networkScope;
+            const scope = (action === 'explore' ? researchScope() + '\n' : '') + mode;
+            if (!confirm('确认' + actions[action] + '，' + (funding ? '追加' : '分配') + claims.valueAsNumber +
+              ' 点用于逐条核证？\n\n' + scope + '正式撰稿和评审另计。')) return;
+          }
           if (action === 'extend' && !confirm('确认给每个待处理席位追加 ' + budget.valueAsNumber +
             ' 点并继续检索？\n\n' + networkScope)) return;
           if (action === 'conclude' && !confirm('确认保留证据缺口，结束检索并进入报告、修稿与复审？\n\n' + panelScope)) return;
           for (const input of fields.values()) input.value = '';
-          submit(action, reason, keys, undefined, action === 'extend' ? budget.valueAsNumber : undefined);
-        }, ['explore','approve','resume','extend'].includes(action) || (action === 'start' && !data.actions.includes('explore'))
+          submit(action, reason, keys, undefined, action === 'extend' ? budget.valueAsNumber : undefined,
+            checkClaims ? claims.valueAsNumber : undefined);
+        }, ['explore','approve','resume','extend','fund'].includes(action) || (action === 'start' && !data.actions.includes('explore'))
+          || (action === 'audit' && !available.includes('approve'))
           ? 'cmd gold' : 'cmd');
         control.dataset.action = action;
         row.append(control);
@@ -853,19 +928,21 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
       form.append(row);
       entries.append(form);
     }
-    if (gaps && approved()) exports(approved());
+    if ((gaps || funding) && approved()) exports(approved());
     if (data.decisions.length) entries.append(el('h3','PI 决策记录'));
     for (const item of [...data.decisions].reverse()) {
       const title = (item.draft ? 'V' + item.draft + ' · ' : '') + (actions[item.action] || item.action);
       const amount = item.budget ? ' · ' + (item.action === 'extend' ? '待处理席位各追加 ' : '每席 ') + item.budget + ' 点' : '';
-      entries.append(section(title + amount,item.reason));
+      entries.append(section(title + amount + (item.claim_budget ? ' · 核证 ' + item.claim_budget + ' 点' : ''),item.reason));
     }
   }
 
-  function draw(selected, updating = false) {
+  function draw(selected, updating = false, sentence) {
     const top = updating ? entries.scrollTop : 0;
+    const filter = updating && $('#paperClaimQuery');
+    const refocus = filter && document.activeElement === filter;
     // Preserve expanded and collapsed rows while live updates add rounds to the top.
-    const details = () => entries.querySelectorAll('details[data-claim],details[data-target],details[data-round]');
+    const details = () => entries.querySelectorAll('details[data-claim],details[data-target],details[data-round],details[data-audit]');
     const prior = new Map();
     if (updating) for (const line of details()) prior.set(JSON.stringify(line.dataset),line.open);
     if (selected !== 'independent') configuring = false;
@@ -882,15 +959,21 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     versions.hidden = !draft || ['live','pi','research','independent'].includes(tab);
     versions.replaceChildren();
     if (!versions.hidden) {
+      const currentCheck = tab === 'claims' && data.claims && data.claims.version !== latest().version;
       for (const item of data.drafts) {
+        const selected = item === draft && (!currentCheck || pinned != null);
         const pick = button('V' + item.version, () => {
           pinned = item.version;
           draw(tab);
-        },item === draft ? 'tool gold' : 'tool');
-        pick.setAttribute('aria-pressed',item === draft);
+        },selected ? 'tool gold' : 'tool');
+        pick.setAttribute('aria-pressed',selected);
         versions.append(pick);
       }
-      versions.append(el('small',draft === latest() ? '当前稿件' : '历史稿件 · 最新 V' + latest().version));
+      if (currentCheck) {
+        const current = button('当前核证 ›',() => { pinned = null; draw('claims'); },pinned == null ? 'tool gold' : 'tool');
+        current.setAttribute('aria-pressed',pinned == null);
+        versions.append(current);
+      } else versions.append(el('small',draft === latest() ? '当前稿件' : '历史稿件 · 最新 V' + latest().version));
     }
     // Never reload a manuscript in place while new reviews or versions arrive.
     if (updating && tab === 'draft' && draft && entries.querySelector('iframe')) return;
@@ -900,9 +983,16 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     else if (tab === 'pi') decision();
     else if (tab === 'research') research();
     else if (tab === 'independent') independent();
+    else if (tab === 'claims') {
+      claimsView.render(entries,data,pinned,authorizeClaims,() => draw('pi'),(version,id) => {
+        pinned = version;
+        draw('draft',false,id);
+      },filter);
+      if (refocus && filter.isConnected) filter.focus({preventScroll:true});
+    }
     else if (tab === 'checks') checks(draft);
     else if (!draft) entries.append(section('等待首稿', '稿件完成后，可在这里查看正文、图表和每轮评审。'));
-    else if (tab === 'draft') preview(draft);
+    else if (tab === 'draft') preview(draft,sentence);
     else reviews(draft);
     if (updating) for (const line of details()) line.open = prior.get(JSON.stringify(line.dataset)) ?? line.open;
     entries.scrollTop = top;
@@ -927,15 +1017,19 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     const remaining = data.remaining_usd.toLocaleString('en-US',{maximumFractionDigits:6});
     $('#paperStatus').textContent = '调用 ' + data.calls + ' / ' + data.limit + '　可用 $' + remaining;
     $('#paperPhase').textContent = phases[data.phase];
+    const checking = data.phase === 'running' && ['audit','plan','read','repair'].includes(data.claims?.stage);
+    $('#paperTabs [data-tab=claims]').classList.toggle('pending',checking || data.phase === 'evidence');
     $('#paperNow').textContent = data.message;
     $('#paperBanner').classList.toggle('pending',pending() || data.phase === 'ready');
     if (!tab || success) {
       pinned = null;
       configuring = false;
       allowance = '24';
+      claimAllowance = '48';
       setup = panelVersion = selectedSeat = null;
       feedback = '';
-      const runningTab = data.independent ? 'independent' : data.research?.enabled ? 'research' : 'live';
+      const runningTab = data.claims && data.claims.stage !== 'waiting' ? 'claims' :
+        data.independent ? 'independent' : data.research?.enabled ? 'research' : 'live';
       draw(data.phase === 'running' ? runningTab : data.phase === 'decision' ? 'draft' : 'pi');
     } else if (changed) {
       draw(tab,true);
@@ -972,7 +1066,7 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     }
   }
 
-  async function submit(action, reason, keys, reviewers, budget) {
+  async function submit(action, reason, keys, reviewers, budget, claimBudget) {
     sending = true;
     request?.abort();
     request = null;
@@ -984,7 +1078,8 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
       const response = await fetch('api/paper', {
         method:'POST',redirect:'error',
         headers:{'Content-Type':'application/json','X-CSRF-Token':view().csrf},
-        body:JSON.stringify({action,reason,keys,reviewers,budget,version:data.version,evidence_sha256:data.evidence_sha256})
+        body:JSON.stringify({action,reason,keys,reviewers,budget,claim_budget:claimBudget,
+          version:data.version,evidence_sha256:data.evidence_sha256})
       });
       const result = await response.json();
       if (!response.ok) {
@@ -1015,6 +1110,7 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     articles.clear();
     configuring = false;
     allowance = '24';
+    claimAllowance = '48';
     tab = pinned = selectedSeat = setup = panelVersion = null;
     feedback = '';
     entries.replaceChildren();

@@ -1,5 +1,6 @@
 """Supplement a sealed study with a bounded, separately authorized literature trail."""
 
+import hashlib
 import re
 
 from . import paper_reading as reading
@@ -75,14 +76,86 @@ def evidence_for(base, research, count=None):
     return dict(base, sources=sources, constraints=constraints, literature=comparisons)
 
 
+def next_number(s):
+    rows = independent.prior_rows(s) + s.get("claims", {}).get("rounds", [])
+    if cycle := s.get("independent"):
+        rows += independent.rows(cycle)
+    return max([5] + [r["number"] for r in rows]) + 1
+
+
+def with_claims(s, evidence, count=None):
+    rounds = s.get("claims", {}).get("rounds", [])[:count]
+    if not rounds:
+        return evidence
+    sources = list(evidence["sources"])
+    for row in rounds:
+        sources.extend(reading.output(row))
+    if len({src["id"] for src in sources}) != len(sources):
+        raise ValueError("Repeated source identifier")
+    if len(sources) == len(evidence["sources"]):
+        return evidence
+    return dict(evidence, sources=sources, literature=evidence.get("literature", []),
+                constraints=[t for t in evidence["constraints"] if "No independent bibliography search" not in t])
+
+
+def claim_context(s, evidence, rows=None):
+    """Resolve both sides of each excerpt from the verified article, including merged aliases.
+
+    Candidate checks can inspect every window. Only selected spans travel with a submitted draft.
+    """
+    if rows is not None:
+        selected = {link["id"] for row in rows for claim in row["claims"] for link in claim["links"]}
+        if not any(key.endswith((".before", ".after")) for key in selected):
+            return {k: v for k, v in evidence.items() if k != "claim_context"}
+    rounds = readings(s.get("research", {})) + independent.prior_rows(s)
+    if "independent" in s:
+        rounds.extend(independent.rows(s["independent"]))
+    rounds.extend(s.get("claims", {}).get("rounds", []))
+    articles = {(p["id"], p["sha256"]): p["text"] for r in rounds for p in r["papers"]
+                if p["status"] == "read" and p["notes"]}
+    context = {}
+    for source in evidence["sources"]:
+        if source["kind"] != "full text":
+            continue
+        text = articles.get((source["paper_id"], source["sha256"]))
+        if not text or hashlib.sha256(text.encode()).hexdigest() != source["sha256"]:
+            raise ValueError("Unverified claim context")
+        lines = source["excerpt"].split("\n")
+        for index, (quote, offset) in enumerate(zip(lines, source["offsets"], strict=True), 1):
+            if not text.startswith(quote, offset):
+                raise ValueError("Claim excerpt moved")
+            window, = reading.passage_context(dict(text=text, notes=[dict(offset=offset, quote=quote)]))
+            end = offset + len(quote)
+            for side, start, stop in (("before", window["start"], offset),
+                                      ("after", end, window["start"] + len(window["text"]))):
+                key = f"{source['id']}.{index}.{side}"
+                span = text[start:stop]
+                if span.strip() and (rows is None or key in selected):
+                    context[key] = dict(offset=start + len(span) - len(span.lstrip()), quote=span.strip())
+    return dict(evidence, claim_context=context) if context else evidence
+
+
+def for_candidate(s, base, count=None, *, history=None):
+    ref = history or {}
+    evidence = base if ref.get("base_only") else evidence_for(base, s.get("research"), ref.get("research_count"))
+    if "independent" in s:
+        panels = [*s.get("prior_panels", []), s["independent"]]
+        for panel in panels[:ref.get("panel_count")]:
+            evidence = independent.combined(panel, evidence)
+    return claim_context(s, with_claims(s, evidence, count))
+
+
 def version_inputs(s, base, draft):
     if "reading_rounds" not in draft:
         return base
-    evidence = evidence_for(base, s.get("research"), draft["reading_rounds"])
+    evidence = base if draft.get("base_only") else evidence_for(base, s.get("research"), draft["reading_rounds"])
     if draft.get("independent_review"):
         for panel in [*s.get("prior_panels", []), s["independent"]]:
             if panel["version"] < draft["version"]:
                 evidence = independent.combined(panel, evidence)
+    evidence = with_claims(s, evidence, draft.get("claim_rounds", 0))
+    if "claim_rows" in draft:
+        evidence = claim_context(s, evidence, draft["claim_rows"])
     if (draft["input_sha256"] != digest(evidence) or
             draft["citations"] != citations(evidence, draft["draft"])):
         raise ValueError("Manuscript inputs changed")
@@ -243,6 +316,9 @@ def record(s, step, answer):
 def export_state(s):
     """Retain the provenance and short quotations, not copies of entire third-party works."""
     s = {key: value for key, value in s.items() if key != "approved_prefix"}
+    if c := s.get("claims"):
+        public = {k: v for k, v in c.items() if k not in ("approved", "rounds")}
+        s = dict(s, claims=dict(public, rounds=[reading.public(r) for r in c["rounds"]]))
     if cycle := s.get("independent"):
         s = dict(s, independent={**cycle, **independent.public(s)})
         if "prior_panels" in s:

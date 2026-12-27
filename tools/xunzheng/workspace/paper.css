@@ -4,8 +4,10 @@
 #paperDesk .modalTop {gap:.7em}
 #paperTitle {font-size:1.14em;white-space:nowrap}
 #paperStatus {margin-right:auto;color:#fff1ad}
-#paperTabs {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.42em;padding:.8em 1em .65em}
+#paperTabs {display:grid;grid-template-columns:1fr 1.24fr repeat(6,1fr);gap:.42em;padding:.8em 1em .65em}
 #paperTabs .tab {display:flex;align-items:center;justify-content:center;gap:.4em;min-height:2.7em;padding-inline:.1em}
+#paperTabs .pending:not(.active) {position:relative}
+#paperTabs .pending:not(.active)::after {content:"";position:absolute;top:-.32em;right:-.2em;width:.6em;height:.6em;background:#ffc52b;border:2px solid #733d0c;box-shadow:inset 2px 2px #fff7b1}
 #paperRound {background:#056677;color:white;border:1px solid var(--ink);padding:.09em .35em;box-shadow:inset 0 1px #76dce9;border-radius:.25em;font-size:.8em}
 #paperTabs i,#paperEntries i {mix-blend-mode:multiply;flex-shrink:0}
 #paperBanner {display:flex;gap:.8em;align-items:center;justify-content:space-between;padding:.52em .8em;margin-inline:.36em;background:#d9f4fa;color:#084765;border-block:1px solid #79acc4;overflow-wrap:anywhere}
@@ -52,7 +54,7 @@
 .paperSeats button[aria-pressed=true] {background:#fff1c1;border-color:#ac5b0c;box-shadow:0 2px #ac5b0c,inset 0 0 0 2px #fff}
 .paperSeats progress {display:block;width:100%;height:.9em;accent-color:#087889}
 #paperEntries .paperAllowance {background:#e5f8fc;border:2px solid #57929e;border-radius:.45em;padding:.4em .8em}
-#paperEntries #paperBudget {display:inline-block;width:6.5em;padding:.24em .3em;margin:.16em .5em}
+#paperEntries .paperAllowance input {display:inline-block;width:6.5em;padding:.24em .3em;margin:.16em .5em}
 .paperPass {margin:.64em 0;border:2px solid #457c93;border-radius:.42em;background:#f0fbff;box-shadow:0 2px #a5cddb}
 #paperEntries .paperPass>summary {margin:0;padding:.52em .8em;background:#cff0f6;border-radius:.35em}
 #paperEntries .paperPass[open]>summary {background:#ffefbf;color:#733d0c}
@@ -83,6 +85,27 @@ details[open]>.paperClaim>span:first-child::before {content:'▾ '}
 .paperClaim [data-relation=supports] {color:#2c5811;background:#dcf6be}
 .paperClaim [data-relation=qualifies] {color:#77440e;background:#ffe9a0}
 .paperClaim [data-relation=contradicts] {color:#842514;background:#ffdbce}
+.paperAudit .tool {margin:.5em .5em .15em 0}
+.paperTally {grid-template-columns:repeat(4,minmax(0,1fr))}
+.paperTally>div:nth-child(1) {background:#ecf9d9}
+.paperTally>div:nth-child(2) {background:#fff6da}
+.paperUnit {margin:.5em 0;border:2px solid #6293a7;border-radius:.4em;background:#fffef9;box-shadow:0 2px #a5cddb}
+.paperPass>.paperUnit {margin:.55em}
+#paperEntries .paperUnit>summary {margin:0;padding:.52em .72em}
+.paperUnit .chip {margin-left:.6em}
+.paperUnit .entry .chip {margin-left:0}
+.paperUnit[open]>summary,.paperUnit>summary:hover {background:#e3f8fa;border-radius:.35em}
+.paperUnit.needsEvidence {border-color:#af6614;background:#fff7de}
+.paperUnit.needsEvidence[open]>summary {background:#ffefbf}
+.paperSentence {display:block;margin-top:.25em;color:var(--ink);font-weight:500}
+.paperUnit:not([open]) .paperSentence {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.paperUnit .entry {margin:.52em}
+.paperUnit>.tool {margin:.52em .52em 0}
+.paperPassage {margin-top:.7em;border-top:1px solid #b6d5db;padding-top:.6em}
+.paperPassage .paperFull {border:none;margin:.2em 0;padding:0}
+#paperEntries .paperUnit .entry strong {display:inline;margin-top:0}
+#paperEntries .paperUnit:focus-within {outline:2px solid #b25600}
+#paperEntries .paperPass .paperUnit summary small {float:none}
 .paperEvent {display:flex;gap:.8em;border-bottom:1px solid #b2c4c4;padding:.47em .15em}
 .paperEvent time {color:#12647e}
 #paperEntries fieldset {border:none;min-width:0;padding:0;margin:0}
@@ -99,12 +122,14 @@ details[open]>.paperClaim>span:first-child::before {content:'▾ '}
   #paperTabs i {display:none}
   .paperCrew {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media(max-width:620px) {
-  #paperTabs {grid-template-columns:repeat(12,minmax(0,1fr))}
-  #paperTabs .tab {grid-column:span 3}
-  #paperTabs .tab:nth-child(n+5) {grid-column:span 4}
+@media(max-width:680px) {
+  #paperTabs {grid-template-columns:1fr 1.24fr repeat(2,1fr)}
   #paperTabs i {display:inline-block}
+}
+@media(max-width:620px) {
   .paperStats {grid-template-columns:repeat(3,1fr)}
+  .paperTally {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .paperUnit .entry,.paperPass>.paperUnit {margin:.32em}
   #paperReviewers {grid-template-columns:1fr}
   #paperGaps .paperSeats {grid-template-columns:1fr}
   .paperPass summary small {float:none}

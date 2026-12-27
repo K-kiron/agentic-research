@@ -5,6 +5,7 @@ from html import escape
 from math import isfinite
 from urllib.parse import quote, urlsplit
 
+from . import paper_claims
 from .experiment_contract import measurement_parameters
 from .manuscript import _prose
 from .paper_evidence import SECTIONS
@@ -288,20 +289,88 @@ def _table(page, md, rows):
     md.extend([f"**{title}**", "\n".join(lines)])
 
 
-def render(draft, evidence):
+_CLAIM_STYLE = """
+a.sentence{color:inherit;text-decoration:none}
+a.sentence:is(:target,:hover,:focus-visible),.evidence details:target{background:#def2eb}
+.guide{color:#005d56}
+.evidence details{border-top:1px solid #cad6dd;padding:.7rem 0;scroll-margin-top:1rem}
+.evidence summary{cursor:pointer;font-size:.95rem}
+.evidence summary strong{color:#005d56}
+.evidence li{margin:.5rem 0}
+.evidence a:first-child{font-weight:bold}
+@media print{.guide,.evidence{display:none}a.sentence{background:none!important}}
+"""
+
+
+def _linked_text(text, units):
+    chunks, start = [], 0
+    for unit in units:
+        key, pos = unit["id"], unit["start"]
+        chunks.append(escape(text[start:pos]))
+        chunks.append(f'<a class="sentence" id="sentence-{key}" href="#claim-{key}" '
+                      f'title="View evidence for {key}">{escape(unit["text"])}</a>')
+        start = pos + len(unit["text"])
+    return "".join(chunks) + escape(text[start:])
+
+
+def _claim_evidence(page, md, rows):
+    note = ("These judgments concern the cited passages and the sealed study. "
+            "A qualified claim includes an interpretation or limitation. "
+            "Article offsets count Unicode characters from zero in the extracted text.")
+    page.append(f'<section class="small evidence"><h2>Claim evidence</h2><p>{note}</p>')
+    md.extend(["## Claim evidence", note])
+    for row in rows:
+        key = row["id"]
+        where = row["section"].replace("_", " ").capitalize()
+        if row["paragraph"]:
+            where += f' · paragraph {row["paragraph"]}'
+        label = f"{key} · {where}"
+        page.append(f'<details id="claim-{key}"><summary><strong>{label}</strong><br>'
+                    f'{escape(row["text"])}</summary><ol>')
+        md.append("### " + label)
+        for claim in row["claims"]:
+            status = claim["verdict"].capitalize()
+            page.append(f'<li><p><strong>{status}</strong> — {escape(claim["text"])}</p>')
+            md.append(f'**{status}** — {_prose(claim["text"])}')
+            for link in claim["links"]:
+                ref = escape(link["ref"])
+                anchor = link["id"] if ref in ("P", "R") else link["ref"]
+                source = f'[{anchor}] · {link["kind"]}'
+                if link["offset"] is not None:
+                    source += f' · arXiv {link["paper_id"]} · offset {link["offset"]}'
+                page.append(f'<p><a href="#ref-{ref}">{escape(source)}</a></p>')
+                md.append(_prose(source))
+                if link["id"] not in ("P", "R"):
+                    page.append(f'<blockquote><q>{escape(link["quote"])}</q></blockquote>')
+                    md.append(f'> “{_prose(link["quote"])}”')
+            page.append("</li>")
+        page.append(f'</ol><a href="#sentence-{key}">Return to {key}</a></details>')
+    page.append("</section>")
+
+
+def render(draft, evidence, claim_rows=None):
     """Return a self-contained article plus a Markdown version with relative figure links."""
     sentence, rows, detail, images = _results(evidence)
-    title = escape(draft["title"])
+    anchors = {}
+    if claim_rows is not None:
+        paper_claims.validate(draft, evidence, claim_rows, complete=True)
+        for row in claim_rows:
+            anchors.setdefault((row["section"], row["paragraph"]), []).append(row)
+    style = _STYLE + (_CLAIM_STYLE if anchors else "")
+    title = _linked_text(draft["title"], anchors.get(("title", 0), ()))
     page = ['<!doctype html><html lang="en"><head><meta charset="utf-8">',
             '<meta name="viewport" content="width=device-width, initial-scale=1">',
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
             'style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">',
-            f'<title>{title}</title><style>{_STYLE}</style></head><body><article><h1>{title}</h1>']
+            f'<title>{escape(draft["title"])}</title><style>{style}</style></head><body><article><h1>{title}</h1>']
+    if anchors:
+        page.append('<p class="small guide">Select a sentence to find its sources in '
+                    '<a href="#claim-U1">Claim evidence</a>. Expand an entry to inspect the passages.</p>')
     md = ["# " + _prose(draft["title"])]
 
-    def paragraph(text, refs=()):
+    def paragraph(text, refs=(), units=()):
         links = ''.join(f' <a class="cite" href="#ref-{escape(ref)}">[{escape(ref)}]</a>' for ref in refs)
-        page.append(f"<p>{escape(text)}{links}</p>")
+        page.append(f"<p>{_linked_text(text, units)}{links}</p>")
         md.append(_prose(text) + ''.join(" " + _prose(f"[{ref}]") for ref in refs))
 
     def heading(text):
@@ -311,8 +380,8 @@ def render(draft, evidence):
     for key in SECTIONS:
         page.append(f'<section class="{key}">')
         heading(key.replace("_", " ").capitalize())
-        for part in draft["sections"][key]:
-            paragraph(part["text"], part["refs"])
+        for index, part in enumerate(draft["sections"][key], 1):
+            paragraph(part["text"], part["refs"], anchors.get((key, index), ()))
         if key == "abstract":
             paragraph(sentence, ["R"])
         if key == "results":
@@ -350,6 +419,9 @@ def render(draft, evidence):
         page.append(f'<h3 id="ref-{marker}">{subtitle}</h3>')
         md.append("### " + _prose(subtitle))
         paragraph(evidence["receipt"][field])
-    page.append("</section></article></body></html>")
+    if anchors:
+        page.append("</section>")
+        _claim_evidence(page, md, claim_rows)
+    page.append(("" if anchors else "</section>") + "</article></body></html>")
     return {"paper.html": "\n".join(page), "paper.md": "\n\n".join(md) + "\n",
             **{name: svg for name, svg, _ in images}}

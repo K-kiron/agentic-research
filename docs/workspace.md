@@ -879,6 +879,44 @@ available until the PI approves the new export. The study stays sealed.
 Older clients that omit the allowance on a first investigation retain their
 original single-batch authorization. Continuing a panel requires an allowance.
 
+### Checking individual claims before review
+
+The writing desk requests a separate claim allowance when starting a paper,
+supplementing the literature, commissioning reviewers or requesting a revision.
+Open **逐条核证** to check the current manuscript. From an earlier approved or
+pending draft, choose **PI 决策**, give a reason and authorize a new check.
+The desk keeps the last approved download until a new version passes review
+and receives PI approval. The experiment remains sealed.
+
+The writer checks the title and all eight prose sections in batches. Each
+sentence must be covered in order, including punctuation. A compound sentence
+can link different assertions to different passages of the same paper. The
+host resolves the passage text, location and article digest. Study claims
+point to the approved protocol or recorded observations. Numerical summaries,
+tables and figures still come directly from the verified study. The model
+judges whether the text warrants each assertion and how to split it. These
+judgments can be wrong even with complete sentence coverage.
+
+Unresolved or contradicted claims block handoff. The writer can narrow the
+text, request PI guidance or, with network authorization, search and read
+more articles. In archive-only mode the writer must work with existing
+material. After correction the entire candidate is checked again. Reviewers
+receive the submitted assertions and their exact evidence, without the
+writer's verdicts. Search by sentence ID, words or source in **逐条核证**.
+In the exported HTML, select a sentence and expand its evidence entry.
+The Markdown appendix and history retain the mapping as well.
+
+Each check, planning or repair request, reading model attempt, public query
+and article retrieval costs one claim point. The desk records attempts before
+dispatch, including retries. Drafting and peer review retain separate limits.
+A standalone check allows up to six subsequent review attempts and one PI
+revision with up to eight writing and review attempts. Monetary limits still
+apply. When points run out, the PI can add points and guidance or stop.
+Keep the local paper-claims.json checkpoint private. It can include full texts
+and rejected drafts. Older clients without claim authorization keep their
+original workflow. Once a project starts claim checking, new drafts require
+an explicit claim allowance.
+
 ## Browser regression check
 
 With Playwright and Chromium available, start a fresh demo and supply its
