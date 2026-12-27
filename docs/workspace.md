@@ -810,6 +810,43 @@ retrieved texts. Resume requires fresh authorization after interruption. Keep
 the journal private. The export retains citation positions, article digests,
 short extracts and comparisons, excluding full article bodies.
 
+### Independent reviewer searches
+
+At a manuscript decision or after local approval, open **独立审读**. Choose
+one of the project's saved model profiles and a single-line search strategy
+for each of the three seats. Set up multiple providers when creating the
+project if you want different models. Using the same model is allowed and
+can leave correlated blind spots. Check the destinations and authorize the
+investigation as PI. Each seat uses its own model for planning, selection,
+reading, comparison, reporting and the subsequent manuscript check.
+
+The seats run in sequence. Each starts with the submitted prose and study
+measurements. They receive neither the author's selected passages nor their
+peers' searches or opinions. Each independently queries public indexes,
+looks for counterexamples and reads the complete extracted text of its
+selected articles. Two reviewers can find the same article. Partial extractions
+and search failures remain visible but cannot ground a finding.
+
+All three reports are released together. The matrix covers paragraphs of the
+submitted related work, discussion and conclusion. A paragraph counts once if
+at least one reviewer links it to a verified external source, including a
+qualification or contradiction. An empty cell indicates no recorded comparison.
+Article counts use distinct arXiv IDs. The revised bibliography combines
+identical archived articles while preserving each seat's passage locations.
+The author answers all three reports, then each reviewer checks the revision
+with its own report and the submitted references. A rejection, unsupported
+attribution or overstated novelty at this stage blocks approval. A PI rationale
+is required for coverage gaps, counterevidence or reservations. The PI may
+return the manuscript once for another revision.
+
+One investigation can add up to 48 model attempts, with two searches and
+two article downloads per seat. Model requests draw on the existing member,
+role and project budgets. Searches send public keywords to arXiv or Hugging
+Face Papers. The selected models receive study material and article text.
+Keep the local paper-independent.json checkpoint private. After interruption,
+resume explicitly. A new approval is required to export the revision. Earlier
+approved downloads remain available in the meantime. The study stays sealed.
+
 ## Browser regression check
 
 With Playwright and Chromium available, start a fresh demo and supply its
