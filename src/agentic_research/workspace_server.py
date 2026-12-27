@@ -48,6 +48,7 @@ def _assets(launcher=False):
         "workspace.css": root / "workspace/workspace.css",
         "workspace.js": root / "workspace/workspace.js",
         "paper.js": root / "workspace/paper.js",
+        "claims.js": root / "workspace/claims.js",
         "paper.css": root / "workspace/paper.css",
         "team.js": root / "workspace/team.js",
         "team.css": root / "workspace/team.css",

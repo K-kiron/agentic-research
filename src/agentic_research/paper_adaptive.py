@@ -5,7 +5,7 @@ import re
 from . import adaptive_search as search
 from . import paper_independent as independent
 from . import paper_reading as reading
-from .paper_research import readings
+from .paper_research import next_number, readings
 
 # Three reports and up to two rounds of writing + three reviews, each with one correction.
 FINAL_ATTEMPTS = 2 * (3 + 2 * 4)
@@ -46,7 +46,7 @@ def targets(s):
 def archive(s):
     """Only references printed in this submission can be reopened by a reviewer."""
     citations = s["drafts"][s["independent"]["version"] - 1].get("citations", {})
-    rows = readings(s.get("research", {})) + independent.prior_rows(s)
+    rows = readings(s.get("research", {})) + independent.prior_rows(s) + s.get("claims", {}).get("rounds", [])
     return {p["source_id"]: p for r in rows for p in r["papers"] if p["source_id"] in citations
             and p["status"] == "read" and citations[p["source_id"]]["sha256"] == p["sha256"]}
 
@@ -139,8 +139,7 @@ def public(cycle):
 
 
 def number(s):
-    return 1 + max((r["number"] for r in independent.prior_rows(s) + independent.rows(s["independent"])),
-                   default=5)
+    return next_number(s)
 
 
 def next_step(s, *, full=False):

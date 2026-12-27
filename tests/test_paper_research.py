@@ -110,7 +110,7 @@ def test_extend_an_approved_article_and_verify_separate_versions(library):
             assert request(srv, "api/paper/article/../paper.json")[0] == 404
             assert "Unpublished full article material" not in json.dumps(view)
             approved = session.command(command(view, "approve", "Confirmed scope."))
-            assert approved["approved_version"] == 4 and approved["actions"] == ["investigate"]
+            assert approved["approved_version"] == 4 and approved["actions"] == ["investigate", "audit"]
             assert session.file("paper.html") == session.file("v4.html")
             history = session.file("history.json")
             assert b"Unpublished full article material" not in history

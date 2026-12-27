@@ -98,7 +98,7 @@ def test_paper_api_and_ledger(desk):
             assert send(decision, "approve") == send(decision, "revise") == 409
             assert send(decision, "revise", "Clarify the unit.") == 200
             final = done(session)
-            assert final["actions"] == ["approve", "explore", "investigate", "stop"]
+            assert final["actions"] == ["approve", "explore", "investigate", "audit", "stop"]
             assert send(final, "approve", "All requested units clarified.") == 200
             status, data = request(srv, "paper/manuscript.zip")
             assert status == 200
@@ -138,7 +138,7 @@ def test_malformed_then_explicit_resume_and_reject(desk):
     assert restored.snapshot()["phase"] == "blocked"
     restored.command(command(blocked, "resume"))
     view = done(restored)
-    assert view["actions"] == ["revise", "explore", "investigate", "stop"]
+    assert view["actions"] == ["revise", "explore", "investigate", "audit", "stop"]
     with pytest.raises(PaperError):
         restored.command(command(view, "approve", "Override"))
     record = _load(restored.path)

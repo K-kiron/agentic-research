@@ -75,14 +75,47 @@ def evidence_for(base, research, count=None):
     return dict(base, sources=sources, constraints=constraints, literature=comparisons)
 
 
+def next_number(s):
+    rows = independent.prior_rows(s) + s.get("claims", {}).get("rounds", [])
+    if cycle := s.get("independent"):
+        rows += independent.rows(cycle)
+    return max([5] + [r["number"] for r in rows]) + 1
+
+
+def with_claims(s, evidence, count=None):
+    rounds = s.get("claims", {}).get("rounds", [])[:count]
+    if not rounds:
+        return evidence
+    sources = list(evidence["sources"])
+    for row in rounds:
+        sources.extend(reading.output(row))
+    if len({src["id"] for src in sources}) != len(sources):
+        raise ValueError("Repeated source identifier")
+    if len(sources) == len(evidence["sources"]):
+        return evidence
+    return dict(evidence, sources=sources, literature=evidence.get("literature", []),
+                constraints=[t for t in evidence["constraints"] if "No independent bibliography search" not in t])
+
+
+def for_candidate(s, base, count=None, *, history=None):
+    ref = history or {}
+    evidence = base if ref.get("base_only") else evidence_for(base, s.get("research"), ref.get("research_count"))
+    if "independent" in s:
+        panels = [*s.get("prior_panels", []), s["independent"]]
+        for panel in panels[:ref.get("panel_count")]:
+            evidence = independent.combined(panel, evidence)
+    return with_claims(s, evidence, count)
+
+
 def version_inputs(s, base, draft):
     if "reading_rounds" not in draft:
         return base
-    evidence = evidence_for(base, s.get("research"), draft["reading_rounds"])
+    evidence = base if draft.get("base_only") else evidence_for(base, s.get("research"), draft["reading_rounds"])
     if draft.get("independent_review"):
         for panel in [*s.get("prior_panels", []), s["independent"]]:
             if panel["version"] < draft["version"]:
                 evidence = independent.combined(panel, evidence)
+    evidence = with_claims(s, evidence, draft.get("claim_rounds", 0))
     if (draft["input_sha256"] != digest(evidence) or
             draft["citations"] != citations(evidence, draft["draft"])):
         raise ValueError("Manuscript inputs changed")
@@ -243,6 +276,9 @@ def record(s, step, answer):
 def export_state(s):
     """Retain the provenance and short quotations, not copies of entire third-party works."""
     s = {key: value for key, value in s.items() if key != "approved_prefix"}
+    if c := s.get("claims"):
+        public = {k: v for k, v in c.items() if k not in ("approved", "rounds")}
+        s = dict(s, claims=dict(public, rounds=[reading.public(r) for r in c["rounds"]]))
     if cycle := s.get("independent"):
         s = dict(s, independent={**cycle, **independent.public(s)})
         if "prior_panels" in s:
