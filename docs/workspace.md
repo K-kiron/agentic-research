@@ -290,7 +290,13 @@ Keep secrets out of all of them.
 
 ### Choose the statistical question before testing
 
-The designer proposes one test and explains why it fits the paired unit.
+For Docker, configured environments and Hub experiments, the designer
+proposes a primary test and one sensitivity check for the same estimand.
+In **实验台 → 方案与代码**, inspect the sampling unit, assumptions, effect
+direction, threshold, both sets of parameters and the disagreement rule.
+Use **退回修改** before the first pilot to request a change. Adding a note
+to an approval leaves the registered fields unchanged.
+
 Check that the units are plausibly independent. Several tokens measured
 within a passage do not create additional independent passages. The host
 orients differences so positive values favor the candidate. Development
@@ -298,17 +304,69 @@ results are descriptive. Only the holdout determines the verdict.
 
 | Method | Question and decision |
 | --- | --- |
-| `paired_bootstrap` | Does the mean improvement reach the absolute target? Apply the [2,000-resample interval rule](#checking-the-comparison) to whole pairs. |
+| `paired_bootstrap` | Does the mean improvement reach the absolute target? Apply the [percentile interval rule](#checking-the-comparison) to whole pairs. |
 | `paired_t` | Does mean improvement differ from the registered threshold? Check approximate normality of pair differences and sensitivity to outliers. Zero variance gives an inconclusive result. |
 | `sign` | Among non-ties, does one arm win more often? The exact binomial test ignores the magnitude of changes. |
 | `mcnemar` | For paired binary outcomes (0 or 1), does one arm win more often among discordant pairs? The host uses the exact conditional test. |
 
-The last three tests use two-sided p-values at 0.05. A significant difference
+The last three tests use two-sided p-values at the registered alpha. A significant difference
 in the predicted direction supports the target. A significant reverse
 difference counts against it. Other results are inconclusive. Sign and
 McNemar require a zero threshold. They report ties separately, use only
 non-ties for the win probability and give an inconclusive verdict if all
 pairs tie. Their mean change is descriptive.
+
+### Register and verify the analysis
+
+The designer fills in `plan.analysis` before data allocation. The UI
+displays these fields for approval. An example for a mean improvement follows.
+
+```json
+{
+  "unit": "one independently sampled text block",
+  "rationale": "Compare the mean paired gain and check sensitivity to the number of draws.",
+  "test": "paired_bootstrap", "alpha": 0.05, "resamples": 2000, "seed": 42,
+  "sensitivity": {"test": "paired_bootstrap", "alpha": 0.05, "resamples": 10000, "seed": 42},
+  "rule": "require_agreement"
+}
+```
+
+Each two-sided alpha can be 0.01, 0.02, 0.05 or 0.10. Only bootstrap
+accepts `resamples` (1,000–50,000) and a host `seed` (0–2,147,483,647).
+The host orders whole pairs by sample seed and uses an independent
+`Random(seed)` stream for each interval. A check with the same seed and
+more draws extends the original sequence. Neither check changes the input
+sample. For the mean, vary settings or compare the two mean methods. For
+the exact tests, keep the same method and vary alpha.
+
+The metric, direction and absolute threshold are shared. Under
+`require_agreement`, different classifications yield an inconclusive
+overall verdict. Under `report_only`, the primary verdict stands even
+when the check disagrees. Both classifications remain visible. A
+sensitivity check cannot rescue an unsuccessful primary analysis or
+serve as independent replication.
+
+The protocol digest binds both tests and the rule to the pilot and final
+approvals. The measurement program receives only the allocated inputs and
+measurement parameters. The host computes both analyses from a single
+validated set of final pairs, then supplies the results to the analyst and
+records the actual settings and verdicts in the evidence report. No extra
+model call, experiment dispatch or manual calculation is required.
+
+In a completed experiment open **正式结果 → 核验封存观测** to verify
+the artifacts, PI approvals, program, split and reported scores. Download
+the separate JSON receipt to retain both results and the SHA-256 digests
+of the protocol and observation output. This operation reads local evidence
+without invoking a provider, sandbox or GPU. It leaves the archive intact.
+Changing evidence or losing a required file blocks verification.
+
+Historical bootstrap plans used 2,000 draws, alpha 0.05 and seed 42. When
+a compatible legacy plan also has a distinct, valid `bootstrap_resamples`
+in its program parameters, the review uses that count for a **retrospective**
+check with the same alpha and seed, reporting disagreements conservatively.
+This does not establish that the second test was preregistered. Other
+legacy plans get verification of the original score only. The verifier
+does not derive executable settings from free text.
 
 ## Hugging Face discovery
 
@@ -454,9 +512,10 @@ must occur once. Source and stdout are each limited to 64 KiB. Diagnostics go to
 represents an independent pair. Output validation cannot establish this.
 
 The host averages candidate minus baseline for higher-is-better metrics
-and reverses the subtraction for lower-is-better metrics. Only the holdout
-gets a 95% bootstrap interval from 2,000 deterministic resamples of whole
-pairs. Improvement must reach the registered threshold in the metric's own
+and reverses the subtraction for lower-is-better metrics. The host applies
+the [registered tests](#register-and-verify-the-analysis) only to the holdout.
+For bootstrap, the host uses the central percentile interval at the chosen
+confidence level. Improvement must reach the registered threshold in the metric's own
 units, or be strictly positive for a zero threshold. If the lower bound
 meets that rule, the result supports the hypothesis. If the upper bound
 falls short, the result does not support the hypothesis. Otherwise the

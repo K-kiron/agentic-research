@@ -2,7 +2,6 @@
 
 from random import SystemRandom
 
-from . import experiment_contract as contract
 from . import experiment_environment as env
 from . import isolated_lab
 from .workspace_lab import digest
@@ -26,20 +25,11 @@ versions or other packages. Select a real matching dataset for empirical claims.
 torch and transformers. CUDA requires torch, select it for model inference if appropriate.
 If the requested resources are unavailable or a different question would be needed, return
 {"applicable":false}. Explain the source, compute choice and limitations to the PI."""
-DESIGN = """Return exactly {"applicable":true,"hypothesis":string,"method":string,"controls":string,
-"limits":string,"metric":string,"unit":string,"direction":"lower" or "higher","threshold":number,
-"samples":integer,"parameters":object,"analysis":{"test":string,"unit":string,"rationale":string}}.
-Return {"applicable":false} if unsupported. Follow the current question over obsolete proposal
+DESIGN = isolated_lab.DESIGN_SCHEMA + """Follow the current question over obsolete proposal
 details. Choose 8 to 64 pairs per split and a flat parameters object of at most 32 short scalar
 fields. Specify one finite numeric outcome per arm, controls, failure checks and inference limits.
 Use the host-assigned records, in order. For text, handle short blocks without dropping any.
-Choose ONE test before any outcomes. Explain the independent unit, estimand, assumptions and
-validity risks (including possible dependence, pretraining overlap and multiple comparisons).
-Use paired_bootstrap for a mean improvement via paired 95% percentile interval, paired_t for
-a two-sided t test of independent, approximately normal paired differences vs the declared
-nonnegative absolute threshold. Or use sign for an exact directional win test of paired
-outcomes, mcnemar for paired binary 0/1 outcomes. These last two require threshold=0 and
-test equal wins/losses excluding ties, not mean improvement. Two-sided alpha=0.05.
+Address pretraining overlap and other validity risks.
 Use the registered device and plan to fit within the limits. Avoid unsupported causal claims."""
 PROGRAM = """Return exactly {"source":string} with the COMPLETE runnable Python program, no fences.
 Read one JSON object from sys.stdin with seeds (integers), parameters (object), and records
@@ -59,7 +49,8 @@ ANALYSIS = """Return exactly {"finding":string,"limitations":string,"next_step":
 host-computed held-out test and verdict. Give n, units, estimates and the applicable p-value or
 interval. For sign or mcnemar report wins, losses, ties and the conditional win probability,
 never equate their test with a test of the mean. Discuss scope and limitations. No reuse of
-the holdout. Recommend a separately registered follow-up if useful."""
+the holdout. Recommend a separately registered follow-up if useful.
+""" + isolated_lab.INTERPRET
 
 
 def initial(state, card):
@@ -169,12 +160,6 @@ class Session(isolated_lab.Session):
         runtime = artifact["runtime"]
         lab.update(runtime=runtime, model=runtime["image"] + " · " + (runtime["gpu"] or "CPU"), phase="design")
         self._publish("prepared", "依赖、输入与设备核验通过，开始设计统计方案")
-
-    def _plan(self, answer):
-        plan = contract.design(answer)
-        if "analysis" not in plan:
-            raise ValueError("Choose a statistical test")
-        return plan
 
     def _split(self, seeds, n):
         split = super()._split(seeds, n)

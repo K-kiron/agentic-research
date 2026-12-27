@@ -13,13 +13,14 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
   const target = plan => byWins(plan) ? '非平局中的候选胜率 > 50%' :
     '目标改善量 ' + (test(plan) === 'paired_t' || plan.threshold === 0 ? '> ' : '≥ ') + plan.threshold + ' ' + plan.unit;
   const wins = s => '候选 ' + s.wins + ' 胜 · ' + s.losses + ' 负 · ' + s.ties + ' 平';
-  const headline = lab => byWins(lab.plan) ? wins(lab.result) : '改善量 ' + value(lab.result.effect,lab.plan);
+  const estimate = (plan,summary) => byWins(plan) ? wins(summary) : '平均改善量 ' + value(summary.effect,plan);
+  const headline = lab => estimate(lab.plan,lab.result);
   const status = lab => '试跑 ' + lab.attempts.length + ' 次';
   const label = run => '第 ' + run.iteration + ' 轮 · ' +
     (run.repair ? '自动修复 ' + run.repair : '首次运行');
   const warning = message => el('p',message,'runWarning');
   const limits = '批准一轮试跑，即允许实验员在同一方案下自动修复最多 2 次。锁定后只在留出集运行一次，不能自动修复或重跑。';
-  const sampling = '系统随机分配两组互不重叠的种子。试跑复用开发集，留出集在锁定后才交给程序。若方案指定了固定种子，请在首次试跑前退回修改。';
+  const sampling = '系统随机分配两组互不重叠的实验种子。试跑复用开发集，留出集在锁定后才交给程序。统计重采样的种子与实验种子相互独立。';
   const split = lab => lab.environment?.dataset ?
     '每个种子对应一条记录。开发集与留出集的记录互不重叠，试跑只使用开发集。请核实记录能否视为独立样本。' : sampling;
 
@@ -51,12 +52,58 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
   }
 
   function rule(plan) {
-    if (byWins(plan)) return '仅对非平局做双侧精确检验。p ≤ 0.05 且胜多于负才支持假设，显著反向则不支持。均值差仅供描述。';
-    if (test(plan) === 'paired_t') return '对配对均值差与预设阈值做双侧检验。p ≤ 0.05 且改善量超过阈值才支持假设，显著反向则不支持。';
-    return '留出集改善量的 95% 配对自助法区间下界达标才支持假设。若上界仍未达标，则不支持。其余情况为证据不足。';
+    const cutoff = 'p ≤ ' + (plan.analysis?.alpha ?? 0.05);
+    if (byWins(plan)) return '排除平局。' + cutoff + ' 且胜多于负才支持假设，显著反向则不支持。';
+    if (test(plan) === 'paired_t') return cutoff + ' 且均值差超过阈值才支持假设，显著反向则不支持。';
+    return '区间下界达标才支持假设，上界未达标则不支持。';
+  }
+
+  const confidence = spec => number((1-(spec.alpha ?? 0.05))*100) + '%';
+
+  function inference(box,spec,unit) {
+    // Keep endpoints precise where rounding could move them across the threshold.
+    if (spec.ci) box.append(el('p',confidence(spec) + ' 改善量区间 · ' + spec.ci.join(' 至 ') + ' ' + unit));
+    if (spec.win_ci) box.append(el('p',confidence(spec) + ' 胜率精确区间 · ' +
+      spec.win_ci.map(n => number(n*100) + '%').join(' 至 ')));
+    if (Number.isFinite(spec.p_value)) box.append(el('p','双侧 p = ' + spec.p_value));
+    if (spec.reason === 'all_ties') box.append(warning('全部配对持平，无法估计非平局胜率。'));
+    if (spec.reason === 'zero_variance') box.append(warning('配对差值的方差为零，无法做 t 检验。'));
+  }
+
+  function analysisPair(box,plan,summary) {
+    const pair = el('div',null,'analysisPair');
+    const spec = summary || plan.analysis;
+    const primary = summary ? summary.primary : spec;
+    const final = summary && summary.verdict !== 'pilot';
+    for (const [label,part] of [['主分析',primary],['敏感性复核',spec.sensitivity]]) {
+      const card = el('div');
+      const heading = el('div',null,'analysisHeading');
+      heading.append(el('b',label + ' · ' + methods[part.test]));
+      if (final) heading.append(el('b',verdicts[part.verdict],'chip'));
+      card.append(heading,el('p','双侧 · α = ' + part.alpha + (final ? '' : ' · ' + confidence(part) + ' 置信区间'),'sub'));
+      if (part.test === 'paired_bootstrap') {
+        card.append(el('p','配对重采样 ' + part.resamples.toLocaleString('zh-CN') + ' 次 · 随机种子 ' + part.seed,'sub'));
+      }
+      if (final) inference(card,part,plan.unit);
+      const method = {...plan,analysis:part};
+      card.append(el('p',target(method) + '。' + rule(method),'sub'));
+      pair.append(card);
+    }
+    box.append(pair);
+    const agreement = final ? (summary.agreement ? '两项判定一致。' : '两项判定不一致。') : '';
+    const decision = spec.rule === 'require_agreement' ? '有分歧时按证据不足判定。' :
+      '以主分析为准，敏感性复核仅供报告。';
+    const text = agreement + decision + '两项检验共用一次留出测量。';
+    box.append(final && !summary.agreement ? warning(text) : el('p',text,'sub'));
   }
 
   function analysis(box,plan) {
+    if (plan.analysis?.sensitivity) {
+      box.append(el('h3','预注册统计方案'),el('p','配对单位 · ' + plan.analysis.unit));
+      analysisPair(box,plan);
+      box.append(el('p',plan.analysis.rationale));
+      return;
+    }
     if (plan.analysis) {
       box.append(el('h3',methods[test(plan)]),el('p','配对单位 · ' + plan.analysis.unit),
         el('p',plan.analysis.rationale));
@@ -268,7 +315,7 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
     const box = el('div',null,'labMetrics runMetrics');
     const exact = byWins(plan);
     box.append(el('strong',final ? verdicts[summary.verdict] : '开发集 · 仅供调试'),
-      el('span',exact ? wins(summary) : '改善量 ' + value(summary.effect,plan),'labValue'));
+      el('span',estimate(plan,summary),'labValue'));
     const lower = plan.direction === 'lower';
     box.append(el('p',[plan.metric,direction(plan),summary.n + ' 对观测',methods[test(plan)]].join(' · '),'sub'),
       el('p',(exact ? '描述性均值差' : '改善量') + ' = ' + (lower ? '基线 − 候选' : '候选 − 基线') +
@@ -288,20 +335,15 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
       row.append(el('b',name),track,el('b',value(n,plan)));
       box.append(row);
     }
-    if (summary.ci?.length === 2) {
-      // Keep endpoints precise when they lie just above or below the registered threshold.
-      box.append(el('p','改善量的 95% ' + (test(plan) === 'paired_t' ? '配对 t ' : '配对自助法') +
-        '区间 · ' + summary.ci.join(' 至 ') + ' ' + plan.unit));
-    }
     if (final && exact && Number.isFinite(summary.win_rate)) {
       box.append(el('p','非平局 ' + summary.effective_n + ' 对 · 候选胜率 ' + number(summary.win_rate*100) + '%'));
-      box.append(el('p','胜率的 95% 精确区间 · ' + summary.win_ci.map(n => number(n*100) + '%').join(' 至 ')));
     }
-    if (final && Number.isFinite(summary.p_value)) box.append(el('p','双侧 p = ' + summary.p_value +
-      ' · 显著性水平 ' + summary.alpha));
-    if (summary.reason === 'all_ties') box.append(warning('全部配对持平，无法估计非平局胜率。'));
-    if (summary.reason === 'zero_variance') box.append(warning('配对差值的方差为零，无法做 t 检验。'));
-    box.append(el('p',target(plan) + '。' + (final ? rule(plan) : '试跑结果不能作为正式结论。'),'sub'));
+    if (summary.primary) {
+      analysisPair(box,plan,summary);
+    } else {
+      if (final) inference(box,summary,plan.unit);
+      box.append(el('p',target(plan) + '。' + (final ? rule(plan) : '试跑结果不能作为正式结论。'),'sub'));
+    }
     return box;
   }
 
@@ -344,6 +386,56 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
   function resultDetails(box,lab) {
     box.append(el('p',lab.model,'sub'),comparison(lab.plan,lab.result,true));
     if (lab.final_run) output(box,lab.final_run,'留出集');
+  }
+
+  function reviewPanel(lab) {
+    const box = section('归档统计核验','只读取封存观测，核对审批记录并重算统计量。不会运行实验程序或改写原报告。');
+    const result = el('div');
+    result.id = 'analysisReview';
+    result.setAttribute('aria-live','polite');
+    const render = data => {
+      const names = {registered:'预注册方案核验', retrospective:'事后复核', original_only:'仅核验原判定'};
+      const {mode,summary} = data;
+      if (!Object.hasOwn(names,mode) || !Object.hasOwn(verdicts,summary.verdict)) throw new Error();
+      const record = el('div');
+      record.append(el('h3',names[mode] + ' · ' + verdicts[summary.verdict] + ' · ' + summary.n +
+        ' 对观测 · ' + estimate(lab.plan,summary)),el('p',data.note,'sub'));
+      if (summary.primary) analysisPair(record,lab.plan,summary);
+      const proof = el('details',null,'labCode');
+      proof.append(el('summary','封存证据 · SHA-256'),el('p','观测 · ' + data.observations_sha256,'sub'),
+        el('p','方案 · ' + data.protocol_sha256,'sub'));
+      const download = button('下载核验报告 · JSON',() => {
+        const link = el('a');
+        link.download = 'analysis-review.json';
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href),1000);
+      },'tool');
+      download.id = 'downloadReview';
+      record.append(proof,download);
+      result.replaceChildren(record);
+    };
+    if (lab.analysis_review) {
+      render(lab.analysis_review);
+    } else {
+      const check = button('核验封存观测 ›',async () => {
+        check.disabled = true;
+        result.textContent = '正在核对记录与统计结果…';
+        try {
+          const response = await fetch('api/analysis-review',{cache:'no-store',redirect:'error'});
+          if (!response.ok) throw new Error();
+          render(await response.json());
+        } catch {
+          result.replaceChildren(warning('核验未完成。请检查本地连接和归档证据的完整性。'));
+        } finally {
+          check.disabled = false;
+        }
+      },'tool gold');
+      check.id = 'reviewAnalysis';
+      box.querySelector('h3').append(check);
+    }
+    box.append(result);
+    return box;
   }
 
   function pending(lab) {
@@ -404,5 +496,5 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
     }
   }
 
-  return {option, headline, status, approval, settings, current, attempts, pending, resultDetails, resources};
+  return {option, headline, status, approval, settings, current, attempts, pending, resultDetails, reviewPanel, resources};
 };
