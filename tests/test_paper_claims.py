@@ -102,7 +102,7 @@ def test_compound_claims_resolve_distinct_passages_even_when_the_paragraph_quote
     assert {p["id"] for p in packet["passages"]} == {
         "P", "R", "S1.1", "L1A.1", "L1A.2", "P.method", "P.controls", "P.parameters", "P.analysis",
         "P.limits", "P.hypothesis", "P.constraint1", "P.direction", "P.metric", "P.unit", "P.samples",
-        "P.threshold", "R.primary", "R.sensitivity", "R.rule", "R.agreement"}
+        "P.threshold", "R.primary", "R.sensitivity", "R.rule", "R.agreement", "R.pairs"}
     rows = audit.verify(draft, evidence, batch, answers(batch))
     audit.validate(draft, evidence, rows)
     audit.validate(draft, evidence, rows[:2])

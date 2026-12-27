@@ -166,10 +166,25 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
 
   // Keep an open reading position while new search and review events arrive.
   const articles = new Map();
+  function anchored(citation, offsets, chars, side) {
+    const start = citation.offset, end = start + Array.from(citation.quote).length;
+    // Merged aliases can reorder notes. Locate the actual span, never its list index.
+    return offsets.some(note => {
+      const left = note.offset, right = left + Array.from(note.quote).length;
+      if (!side) return left <= start && end <= right;
+      if (!Number.isInteger(left) || left < 0 || !note.quote || chars.slice(left,right).join('') !== note.quote)
+        return false;
+      // The server trims whitespace from each adjacent 220-code-point window.
+      return side === 'before'
+        ? start >= left - 220 && end <= left && !chars.slice(end,left).join('').trim()
+        : start >= right && end <= right + 220 && !chars.slice(right,start).join('').trim();
+    });
+  }
+
   function article(source, draft, reading, link, occurrence) {
     const citation = link || draft?.citations?.[source.id];
     // A passage may appear under several claims. They need separate disclosure state.
-    const key = [source.id,source.sha256,draft?.version,reading?.round,occurrence,link?.id,link?.offset].join('/');
+    const key = JSON.stringify([source.id,source.sha256,draft?.version,reading?.round,occurrence,link?.id,link?.offset,link?.quote]);
     if (articles.has(key)) return articles.get(key);
     const panel = el('details',null,'paperFull');
     const summary = el('summary',!citation ? '阅读存档全文 · 定位摘录' :
@@ -193,9 +208,14 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
         body.setAttribute('aria-label',source.title);
         const jumps = el('div',null,'paperRow');
         let start = 0;
+        if (link) {
+          const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+          const hash = Array.from(new Uint8Array(bytes),b => b.toString(16).padStart(2,'0')).join('');
+          if (hash !== link.sha256) throw new Error();
+        }
+        const side = link?.id.match(/\.(before|after)$/)?.[1];
         if (citation && (citation.sha256 !== source.sha256 || (draft && citation.quote !== draft.quotes[source.id])
-          || !offsets.some(n => n.offset <= citation.offset &&
-            n.offset + Array.from(n.quote).length >= citation.offset + Array.from(citation.quote).length)))
+          || !anchored(citation,offsets,chars,side)))
           throw new Error();
         // A later reread can add passages to the same article. Keep each round's highlights separate.
         const notes = reading?.notes ?? offsets;

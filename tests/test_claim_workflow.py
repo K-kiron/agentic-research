@@ -26,7 +26,8 @@ def audit(data, missing=_UNSUPPORTED):
     checks = []
     for unit in data["units"]:
         text = unit["text"]
-        available = [p for p in data["passages"] if p["ref"] in unit["refs"]]
+        available = [p for p in data["passages"] if p["ref"] in unit["refs"]
+                     and p["id"] in (p["ref"], p["ref"] + ".1")]
         links = [p["id"] for p in available if p["quote"] == text] or [p["id"] for p in available]
         if text == missing:
             claim = dict(text=text, verdict="insufficient", passages=[],
@@ -162,6 +163,59 @@ def test_literal_quote_cannot_carry_a_second_claim_without_its_own_evidence(
         assert f'href="#claim-{row["id"]}"' in page and f'id="claim-{row["id"]}"' in page
         for claim in row["claims"]:
             assert all(f'id="ref-{item["ref"]}"' in page for item in claim["links"])
+
+
+def test_standalone_audit_cites_neighbor_without_exporting_unused_context(library, monkeypatch):  # noqa: F811
+    session, log = library
+    fetch = paper_sources.read
+    uncited = "Unpublished full article material."
+
+    def article(paper):
+        doc = fetch(paper)
+        return dict(doc, text="\n  " + _OPPOSITE + "\n" + doc["text"])
+
+    def respond(data):
+        if data.get("claim_task") == "audit":
+            result = audit(data)
+            for unit, check in zip(data["units"], result["checks"], strict=True):
+                if unit["text"] == _OPPOSITE:
+                    passage, = [p for p in data["passages"] if p["id"] == "L1A.1.before"]
+                    check["claims"][0]["passages"] = [passage["id"]]
+            return result
+        result = author(data)
+        if data.get("reading_task") == "read":
+            result["notes"][0]["span"] = "s2"
+        if "draft" in result:
+            result["draft"]["sections"]["related_work"][0]["text"] = _QUOTE + " " + _OPPOSITE
+        if "claim_evidence" in data:
+            result["gap"] = None
+        return result
+
+    monkeypatch.setattr(paper_sources, "read", article)
+    log["respond"] = respond
+    session.command(command(session.snapshot(), "explore"))
+    approved = session.command(command(done(session), "approve", "Keep the workload distinction."))
+    assert approved["drafts"][-1]["quotes"]["L1A"] == _QUOTE
+    assert session.article("L1A")["offsets"] == [dict(offset=len(_OPPOSITE) + 4, quote=_QUOTE)]
+    session.command(command(approved, "audit", "Check the adjacent workload result.", claim_budget=12))
+    view = done(session)
+    assert view["phase"] == "decision", view["events"][-4:]
+    assert log["reads"] == ["2401.00001"] and log["searches"] == ["queue controls"]
+    packets = [r["payload"] for r in log["requests"] if r["payload"].get("claim_task") == "audit"]
+    assert any(p["id"] == "L1A.1.after" and uncited in p["quote"] for d in packets for p in d["passages"])
+    draft = view["drafts"][-1]
+    row, = [r for r in draft["claim_rows"] if r["text"] == _OPPOSITE]
+    link, = row["claims"][0]["links"]
+    assert (link["id"], link["quote"], link["offset"]) == ("L1A.1.before", _OPPOSITE, 3)
+    assert link["sha256"] == draft["citations"]["L1A"]["sha256"]
+    assert session.article("L1A")["text"].startswith(link["quote"], link["offset"])
+    assert uncited not in json.dumps(view)
+    session.command(command(view, "approve", "Both workload conditions are now linked."))
+    reopened = PaperDesk(session.project, archived=True)
+    history = reopened.file("history.json")
+    assert json.loads(history)["session"]["drafts"][-1]["claim_rows"] == draft["claim_rows"]
+    for content in (history, reopened.file("paper.html"), reopened.file("paper.md")):
+        assert _OPPOSITE.encode() in content and uncited.encode() not in content
 
 
 def test_approved_adaptive_manuscript_reopens_with_no_bypass_or_export_drift(

@@ -19,7 +19,11 @@ the whole sentence. Give each claim a concise single-line reason (up to 350 char
 Use passage IDs only from that unit's refs. A passage ID like L1A.2 selects exactly that
 excerpt, even if the paragraph quotes a different line of L1A. Select all passages needed
 for that assertion. Check intervention, comparator, population, direction, conditions
-and limitations. A matching quote for one detail cannot establish another. A local note
+and limitations. Read .before and .after on either side of each full-text excerpt.
+An excerpt cut mid-sentence is not a gap in the paper when the adjacent text resolves it.
+Link the relevant neighboring IDs along with the excerpt for a split claim. Check even
+claims of missing information against these windows. Cite R.pairs for individual
+observations or claims about every pair. A matching quote for one detail cannot establish another. A local note
 only documents the reader's interpretation. An abstract or excerpt supports only what it
 explicitly states. Never infer outcomes from titles or claim that related work verifies
 this experiment. P locates the supplied research question and approved plan. R locates
@@ -88,6 +92,7 @@ def _passages(draft, evidence, batch):
     if "R" in refs:
         anchors["R"] = dict(id="R", ref="R", kind="results", quote=evidence["receipt"]["summary"]["verdict"],
                             offset=None, sha256=digest([evidence["receipt"], evidence["pairs"]]))
+        anchors["R.pairs"] = dict(anchors["R"], id="R.pairs", quote=json.dumps(evidence["pairs"], sort_keys=True))
     # Preserve the original P/R IDs for broad claims and older checkpoints. Offer
     # the actual protocol and result fields alongside them for specific assertions.
     for ref, record, fields in (
@@ -122,6 +127,9 @@ def _passages(draft, evidence, batch):
                 key = f"{ref}.{index}"
                 anchors[key] = dict(info, id=key, quote=line, offset=offset,
                                     sha256=source["sha256"], paper_id=source["paper_id"])
+                for side in (".before", ".after"):
+                    if neighbor := evidence.get("claim_context", {}).get(key + side):
+                        anchors[key + side] = dict(anchors[key], id=key + side, **neighbor)
         elif source["kind"] in ("local note", "article excerpts", "arXiv abstract", "model", "dataset"):
             key = ref + ".1"
             anchors[key] = dict(info, id=key, quote=quote, offset=None, sha256=digest(source))

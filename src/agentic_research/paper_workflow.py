@@ -93,6 +93,8 @@ def _text(value):
 
 
 def _request(s, evidence, correction):
+    # Reviewers get the submitted links and their own permitted reading windows below.
+    evidence = {k: v for k, v in evidence.items() if k != "claim_context"}
     drafts = s["drafts"]
     last = drafts[-1] if drafts else None
     cycle = s.get("independent")
@@ -226,6 +228,8 @@ def _record(s, seat, answer, evidence):
 
 def _submit(s, draft, responses, evidence, rows=None):
     drafts, cycle = s["drafts"], s.get("independent")
+    if rows:
+        evidence = research.claim_context(s, evidence, rows)
     outputs = render(draft, evidence, rows)
     citations = research.citations(evidence, draft)
     drafts.append(dict(version=len(drafts) + 1, title=draft["title"], draft=draft, files=_hashes(outputs),
