@@ -38,9 +38,11 @@ _REVIEW = """Independently referee the current paper from the assigned focus. In
 quotes and references against the source passages, approved plan and receipt. Identify a concrete
 strength or discrepancy in a specific section. Distinguish essential corrections from optional
 improvements. Judge a bounded report of this study on its merits. JSON keys exactly:
-recommendation (accept, revise for a correctable material issue, or reject for a fatal issue),
+recommendation (exactly one of "accept", "revise", "reject". Use "revise" for a correctable
+material issue and "reject" for a fatal issue),
 section (one section key), comment (specific assessment), request (one actionable change or a
-specific point to preserve if accepting). Each text field at most 800 characters."""
+specific point to preserve if accepting). Use printable single-line text with ordinary spaces
+only, at most 800 characters per field."""
 _CHECK_NOTE = ("本机校验段落引用、原文摘录和部分冲突表述，图表取自复算结果。"
                "评审按存档材料判断语义与局限，无法保证每项解释成立或文献齐全。")
 
@@ -156,11 +158,17 @@ def _review(s, seat, answer, *, blind=False):
     if blind:
         independent.validate_checks(s, seat, answer)
         extra.update(refs=answer["refs"], checks=answer["checks"])
-    if (answer.keys() != {"recommendation", "section", "comment", "request", *extra}
-            or answer["recommendation"] not in ("accept", "revise", "reject")
-            or answer["section"] not in SECTIONS
-            or not all(_text(answer[k]) for k in ("comment", "request"))):
-        raise ValueError("Expected a recommendation, section key and short single-line comment and request")
+    fields = ("recommendation", "section", "comment", "request", *extra)
+    if answer.keys() != set(fields):
+        raise ValueError("Return exactly these review keys: " + ", ".join(fields))
+    if answer["recommendation"] not in ("accept", "revise", "reject"):
+        raise ValueError("Set recommendation to exactly one of accept, revise, reject")
+    if answer["section"] not in SECTIONS:
+        raise ValueError("Set section to exactly one of " + ", ".join(SECTIONS))
+    for field in ("comment", "request"):
+        if not _text(answer[field]):
+            raise ValueError(f"Use nonempty printable single-line text for {field}, ordinary spaces only, "
+                             "at most 800 characters")
     tag = "i" if blind else "r"
     return dict(answer, **extra, id=f"v{len(s['drafts'])}-{tag}{seat}",
                 reviewer=independent.panel(s)[seat]["name"], focus=_FOCI[seat-1])

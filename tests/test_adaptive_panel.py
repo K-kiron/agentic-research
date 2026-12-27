@@ -172,6 +172,32 @@ def test_extend_from_approved_panel_keeps_versions_isolated_and_cites_all_rounds
         PaperDesk(project, archived=True).snapshot()
 
 
+def test_report_retry_names_invalid_field_without_repeating_retrieval(library, monkeypatch):  # noqa: F811
+    session, log, approved = start_from(library, monkeypatch)
+    errors = {"recommendation": "minor revision", "comment": "Two\nlines", "request": "bad\u00a0space"}
+    attempts = []
+
+    def report(data):
+        result = investigate(data)
+        if data.get("independent_report"):
+            field = list(errors)[len(attempts) // 2]
+            attempts.append(data)
+            if not data.get("correction"):
+                result[field] = errors[field]
+        return result
+
+    log["respond"] = report
+    session.command(command(approved, "investigate", reviewers=_CONFIG, budget=30))
+    view = done(session)
+    assert view["phase"] == "decision" and len(attempts) == 6
+    for field, first, retry in zip(errors, attempts[::2], attempts[1::2], strict=True):
+        assert field in retry["correction"] and errors[field] not in retry["correction"]
+        assert retry["evidence"] == first["evidence"] and retry["prior_checks"] == first["prior_checks"]
+    assert "accept, revise, reject" in attempts[1]["correction"]
+    assert "printable" in attempts[3]["correction"] and "printable" in attempts[5]["correction"]
+    assert len(log["searches"]) == len(log["reads"]) == 9
+
+
 def test_pi_may_close_gaps_but_not_override_unsupported_citations(library, monkeypatch):  # noqa: F811
     session, log, approved = start_from(library, monkeypatch)
 
