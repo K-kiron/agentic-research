@@ -3,6 +3,7 @@
 import re
 
 from . import paper_reading as reading
+from . import paper_independent as independent
 from .workspace_lab import digest
 
 CALLS = 40
@@ -77,7 +78,9 @@ def evidence_for(base, research, count=None):
 def version_inputs(s, base, draft):
     if "reading_rounds" not in draft:
         return base
-    evidence = evidence_for(base, s["research"], draft["reading_rounds"])
+    evidence = evidence_for(base, s.get("research"), draft["reading_rounds"])
+    if draft.get("independent_review"):
+        evidence = independent.combined(s["independent"], evidence)
     if (draft["input_sha256"] != digest(evidence) or
             draft["citations"] != citations(evidence, draft["draft"])):
         raise ValueError("Manuscript inputs changed")
@@ -237,6 +240,8 @@ def record(s, step, answer):
 
 def export_state(s):
     """Retain the provenance and short quotations, not copies of entire third-party works."""
+    if cycle := s.get("independent"):
+        s = dict(s, independent={**cycle, **independent.public(s)})
     if not (research := s.get("research")):
         return s
     return dict(s, research=dict(research, rounds=[reading.public(r) for r in research["rounds"]]))

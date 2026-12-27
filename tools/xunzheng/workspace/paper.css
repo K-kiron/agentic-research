@@ -4,7 +4,7 @@
 #paperDesk .modalTop {gap:.7em}
 #paperTitle {font-size:1.14em;white-space:nowrap}
 #paperStatus {margin-right:auto;color:#fff1ad}
-#paperTabs {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.54em;padding:.8em 1em .65em}
+#paperTabs {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.42em;padding:.8em 1em .65em}
 #paperTabs .tab {display:flex;align-items:center;justify-content:center;gap:.4em;min-height:2.7em;padding-inline:.1em}
 #paperRound {background:#056677;color:white;border:1px solid var(--ink);padding:.09em .35em;box-shadow:inset 0 1px #76dce9;border-radius:.25em;font-size:.8em}
 #paperTabs i,#paperEntries i {mix-blend-mode:multiply;flex-shrink:0}
@@ -46,6 +46,31 @@
 .paperCrew .entry {margin:0;padding:.55em .65em;background:linear-gradient(#eef9ff,#fffdf6)}
 .paperCrew h3 {display:flex;align-items:center;gap:.42em;margin-bottom:.38em}
 .paperCrew p {font-size:.9em}
+.paperSeats,.paperStats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55em;margin:.55em 0}
+.paperSeats .entry {margin:0;background:linear-gradient(#e2f3fe,#fffdf4 7em)}
+.paperSeats button.entry {font-size:.94em;line-height:1.5;color:var(--ink);padding:.52em .65em}
+.paperSeats button[aria-pressed=true] {background:#fff1c1;border-color:#ac5b0c;box-shadow:0 2px #ac5b0c,inset 0 0 0 2px #fff}
+.paperSeatName {display:flex;align-items:center;gap:.4em;color:var(--teal);margin-bottom:.25em}
+.paperSeatName small {margin-left:auto;white-space:nowrap}
+#paperReviewers label:last-child {margin-bottom:0}
+#paperReviewers select {display:block;width:100%;margin:.3em 0;border-radius:.32em;padding:.45em;border:2px solid var(--line);font-weight:500;background:white}
+.paperStats {grid-template-columns:repeat(6,1fr);text-align:center;font-variant-numeric:tabular-nums}
+.paperStats div {border:1px solid #6293a7;border-radius:.34em;padding:.32em .15em;background:#f8fdff;box-shadow:0 2px #97cedb}
+.paperStats strong {display:block;font-size:1.26em}
+.paperClaims {border:2px solid #57929e;border-radius:.4em;background:white;margin:.8em 0;overflow:hidden}
+.paperClaim {display:grid;grid-template-columns:2fr repeat(3,minmax(0,1fr));gap:.52em;align-items:center;text-align:center;background:#d4f1f7;padding:.4em .7em}
+.paperClaim>:first-child {text-align:left}
+#paperEntries summary.paperClaim {margin:0;background:#fffef9}
+.paperClaim>span:first-child::before {content:'▸ ';color:#077f87}
+details[open]>.paperClaim>span:first-child::before {content:'▾ '}
+.paperClaims details {border-top:1px solid #bed0dc}
+.paperClaims details[open] {padding-bottom:.72em}
+.paperClaims details[open]>:not(summary) {margin-inline:.72em}
+.paperClaims details[open] summary,.paperClaims summary:hover {background:#fff4c7}
+.paperClaim [data-relation] {font-size:.9em;border-radius:.3em;color:#65747e}
+.paperClaim [data-relation=supports] {color:#2c5811;background:#dcf6be}
+.paperClaim [data-relation=qualifies] {color:#77440e;background:#ffe9a0}
+.paperClaim [data-relation=contradicts] {color:#842514;background:#ffdbce}
 .paperEvent {display:flex;gap:.8em;border-bottom:1px solid #b2c4c4;padding:.47em .15em}
 .paperEvent time {color:#12647e}
 #paperEntries fieldset {border:none;min-width:0;padding:0;margin:0}
@@ -56,15 +81,24 @@
 #paperEntries textarea:focus,#paperEntries input:focus {outline:2px solid #c6760b}
 .paperRow {margin:.7em 0 .3em}
 .paperRow .cmd {min-height:2.6em;text-decoration:none}
-@media(max-width:920px) {
+@media(max-width:1020px) {
   #paperTabs {padding:.58em .6em .48em;gap:.36em}
   #paperTabs .tab {gap:.18em;font-size:.92em}
   #paperTabs i {display:none}
   .paperCrew {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:620px) {
-  #paperTabs {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #paperTabs {grid-template-columns:repeat(12,minmax(0,1fr))}
+  #paperTabs .tab {grid-column:span 3}
+  #paperTabs .tab:nth-child(n+5) {grid-column:span 4}
   #paperTabs i {display:inline-block}
+  .paperStats {grid-template-columns:repeat(3,1fr)}
+  #paperReviewers {grid-template-columns:1fr}
+  .paperClaim {font-size:.92em;gap:.2em;padding:.48em .32em}
+  .paperSeatName {flex-wrap:wrap}
+  .paperSeatName small {display:none!important}
+  .paperSeats:not(#paperReviewers) {gap:.3em}
+  #paperEntries .paperSeats button.entry {padding:.3em .4em;font-size:.87em}
 }
 @media(max-width:500px) {
   #paperDesk .modalTop {gap:.4em;padding:.68em}
@@ -76,7 +110,8 @@
   #paperNext {font-size:.88em;min-height:3em}
   #paperEntries {padding-inline:.28em}
   #paperEntries .entry {padding:.48em .55em}
-  #paperEntries textarea,#paperEntries input {font-size:16px}
+  #paperTabs i {display:none}
+  #paperEntries textarea,#paperEntries input,#paperReviewers select {font-size:16px}
   .paperRow .cmd {flex:1}
   #paperEntries fieldset .paperRow {font-size:.9em;bottom:-1.1em;gap:.4em}
   #paperEntries fieldset .cmd {padding-inline:.35em}
