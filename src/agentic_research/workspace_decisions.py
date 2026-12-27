@@ -61,6 +61,11 @@ def transition(state, body):
     if action == "stop":
         patch.update(status="stopped", work="done", paused=False, safe_paused=False)
         message = "PI 搁置研究，保留已完成的记录"
+    elif action == "retry_search":
+        from .discovery import pending
+        patch.update(work="reading", stage="reading", revision=state["revision"] + 1,
+                     role="literature", discovery=pending())
+        message = "PI 已批准新一轮检索，保留上批记录及费用"
     elif action == "increase":
         amount = micros(body.get("amount"))
         if amount < 1:

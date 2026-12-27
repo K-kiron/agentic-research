@@ -58,7 +58,7 @@ view deliberately exposes a smaller set of links.
 
 ## Desktop launcher
 
-Install once with Python 3.11 or later, Tk and a browser. For native providers
+Install once with Python 3.11 or later, Tk and a browser. For native providers and PDF support
 use `python -m pip install -e ".[models]"` in a virtual environment. On Windows
 double-click `Scripts/xunzheng.exe` in that environment. The installed command
 is `xunzheng`. Leave the small desktop window open while working. Use its
@@ -79,10 +79,11 @@ button to reopen the setup page. Keep the private local links to yourself.
    freezes the draft. Verify the provider receipt before spending again.
    **另建项目** leaves the old ledger on disk. Refreshing a page or editing
    a draft's limits never refunds a test.
-3. **研究方向**. Enter a topic. The default search sends it to arXiv unless
-   you specify a separate query. Use a short query for broad topics or a
-   topic written in another language. Retrieval takes a snapshot of 1–20
-   abstracts. Alternatively paste one source with a title, HTTP(S) citation
+3. **研究方向**. Enter a topic and leave **自主调研** selected for
+   [autonomous discovery](#autonomous-literature-discovery) after launch.
+   Alternatively choose **检索 arXiv 摘要** for a single snapshot of 1–20
+   abstracts at project creation, with an optional search query, or
+   **粘贴资料** for one source with a title, HTTP(S) citation
    URL and text. The application does not visit that citation URL. Only
    supply material you may share with the selected providers.
 4. **配置研究团队** creates the project, freezes model routes and prices and
@@ -120,6 +121,64 @@ For the full replay, paste the [rTaste corpus](taste-benchmark.md) note
 and cite the [archive](https://github.com/ArtKanke/rTaste/tree/641f2c6d23ce50da59f57e1bb36220cc98d38146/data).
 Select one of the original questions. The local fixture scripts model responses
 and billing. The Python evaluations use the bundled observations.
+
+## Autonomous literature discovery
+
+For example, enter `LLM mechanistic interpretability`, configure the team and
+confirm **启动研究**. Project creation in this mode saves the direction locally.
+Retrieval starts after launch confirmation. The model router, reader strategies,
+individual and group limits and project ledger apply to planning, selection,
+each reading segment and gap assessment. A batch can use up to 33 discovery
+calls before independent cross-checks, proposals and votes. Full texts can
+need substantial context and budget.
+
+Open **文献追踪** during research or from PI review. The three views update
+as the worker commits events.
+
+- **检索路线** shows objectives, queries, results, paper selection, missing
+  controls and possible questions. Each planner receives prior searches, gaps
+  and grounded notes to guide a search for alternatives and counterevidence.
+- **论文与引用** shows metadata, progress and links between papers. The reader
+  can pick up to two papers per round. From round two onwards, a batch lookup
+  checks up to eight identifiable arXiv references from the previous readings.
+  The reader selects among these and unexamined search results. This follows
+  outgoing references only. A listed or resolved title may never be read.
+- **证据与问题** separates exact passages from interpretation and limitations.
+  Use **定位原文** to inspect the local extraction. The server checks the
+  retained bytes against the study manifest before returning text.
+
+Each round runs up to two short model-written searches with up to six results
+each. Keywords go to arXiv and can also go to Hugging Face Papers if arXiv
+fails or finds nothing. Article requests use validated arXiv IDs. Models
+receive the direction, paper data, extracted text and any PI feedback. Avoid
+private information. Check rights and provider policies before sharing text.
+
+The reader tries arXiv HTML first, then PDF with the optional `pypdf` package.
+Limits are 8 MB for HTML, 16 MB and 80 pages for PDF, 100,000 extracted body
+characters per paper and 25,000 characters per reading segment. A completed
+read means the reader processed every segment of the available extraction
+without a detected truncation. Extraction normalizes whitespace and can miss
+figures, equations, columns or appendices. There is no image OCR. Failed
+retrieval leaves metadata only. Partial reads are labeled and can supply
+individual passages. Inspect the original publication before relying on them.
+
+The team needs two productive search rounds, evidence from two or more
+papers including a complete read, and a positive assessment with a testable
+question. After three rounds without enough support, or an invalid discovery
+answer, the PI can stop or approve a fresh, separately metered batch. Include
+a narrower focus in the PI note. Earlier queries and gaps inform the next
+plan. Prior costs remain on the ledger. A proposed question still needs human
+judgment about novelty and value.
+
+The original topic stays in `study/brief.json`. Search responses, extractions
+and model exchanges are retained under `study/review/discovery/`. The effective
+brief there points to selected verbatim passages in `study/sources/`. The
+interpretations are kept separately in `context.json`. Cross-checks and authors
+receive the notes and exact passages. Only the first author sees the planner's
+lead question. Other authors rotate through primary papers to explore alternative
+tests. Similar proposals remain possible. A PI reread after review uses
+the frozen corpus. Resume reuses recorded results and refuses to repeat
+uncertain model requests. Keep all project material private.
 
 ## Run a model project
 

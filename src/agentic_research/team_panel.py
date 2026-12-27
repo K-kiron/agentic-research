@@ -31,10 +31,16 @@ class TeamPanel(Panel):
 
     def _reading(self, state):
         self._freeze(state)
+        if "discovery" in state and state["discovery"]["phase"] != "ready":
+            from .discovery import Discovery
+            return Discovery(self, state).run()
         if state["work"] == "supplement":
             return super()._reading(state)
         prefix = f"v{state['revision']}/"
         request = dict(self.packet, documents={}, instructions=STAGE_INSTRUCTIONS["literature"])
+        if "discovery" in request:
+            # Cross-check the papers without seeding the readers with the planner's preferred question.
+            request["discovery"] = {"papers": request["discovery"]["papers"]}
         notes, excerpts = [], []
         for index, reader in enumerate(members(state["team"], "reader"), 1):
             note = self._call(prefix + f"reader-{index}", "literature", request, member=reader)
@@ -59,6 +65,13 @@ class TeamPanel(Panel):
                 request = dict(self.packet, independent_proposal=True, constraints=self.project.config["limits"],
                                instructions=team_review.proposal_instructions(),
                                prior_reading=readings[i % len(readings)])
+                if context := request.get("discovery"):
+                    papers = context["papers"]
+                    # One author tests the lead. Give the others independent starting points.
+                    order = sorted(papers, key=lambda sid: papers[sid]["id"] != context["evidence"][0])
+                    if i:
+                        request["discovery"] = {"papers": papers}
+                    request["primary_source"] = order[i % len(order)]
                 response = self._call(prefix + f"author-{i+1}", "agenda", request, member=author)
                 entries.append((author["id"], team_review.validate_proposal(response, self.sources)))
             cards, candidates = team_review.pool(entries)

@@ -45,6 +45,7 @@
         <div id="latest"></div>
       </div>
       <div class="pair">
+        <button class="cmd" id="literature" aria-haspopup="dialog" hidden><i class="sym-books" aria-hidden="true"></i>文献追踪</button>
         <button class="cmd" id="choices"><i class="sym-bulb" aria-hidden="true"></i>选题与评审</button>
         <button class="cmd gold" id="primary">正在读取</button>
       </div>
@@ -66,6 +67,29 @@
   </div>
   <div class="modalBody"></div>
   <div id="notice" role="alert" hidden></div>
+</dialog>
+<dialog id="library" class="frame" aria-labelledby="libraryTitle">
+  <div class="modalTop">
+    <h2 id="libraryTitle">文献追踪</h2>
+    <small id="libraryStatus" role="status"></small>
+    <button class="tool" id="closeLibrary" autofocus>关闭 ×</button>
+  </div>
+  <div id="libraryTabs" role="group" aria-label="查看调研记录">
+    <button class="tab"><i class="sym-log" aria-hidden="true"></i>检索路线<b></b></button>
+    <button class="tab"><i class="sym-books" aria-hidden="true"></i>论文与引用<b></b></button>
+    <button class="tab"><i class="sym-bulb" aria-hidden="true"></i>证据与问题<b></b></button>
+  </div>
+  <div id="libraryProgress"></div>
+  <div id="libraryNow"></div>
+  <div id="libraryEntries" class="scroll" tabindex="0"></div>
+</dialog>
+<dialog id="article" class="frame" aria-labelledby="articleTitle">
+  <div class="modalTop">
+    <h2 id="articleTitle">提取正文</h2>
+    <button class="tool" id="closeArticle" autofocus>返回 ×</button>
+  </div>
+  <div id="articleStatus" role="status"></div>
+  <div id="articleText" class="scroll" tabindex="0"></div>
 </dialog>
 <noscript>需要启用 JavaScript 才能接收研究事件。</noscript>
 </body>

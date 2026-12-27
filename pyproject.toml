@@ -13,9 +13,9 @@ authors = [{name = "Wenhao XU"}]
 dependencies = []
 
 [project.optional-dependencies]
-models = ["pydantic-ai-slim[openai,anthropic,google]>=2.84,<3", "genai-prices>=0.4,<1", "httpx2>=2.7,<3"]
+models = ["pydantic-ai-slim[openai,anthropic,google]>=2.84,<3", "genai-prices>=0.4,<1", "httpx2>=2.7,<3", "pypdf>=6.8,<7"]
 taste = ["numpy>=1.24", "scipy>=1.10", "scikit-learn>=1.4", "threadpoolctl>=3.1"]
-dev = ["pytest>=8", "ruff>=0.9", "build>=1"]
+dev = ["pytest>=8", "ruff>=0.9", "build>=1", "pypdf>=6.8,<7"]
 
 [project.scripts]
 agentic-research = "agentic_research.cli:main"

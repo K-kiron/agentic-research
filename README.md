@@ -104,6 +104,11 @@ to configure providers, test a model, set the shared budget and start a team
 from a research direction. After installation, double-click `xunzheng.exe`.
 The launcher keeps API keys in memory and requires a separate decision to run code.
 
+Choose [autonomous literature discovery](docs/workspace.md#autonomous-literature-discovery)
+to start with a direction alone. Watch the team refine searches, read accessible
+papers, follow references and identify missing evidence. Inspect each quotation
+in its retained context before deciding which question deserves an experiment.
+
 Start **Xunzheng (寻证号)** with a new offline research project and open the
 loopback URL printed in the terminal.
 
@@ -177,7 +182,8 @@ change after a negative result. Experiments run between design and synthesis.
   </picture>
 </p>
 
-Use a dated local corpus or retrieve arXiv abstracts. Exact quote checks
+Use a dated local corpus, retrieve arXiv abstracts or let a desktop team
+build an evidence set from accessible article text. Exact quote checks
 bind responses to saved text. Coverage, interpretation and novelty still need
 review. [Inspect the selection rules and stopping conditions →](docs/pipeline.md)
 
@@ -292,7 +298,7 @@ a subprocess. Remove it explicitly when intending to continue a stopped search.
 | :--- | :--- |
 | Serial study stages, bounded campaigns and concurrent taste ballots | Parallel campaign workers and multi-file candidate editing |
 | Question, gap, hypothesis, design, and synthesis contracts | Automatic proof of novelty, feasibility, or scientific validity |
-| Local sources, arXiv abstracts and exact quote checks | Comprehensive literature coverage or citation verification |
+| Local sources, arXiv discovery, body text and exact quote checks | Comprehensive literature coverage or independent citation verification |
 | Self-contained Python evaluators and explicit seed lists | External dataset/dependency snapshots and GPU scheduling |
 | Call and evaluation limits, timeouts, optional project ledger with model reservations | A provider-side cost guarantee or a cap on unmetered external tools |
 | Hash checks and a sealed final-selection phase | Container isolation, network restrictions, or hostile-code protection |

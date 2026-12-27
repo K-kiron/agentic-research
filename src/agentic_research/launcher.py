@@ -39,6 +39,14 @@ def _text(value, limit):
 def _brief(folder, body):
     topic = _text(body.get("topic"), 2000)
     source = body.get("source")
+    if body.get("discovery") is True:
+        if source is not None or body.get("query"):
+            raise SetupError("自主检索模式只需研究方向")
+        today = datetime.now(timezone.utc).date().isoformat()
+        folder.mkdir()
+        _atomic(folder / "brief.json", dict(version=1, name=topic[:80], topic=topic, as_of=today,
+                                           sources=[], budget={"agent_calls": 6}))
+        return folder / "brief.json"
     if source is None:
         query = _text(body.get("query") or topic, 1024)
         limit = body.get("limit", 5)
@@ -236,6 +244,7 @@ class Library:
             totals = budget.summary()
             self.damaged = True
             url = self._open(folder, profiles=profiles, brief=brief, models=routes, credentials=keys,
+                             discovery=body.get("discovery") is True,
                              team=True, cap=totals["cap"], holdback=totals["holdback"])
             self.damaged = False
         self.draft = None
