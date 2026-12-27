@@ -154,7 +154,7 @@ class Session(isolated_lab.Session):
         artifact = self.panel._read(key)
         if artifact is None:
             try:
-                runtime = env.provision(self.directory, lab["environment"], lab["resources"], progress)
+                runtime = self.executor.provision(self.directory, lab["environment"], lab["resources"], progress)
             except (ValueError, OSError):
                 self.project.checkpoint()
                 lab.update(phase="resources", reason="准备未通过。请检查当前步骤、网络、磁盘、Ubuntu 用户环境"
@@ -162,7 +162,7 @@ class Session(isolated_lab.Session):
                 return self._request_resources()
             self.study._verify()
             artifact = dict(binding=_binding(lab), approval=approval, runtime=runtime,
-                            wheels=env.linux.wheels(lab["environment"]["packages"]))
+                            wheels=lab["resources"].get("wheels") or env.linux.wheels(lab["environment"]["packages"]))
             self.panel._save(key, artifact)
         if artifact["binding"] != _binding(lab) or artifact["approval"] != approval:
             raise ValueError("Resource approval changed")
@@ -187,7 +187,7 @@ class Session(isolated_lab.Session):
         evidence = self.panel._read(f"lab/environment-{self.version}")
         if evidence["binding"] != _binding(self.lab) or evidence["runtime"] != self.lab["runtime"]:
             raise ValueError("Environment evidence changed")
-        env.verify(self.lab["runtime"])
+        self.executor.verify(self.lab["runtime"])
 
     def _runtime(self):
         # A changed policy cannot be silently replaced, even when Docker is available.

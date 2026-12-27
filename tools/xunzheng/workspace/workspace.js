@@ -664,7 +664,8 @@
     for (const row of [...(state.history || [])].reverse()) {
       const action = state.demo && row.action === 'revise' ? '提出改题' : verbs[row.action] || row.action;
       const title = ['V'+row.revision, row.team_version && '团队 T'+row.team_version, action, row.selected,
-        row.experiment && ({isolated:'通用隔离实验',configured:'实证实验'}[row.experiment] || '首字母实验')].filter(Boolean);
+        row.experiment && ({isolated:'通用隔离实验',configured:'实证实验',hub:'Hugging Face 自主检索'}[row.experiment] ||
+          '首字母实验')].filter(Boolean);
       const notes = [...new Set([row.previous && '原题 · ' + row.previous,row.question,row.reason,row.amount && usd(row.amount)])].filter(Boolean);
       const entry = section(title.join(' · '), notes.join('\n'));
       if (row.cards?.length) teams.archive(entry,row);
@@ -831,8 +832,12 @@
       }
       if (action === 'stop' && !confirm('确认停止本项目的研究？已产生的费用和已有证据将保留。')) return;
       if (action === 'provision') {
-        const access = view().lab.environment.device === 'cuda' ? '允许访问本机 GPU，显存未单独限额。' : '';
-        if (!confirm('确认按清单下载资源、安装依赖并检查本机设备？' + access + '实验代码仍需单独批准后才能试跑。')) return;
+        const {kind,environment,resources} = view().lab;
+        const scope = kind === 'hub' ? '请核对资源许可和使用条件。\n' +
+          [environment.model,environment.dataset,environment.filename].filter(Boolean).join(' · ') +
+          '\n预计下载 ' + resources.download_mb + ' MB。' : '';
+        const access = environment.device === 'cuda' ? '允许访问本机 GPU，显存未单独限额。' : '';
+        if (!confirm(scope + '确认按清单下载资源、安装依赖并检查本机设备？' + access + '实验代码仍需单独批准后才能试跑。')) return;
       }
       if (action === 'execute' && !confirm('批准本次实验设计并执行本地程序？')) return;
       if (action === 'seal' && !confirm('锁定当前方案，使用留出集进行一次正式验证？锁定后不能再调参或重跑。')) return;

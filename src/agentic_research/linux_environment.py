@@ -5,12 +5,13 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
-from urllib.request import ProxyHandler, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 
 
 BASE = Path(__file__).resolve().parent
@@ -65,6 +66,11 @@ def _tree(path):
     return h.hexdigest()
 
 
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        raise ValueError("Unexpected package redirect")
+
+
 def _fetch(folder, item):
     url = item["url"]
     parsed = urlsplit(url)
@@ -74,7 +80,7 @@ def _fetch(folder, item):
     if not dest.exists():
         with TemporaryDirectory(dir=folder) as staging:
             path = Path(staging) / dest.name
-            with build_opener(ProxyHandler({})).open(url, timeout=90) as response, path.open("xb") as output:
+            with build_opener(ProxyHandler({}), _NoRedirect()).open(url, timeout=90) as response, path.open("xb") as output:
                 if response.geturl() != url:
                     raise ValueError("Unexpected package redirect")
                 while block := response.read(2**20):
@@ -104,13 +110,20 @@ def _tool(root, install):
     return path
 
 
-def _install(root, lock):
+def _install(root, lock, extra=None):
     """Keep installation and resolution separate. pip receives verified local wheels only."""
     cache = root / "wheels"
     cache.mkdir(exist_ok=True, mode=0o700)
     if cache.is_symlink():
         raise ValueError("Invalid wheel cache")
     paths = [_fetch(cache, item) for item in lock.values()]
+    reviewed = {}
+    for name, item in (extra or {}).items():
+        if (name in lock or not re.fullmatch(
+                r"https://files\.pythonhosted\.org/packages/[a-f0-9]{2}/[a-f0-9]{2}/[a-f0-9]{60}/[\w.-]+\.whl",
+                item["url"], re.ASCII) or not re.fullmatch("[0-9a-f]{64}", item["metadata_sha256"])):
+            raise ValueError("Unexpected wheel source")
+        reviewed[name] = (item, _fetch(cache, item))
     with TemporaryDirectory(dir=root) as tmp:
         path = Path(tmp) / "packages"
         path.mkdir()
@@ -120,6 +133,12 @@ def _install(root, lock):
                             "--no-cache-dir", "--ignore-installed", "--target", str(path), *map(str, paths)],
                            env={"LANG": "C.UTF-8", "PATH": "/usr/bin:/bin", "PIP_CONFIG_FILE": "/dev/null"},
                            stdout=subprocess.DEVNULL, timeout=1200, check=True)
+        if reviewed:
+            if __package__:
+                from .wheel_install import install
+            else:
+                from wheel_install import install
+            install(path, reviewed)
         digest = _tree(path)
         directory = root / digest
         if not directory.exists():
@@ -175,16 +194,27 @@ def main(request):
     if root.is_symlink() or root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o022:
         raise ValueError("Unsafe local environment cache")
     operation = request["operation"]
+    sys.path.insert(0, str(BASE))
+    if (request.get("hub") or "extra" in request) and sys.version_info[:3] != (3, 10, 12):
+        raise ValueError("Reviewed wheels require the registered interpreter")
     install = operation == "install"
     tool = _tool(root, install)
     lock = wheels(request["packages"])
+    if install and "extra" in request:
+        # A newly resolved wheel can require a bundled transitive dependency
+        # without requiring its parent. Never accept a replacement bundled URL.
+        bundled = wheels(list(PACKAGES))
+        lock = {name: bundled[name] for name in request["bundled"]}
+        extra = request["extra"]
+        payload = json.dumps({**lock, **extra}, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        if set(extra).intersection(bundled) or sha256(payload.encode()).hexdigest() != request["lock"]:
+            raise ValueError("Worker dependency lock differs from approval")
     model = _model(root, request, install)
     if install:
-        return dict(installed=_install(root, lock))
+        return dict(installed=_install(root, lock, request.get("extra")))
     packages = _directory(root, request["installed"])
     if operation != "run" or request["device"] not in {"cpu", "cuda"}:
         raise ValueError("Unknown sandbox request")
-    sys.path.insert(0, str(BASE))
     from linux_sandbox import run
     return run(tool, packages, model, request["device"], request["source"], request["inputs"], LIMITS.copy())
 

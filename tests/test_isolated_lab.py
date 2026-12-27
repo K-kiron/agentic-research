@@ -67,6 +67,12 @@ def lab(tmp_path, monkeypatch, request):
         driver.usage.update(requests=1, prompt_tokens=100, completion_tokens=20, reported_requests=1)
         log["calls"].append(data)
         if role == "design":
+            if data["experiment_task"].endswith("-search"):
+                return dict(models=["tiny"], datasets=["stories"], rationale="short narrative")
+            if data["experiment_task"].endswith("-choose"):
+                return dict(model=log.get("select", "test/tiny"), dataset="demo/stories",
+                            filename="part/eval.txt", packages=["torch", "transformers", "extra-pkg"],
+                            device="cpu", rationale="Use local data")
             if data["experiment_task"].startswith("environment-"):
                 assert "iris" in data["catalog"]["datasets"]
                 return dict(packages=["numpy"], model=None, dataset="iris", device="cpu", rationale="measure")
@@ -74,7 +80,7 @@ def lab(tmp_path, monkeypatch, request):
             plan = dict(applicable=not log.get("unsupported"), hypothesis="H", method="M", controls="C",
                         limits="L", metric="waiting", unit="s", direction="lower", threshold=0.5,
                         parameters=dict(rate=2), samples=8)
-            if kind == "configured":
+            if kind in ("configured", "hub"):
                 plan.update(threshold=0, analysis=dict(test="sign", unit="one record", rationale="win rate"))
             return plan
         if role == "implement":

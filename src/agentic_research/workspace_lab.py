@@ -24,6 +24,9 @@ def adapter(lab):
     if lab["kind"] == "configured":
         from . import configured_lab
         return configured_lab
+    if lab["kind"] == "hub":
+        from . import hub_lab
+        return hub_lab
     raise ValueError("Unknown experiment type")
 
 

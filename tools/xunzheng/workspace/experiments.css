@@ -86,9 +86,37 @@
   min-width:0;border:2px solid #83a8b8;border-radius:.36em;padding:.56em .72em;
   background:#ecfaff;box-shadow:inset 0 0 0 2px white,0 2px #bed1d5
 }
-.runOrigin .chip {margin:0 0 .45em;color:#025c75}
+.runOrigin .chip {margin:0 .45em .45em 0;color:#025c75}
 .runOrigin details {font-size:.91em;user-select:text}
 .runOrigin summary {font-weight:700;color:#06546b}
+.hubSearch,.hubWheels {margin:.65em 0;overflow-wrap:anywhere;user-select:text}
+.hubPath {
+  display:grid;grid-template-columns:repeat(5,1fr);position:relative;isolation:isolate;
+  padding:.52em 0;margin:0 0 .6em;list-style:none;background:#ecfaff;
+  border:2px solid #83a8b8;box-shadow:inset 0 0 0 2px white,0 2px #bed1d5;border-radius:.36em
+}
+.hubPath::before {
+  content:'';position:absolute;left:10%;right:10%;height:.4em;top:1.18em;
+  border:2px solid #345773;background:#aacde0;box-shadow:inset 0 2px white;z-index:-1
+}
+.hubPath li {text-align:center;font-weight:800;color:#345773;margin:0;font-size:.92em}
+.hubPath li span {
+  display:grid;place-items:center;line-height:1;width:2em;height:2em;margin:0 auto .15em;
+  background:#c2dcf0;border:2px solid #173b57;box-shadow:inset 2px 2px white,inset -2px -2px #789dbd,0 2px #7494a6
+}
+.hubPath .past span {color:#1a4511;background:#b8f077;box-shadow:inset 2px 2px #e6ffca,inset -2px -2px #61b13d,0 2px #4f7b26}
+.hubPath [aria-current] {color:#833e00}
+.hubPath [aria-current] span {
+  background:#ffcf58;border-color:#854200;box-shadow:inset 2px 2px #fff6ba,inset -2px -2px #eb9214,0 2px #9d6817
+}
+.hubTerms {display:flex;align-items:center;gap:.2em;flex-wrap:wrap;margin:.22em 0}
+.hubTerms b {color:#075773;min-width:3.25em;font-size:.94em}
+.hubTerms span,.hubCandidates .runOrigins > div {min-width:0}
+.hubCandidates,.hubWheels {border-block:1px solid #95b5be;margin-top:.5em;padding:.26em 0}
+.hubCandidate,.hubWheel {border-top:1px solid #b9ccd2;margin-top:.35em;padding:.42em .26em 0}
+.hubCandidate p,.hubWheel p {margin:.18em 0}
+.hubCandidate .chip.gold {margin-right:.45em;color:#773d03}
+.hubWheels .hubWheel {margin:0;font-size:.94em}
 .runMetrics {grid-template-columns:minmax(0,1fr) minmax(0,auto)}
 .runMetrics .labBar {grid-template-columns:auto minmax(2em,1fr) minmax(4em,29%)}
 .runMetrics .labBar span {position:relative;overflow:hidden}

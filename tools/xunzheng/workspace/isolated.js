@@ -28,14 +28,15 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
     const menu = el('select');
     menu.id = 'experimentType';
     menu.append(new Option('常规研究流程',''),new Option('通用隔离实验 · Docker','isolated'),
-      new Option('实证实验 · 数据与 GPU','configured'));
+      new Option('实证实验 · 数据与 GPU','configured'),new Option('Hugging Face · 自主检索','hub'));
     if (saeAvailable) menu.append(new Option('首字母实验 · GPT-2 Small + SAE','sae'));
     const note = el('small');
     note.setAttribute('aria-live','polite');
     const descriptions = {
       '':'沿用原有的规划和实验审批流程。',
       isolated:'实验员编写完整 Python 程序，PI 核对方案与代码后在禁网容器中试跑。' + limits,
-      configured:'团队按问题选择依赖、数据、模型、设备与统计方法。先批准准备资源，再核对方案和程序。需在 Linux 或 WSL 使用 Bubblewrap 隔离试跑。',
+      configured:'团队从内置目录选择依赖、数据、模型和设备，提出统计方法。先批准准备资源，再核对方案和程序。需在 Linux 或 WSL 使用 Bubblewrap 隔离试跑。',
+      hub:'确认选题后，团队会向 Hugging Face 发送检索词，并向 PyPI 查询依赖信息。请勿在问题或意见中包含敏感内容。PI 核准资源后才下载和安装，隔离试跑需另批。需 Linux 或 WSL 环境。',
       sae:'仅用于首字母任务，检验按 A/B 与提示长短分组后，探针预测误差能否降低至少 50%。'
     };
     menu.onchange = () => { note.textContent = descriptions[menu.value]; };
@@ -74,37 +75,144 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
       cfg.pids + ' 个进程',cfg.timeout_seconds + ' 秒上限']);
   }
 
+  function origin(box, address, label, hosts, name) {
+    if (!URL.canParse(address)) return;
+    const url = new URL(address);
+    if (url.protocol !== 'https:' || url.username || url.password || url.port || !hosts.includes(url.hostname)) return;
+    const link = el('a',label + ' ↗','chip');
+    link.setAttribute('aria-label',label + ' · ' + name);
+    link.href = url.href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    box.append(link);
+  }
+
   function sourceCard(heading, item) {
     const box = el('div',null,'runOrigin');
-    box.append(el('strong',heading + ' · ' + item.title),el('p',item.license,'sub'));
+    const title = item.repo || item.title;
+    box.append(el('strong',heading + ' · ' + title),el('p','声明许可 · ' + item.license,'sub'));
+    if (item.architecture) box.append(el('p','模型架构 · ' + item.architecture,'sub'));
     if (item.unit) box.append(el('p','数据单位 · ' + item.unit,'sub'));
-    if (URL.canParse(item.source)) {
-      const url = new URL(item.source);
-      if (url.protocol === 'https:' && !url.username && !url.password) {
-        const link = el('a',url.hostname + ' ↗','chip');
-        link.setAttribute('aria-label','查看' + heading + '来源 · ' + item.title);
-        link.href = url.href;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        box.append(link);
-      }
-    }
+    const hosts = item.repo ? ['huggingface.co'] : ['github.com','archive.ics.uci.edu','huggingface.co'];
+    origin(box,item.source,heading + '来源',hosts,title);
+    origin(box,item.license_source,heading + '许可声明',['huggingface.co'],title);
     const details = el('details',null,'labCode');
     details.append(el('summary',heading + '说明、版本与校验值'));
     if (item.description) details.append(el('p',item.description));
+    if (item.license_note) details.append(el('p',item.license_note,'sub'));
     details.append(el('p','版本 · ' + item.revision,'sub'));
     for (const file of item.files) {
-      details.append(el('b',file.name + ' · ' + file.bytes.toLocaleString() + ' 字节'),
-        el('p','SHA-256 · ' + file.sha256,'sub'));
+      const checksum = file.sha256 ? 'SHA-256 · ' + file.sha256 : 'Git blob SHA-1 · ' + file.git_sha1;
+      details.append(el('b',file.name + ' · ' + file.bytes.toLocaleString() + ' 字节'),el('p',checksum,'sub'));
     }
     box.append(details);
     return box;
   }
 
+  function hubSearch(box,lab) {
+    const {queries,candidates,environment:env,previous} = lab;
+    const search = el('div',null,'hubSearch');
+    const stages = {search:'拟词',discover:'比选',resolve:'锁定',resources:'审批',provision:'准备'};
+    const step = Object.keys(stages).indexOf(lab.phase);
+    if (step >= 0) {
+      const path = el('ol',null,'hubPath');
+      path.setAttribute('aria-label','资源准备进度');
+      Object.values(stages).forEach((name,i) => {
+        const stage = el('li',null,i < step ? 'past' : '');
+        if (i === step) stage.setAttribute('aria-current','step');
+        stage.append(el('span',i < step ? '✓' : i + 1),name);
+        path.append(stage);
+      });
+      search.append(path);
+    }
+    const groups = [['models','模型',env?.model],['datasets','数据集',env?.dataset]];
+    if (previous?.queries) {
+      const earlier = el('details',null,'labCode');
+      earlier.append(el('summary','第 2 轮检索 · 查看上轮调整原因'),el('p',previous.reason));
+      for (const [key,label] of groups) earlier.append(el('p',label + ' · ' + previous.queries[key].join('、'),'sub'));
+      search.append(earlier);
+    }
+    if (queries) {
+      for (const [key,label] of groups) {
+        const terms = el('div',null,'hubTerms');
+        terms.append(el('b',label));
+        for (const term of queries[key]) terms.append(el('span',term,'chip'));
+        search.append(terms);
+      }
+      if (!env && queries.rationale) search.append(el('p',queries.rationale,'sub'));
+    }
+    if (candidates?.models && candidates.datasets) {
+      const list = el('details',null,'labCode hubCandidates');
+      list.open = !env;
+      list.append(el('summary','候选比较 · ' + groups.map(([k,label]) => label + ' ' + candidates[k].length).join(' · ')));
+      if (env && queries?.rationale) list.append(el('p',queries.rationale,'sub'));
+      const grid = el('div',null,'runOrigins');
+      for (const [key,label,choice] of groups) {
+        const stack = el('div');
+        stack.append(el('strong',label));
+        if (!candidates[key].length) stack.append(el('p','暂无符合条件的候选。','sub'));
+        for (const entry of candidates[key]) {
+          const row = el('div',null,'hubCandidate');
+          if (choice === entry.id) row.append(el('span','已选','chip gold'));
+          row.append(el('b',entry.id),el('p',entry.license + ' · ' + entry.revision.slice(0,12),'sub'));
+          if (entry.architecture) row.append(el('p',entry.architecture,'sub'));
+          const files = el('details',null,'labCode');
+          files.dataset.key = key + '/' + entry.id;
+          files.append(el('summary','查看说明与文件 · ' + entry.files.length + ' 项'));
+          if (entry.description) files.append(el('p',entry.description,'sub'));
+          for (const file of entry.files) {
+            files.append(el('p',file.name + ' · ' + file.bytes.toLocaleString() + ' 字节','sub'));
+          }
+          row.append(files);
+          origin(row,entry.source,'查看来源',['huggingface.co'],entry.id);
+          stack.append(row);
+        }
+        grid.append(stack);
+      }
+      list.append(grid);
+      search.append(list);
+    }
+    if (!lab.resources && env) {
+      search.append(el('p','模型 · ' + env.model),el('p','数据集 · ' + env.dataset + ' / ' + env.filename),
+        el('p',env.rationale));
+      badges(search,env.packages);
+    }
+    box.append(search);
+  }
+
+  function packages(box,spec) {
+    const wheels = Object.entries(spec.wheels);
+    const added = wheels.filter(([,item]) => item.license);
+    if (added.length) {
+      box.append(warning('清单包含内置目录外的第三方代码。请核对包名、发布来源和用途，版本锁定不能保证代码安全。'));
+      for (const [name,item] of added) {
+        const row = el('p',name + '==' + item.version + ' · ' + item.license + ' ','sub');
+        origin(row,item.source,'PyPI',['pypi.org'],name);
+        box.append(row);
+      }
+    }
+    const list = el('details',null,'labCode hubWheels');
+    list.append(el('summary','依赖清单 · ' + wheels.length + ' 个包 · 新增 ' + added.length),
+      el('p','清单摘要 · ' + spec.lock,'sub'));
+    for (const [name,item] of wheels) {
+      const details = el('details',null,'labCode hubWheel');
+      const info = item.license ? item : spec.bundled_licenses?.[name];
+      details.append(el('summary',name + '==' + item.version + ' · ' + (info?.license || '内置版本 · 许可待核对')),
+        el('p',item.bytes.toLocaleString() + ' 字节 · SHA-256 · ' + item.sha256,'sub'));
+      if (info?.metadata_sha256) details.append(el('p','元数据 SHA-256 · ' + info.metadata_sha256,'sub'));
+      if (item.requires.length) details.append(el('p','直接依赖 · ' + item.requires.join('、'),'sub'));
+      origin(details,info?.source,'PyPI 来源',['pypi.org'],name);
+      list.append(details);
+    }
+    box.append(list);
+  }
+
   function resources(box,lab) {
     const {environment:env,resources:spec} = lab;
+    const hub = lab.kind === 'hub';
+    if (hub) hubSearch(box,lab);
     if (!env || !spec) {
-      box.append(el('p',lab.reason || '团队正在根据问题选择运行环境和数据。','sub'));
+      if (!lab.reason) box.append(el('p',lab.preparation || '团队正在根据问题选择运行环境和数据。','runProgress'));
       return;
     }
     const device = env.device === 'cuda' ? 'GPU · CUDA' : 'CPU';
@@ -115,11 +223,16 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
       note.setAttribute('role','status');
       box.append(note);
     }
-    if (spec.packages.length) badges(box,spec.packages);
+    if (hub) {
+      if (env.filename) box.append(el('p','选定文件 · ' + env.filename,'sub'));
+      box.append(el('p','许可来自发布者声明，未经独立法律核查。请核对源文件、上游授权、署名及再分发条件。','sub'));
+    }
     const origins = el('div',null,'runOrigins');
     if (spec.dataset) origins.append(sourceCard('数据集',spec.dataset));
     if (spec.model) origins.append(sourceCard('模型',spec.model));
     if (origins.childElementCount) box.append(origins);
+    if (spec.packages.length) badges(box,spec.packages);
+    if (hub) packages(box,spec);
     if (env.device === 'cuda') box.append(warning('此环境可访问本机 GPU，显存未单独限额。'));
     if (lab.phase === 'resources') box.append(el('p','批准后将下载资源并在专用缓存中安装依赖。请核对来源、许可和资源占用。','sub'));
     if (!lab.plan) environment(box,lab);
@@ -127,7 +240,7 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
 
   function environment(box, lab) {
     const runtime = lab.runtime;
-    const configured = lab.kind === 'configured';
+    const configured = lab.kind === 'configured' || lab.kind === 'hub';
     if (configured) {
       box.append(el('h3',runtime?.image || 'Linux 或 WSL · Bubblewrap'),
         el('p','程序运行时禁网，使用非特权用户。运行环境、依赖和模型只读，临时目录独立可写。','sub'));
@@ -259,7 +372,7 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
       }
       environment(box,lab);
       box.append(el('p',limits,'sub'));
-    } else if (lab.resources) {
+    } else if (lab.resources || lab.kind === 'hub') {
       resources(box,lab);
     }
   }
@@ -284,8 +397,8 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
       const box = section('待检验假设',lab.plan.hypothesis);
       box.append(button('核对方案、代码与隔离环境 ›', () => select(1),'tool'));
       board.append(box);
-    } else if (lab.kind === 'configured' && (lab.resources || !lab.reason)) {
-      const box = section('运行环境与数据');
+    } else if (lab.kind === 'hub' || (lab.kind === 'configured' && (lab.resources || !lab.reason))) {
+      const box = section(lab.kind === 'hub' ? 'Hugging Face · 资源检索' : '运行环境与数据');
       resources(box,lab);
       board.append(box);
     }
