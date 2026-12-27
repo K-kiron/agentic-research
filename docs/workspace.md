@@ -92,9 +92,13 @@ button to reopen the setup page. Keep the private local links to yourself.
    **启动研究** starts paid dispatch after confirmation. The project budget
    includes the probes and a reserve for synthesis. Individual and group
    ceilings use the same funds.
-5. Open the **PI 收件箱** to select, revise or reject proposals. At design
-   review expand the experiment files and inspect the actual Python. To
-   enable a trusted design in an isolated environment, return to **本地项目**,
+5. Open the **PI 收件箱** to select, revise or reject proposals. When selecting
+   a question, choose **实验方式**. The [Docker](#isolated-python-experiments)
+   and [first-letter](#first-letter-intervention-lab) labs have their own
+   approval steps. Leave host execution disabled for both.
+6. For **常规研究流程** only, expand the experiment files at design review
+   and inspect the actual Python. To enable a trusted design in an
+   isolated environment, return to **本地项目**,
    select this project, check the local execution permission and reopen.
    The PI must still approve the experiment separately. This runs generated
    programs, including later candidates, under your account. There is no
@@ -180,12 +184,80 @@ tests. Similar proposals remain possible. A PI reread after review uses
 the frozen corpus. Resume reuses recorded results and refuses to repeat
 uncertain model requests. Keep all project material private.
 
+## Isolated Python experiments
+
+Choose this route for simulations and algorithm comparisons that can generate
+paired observations with the Python 3.11 standard library. External datasets,
+additional packages, GPUs and live services are unavailable. Keep simulated
+findings separate from real-world evidence.
+
+Start a trusted local Docker engine in Linux container mode. Make the Docker
+CLI available on `PATH` and prepare a trusted local `python:3.11-slim` image
+before selection. To fetch it yourself, run `docker pull python:3.11-slim`.
+Xunzheng never pulls an image or falls back to host Python.
+It checks the engine, image ID and isolation policy again before each run.
+If setup failed, correct the local environment and choose **重新检查环境**.
+
+1. In **研究方向** set **实验阶段模型调用上限** before creating a model
+   team project. The Study budget (`agent_calls`) defaults to 6. Consider
+   12 for iterations (range 6–16). Design, coding, repairs, revisions, review
+   and final analysis share this allowance. Project, group and member dollar
+   limits still apply.
+2. In **PI 收件箱**, select a question and **通用隔离实验 · Docker**.
+   In **实验台**, check the hypothesis, controls, sampling method, metric,
+   units, direction, minimum improvement, parameters and complete source.
+   Before the first pilot, use **退回修改** with a note to request a new
+   design, or **搁置** to stop.
+3. **批准试跑** authorizes one development round, including up to two
+   automatic code repairs and retests after execution or output errors.
+   Inspect each version, diagnostics, paired values and review. Choose
+   **改进后再试** to revise the implementation under the same plan and
+   approve the new program separately. Up to three rounds share development
+   seeds. The first valid baseline must stay identical for every seed.
+   Budget limits can reduce the available repairs and rounds.
+4. After a successful pilot and review, **锁定并验证** seals the tested
+   program, settings and criterion for one run on separate seeds. A failed
+   holdout cannot be repaired or repeated. An uncertain dispatch blocks
+   replay. Check the computed result against the separate interpretation
+   before **确认归档**. This route ends with an evidence archive.
+
+Each attempt uses a fresh non-root container with networking disabled,
+no host directory mounts, a read-only root and 32 MiB of temporary space.
+The limits are one CPU, 256 MiB of memory, 32 processes and 30 seconds.
+Approve only code and repair workflows you trust. Containers offer limited
+protection against hostile code. Configured providers may receive source,
+diagnostics, observations and PI notes. Keep credentials and sensitive data
+out of them.
+
+### Checking the comparison
+
+Each split has 8–64 distinct seeds. On stdin the program receives a JSON
+object containing a `seeds` array and a flat `parameters` object with up to
+32 entries. It must write exactly one JSON object containing only an
+`observations` array to stdout. Each row contains an integer `seed` and
+finite numeric `baseline` and `candidate` measurements. Every assigned seed
+must occur once. Source and stdout are each limited to 64 KiB. Diagnostics go to stderr
+(16 KiB). Check that both arms use the same inputs and that each seed
+represents an independent pair. Output validation cannot establish this.
+
+The host averages candidate minus baseline for higher-is-better metrics
+and reverses the subtraction for lower-is-better metrics. Only the holdout
+gets a 95% bootstrap interval from 2,000 deterministic resamples of whole
+pairs. Improvement must reach the registered threshold in the metric's own
+units, or be strictly positive for a zero threshold. If the lower bound
+meets that rule, the result supports the hypothesis. If the upper bound
+falls short, the result does not support the hypothesis. Otherwise the
+result is inconclusive.
+
+Keep `study/review/lab/` with the project. It records the selection, protocol,
+seed split, programs, dispatch records, outputs, reviews and final report.
+Use **实验台** to inspect the evidence, including failed attempts.
+
 ## First-letter intervention lab
 
 This optional path tests one question. Does controlling for the answer letter
 and prompt length reduce the gap between probe predictions and measured
-edits by at least 50%? Other tasks still need their own measurement adapter.
-Use the normal workflow for unrelated questions.
+edits by at least 50%? It uses a dedicated local model adapter.
 
 Install the extra packages and prepare about 700 MB of data in advance.
 The download is explicit. The experiment itself loads only local files.
@@ -205,8 +277,8 @@ It uses float32 on the first CUDA device when available, otherwise CPU.
 Keep the same environment and device through the experiment.
 
 1. Open a discovery project at **PI 收件箱**. Select the matching question,
-   check **本地真实实验** and confirm. The checkbox requires the optional
-   packages and local files. The designer receives the selected card, cited
+   choose **首字母实验 · GPT-2 Small + SAE** and confirm. This option requires
+   the extra packages and local files. The designer receives the selected card, cited
    notes, relevant objections and PI guidance. It checks compatibility,
    proposes controls and chooses a size and initial step within limits.
 2. In **实验台** inspect the protocol and source. The experimenter writes two
@@ -298,8 +370,9 @@ is the beginning of the first cited summary. These are paraphrases. Review
 the original papers before relying on them. A revision starts a fresh panel.
 Earlier spending is not inferred from the imported files.
 
-The default model process can only plan. Inspect `study/experiments/*/input/`,
-then stop the server and explicitly enable execution if appropriate.
+The conventional campaign requires separate host execution permission.
+Inspect `study/experiments/*/input/`, then stop the server and explicitly
+enable execution if appropriate.
 
 ```bash
 agentic-research workspace --resume --models ../routes.json --directory ../study-a --allow-execution

@@ -63,7 +63,7 @@ def transition(state, body):
         message = "PI 搁置研究，保留已完成的记录"
     elif item["kind"] == "lab":
         from .workspace_lab import lab_transition
-        changes, message = lab_transition(state, action, row, body.get("analysis_mode"))
+        changes, message = lab_transition(state, body, row)
         patch.update(changes)
     elif action == "retry_search":
         from .discovery import pending
@@ -90,10 +90,10 @@ def transition(state, body):
         row.update(selected=card["id"], question=card["question"])
         if action == "select":
             patch.update(work="plan", selected=card["id"], stage="design")
-            if body.get("experiment") is True:
+            if body.get("experiment") is not None and body["experiment"] is not False:
                 from .workspace_lab import initial
-                patch.update(work="lab", lab=initial(state, card))
-                row.update(experiment=True)
+                patch.update(work="lab", lab=initial(state, card, body["experiment"]))
+                row.update(experiment=body["experiment"])
             message = f"PI 选择 {card['id']}，进入实验设计"
         else:
             normalized = " ".join(reason.casefold().split())

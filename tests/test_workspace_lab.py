@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from agentic_research import lab_protocol, workspace_lab
+from agentic_research import lab_protocol, sae_lab
 from agentic_research.launcher import _brief
 from agentic_research.llm import ChatDriver
 from agentic_research.workspace import Project
@@ -69,7 +69,7 @@ def lab(tmp_path, monkeypatch):
         return dict(finding="F", limitations="L", next_step="N")
 
     monkeypatch.setattr(lab_protocol, "available", lambda: True)
-    monkeypatch.setattr(workspace_lab, "_measure", measure)
+    monkeypatch.setattr(sae_lab, "_measure", measure)
     monkeypatch.setattr(ChatDriver, "complete_json", respond)
     brief = _brief(tmp_path / "inputs", dict(topic="probe slopes", discovery=True))
     project = Project(tmp_path / "live", brief=brief, discovery=True, team=True, models=ROUTES,

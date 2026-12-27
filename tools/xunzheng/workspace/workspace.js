@@ -9,7 +9,8 @@
   const verbs = {select:'确认选题', supplement:'补充证据', revise:'修改题目', execute:'批准实验',
     increase:'增加预算', stop:'停止研究', pause:'暂停研究', resume:'继续研究',
     save_team:'保存团队', launch:'启动研究', reconfigure:'重新组队', retry_search:'继续检索',
-    pilot:'批准试跑', iterate:'迭代实验', redesign:'重新设计', seal:'锁定方案并验证', analyze:'重新分析', finish:'归档实验'};
+    pilot:'批准试跑', iterate:'迭代实验', redesign:'重新设计', retry:'重新检查环境',
+    seal:'锁定方案并验证', analyze:'重新分析', finish:'归档实验'};
   const crew = [
     ['撰写员', '拟题与写作', ['agenda', 'proposal', 'synthesis']],
     ['研究员', '文献与设计', ['literature', 'gap', 'design']],
@@ -663,7 +664,7 @@
     for (const row of [...(state.history || [])].reverse()) {
       const action = state.demo && row.action === 'revise' ? '提出改题' : verbs[row.action] || row.action;
       const title = ['V'+row.revision, row.team_version && '团队 T'+row.team_version, action, row.selected,
-        row.experiment && '首字母实验'].filter(Boolean);
+        row.experiment && (row.experiment === 'isolated' ? '通用隔离实验' : '首字母实验')].filter(Boolean);
       const notes = [...new Set([row.previous && '原题 · ' + row.previous,row.question,row.reason,row.amount && usd(row.amount)])].filter(Boolean);
       const entry = section(title.join(' · '), notes.join('\n'));
       if (row.cards?.length) teams.archive(entry,row);
@@ -778,9 +779,8 @@
   function actions(decision, choice = () => null) {
     const group = el('fieldset'), bar = el('div', null, 'actions');
     group.append(el('legend','提交决定'));
-    const experimentMode = decision.kind === 'review' && view().discovery && view().experiment_available === true
-      ? lab.option(group) : null;
-    const analysisMode = decision.actions.some(a => a.id === 'pilot')
+    const experiment = decision.kind === 'review' ? lab.option(group, view()) : null;
+    const analysisMode = view().lab?.kind !== 'isolated' && decision.actions.some(a => a.id === 'pilot')
       ? lab.analysisChoice(group, view().lab.config) : null;
     const label = el('label',decision.kind === 'review' ? 'PI 意见（改题时请在此填写新问题）' :
       decision.actions.some(a => a.id === 'redesign') ? 'PI 意见（退回时请填写修改意见）' : 'PI 意见（选填）');
@@ -803,7 +803,7 @@
     function act(action) {
       if (!canSend() || activeDecision !== current.decision?.id) return;
       const cmd = {action, decision_id:decision.id};
-      if (action === 'pilot') {
+      if (action === 'pilot' && analysisMode) {
         if (!analysisMode.reportValidity()) return;
         cmd.analysis_mode = analysisMode.value;
       }
@@ -812,7 +812,8 @@
         if (!card || (action === 'select' && card.runnable === false))
           return notice('请选择能用当前材料验证的问题。');
         cmd.choice = card.id;
-        if (action === 'select' && experimentMode?.checked) cmd.experiment = true;
+        const type = experiment?.();
+        if (action === 'select' && type) cmd.experiment = type;
       }
       if (reason.value.trim()) cmd.reason = reason.value.trim();
       if (action === 'redesign' && !cmd.reason) {
@@ -861,7 +862,7 @@
       if (response.ok && result.ok) {
         if (command.decision_id && command.decision_id === activeDecision) {
           panel.close();
-          showLab = command.experiment || ['pilot','iterate','redesign','seal','analyze','finish'].includes(command.action);
+          showLab = command.experiment || ['pilot','iterate','redesign','retry','seal','analyze','finish'].includes(command.action);
         }
       } else {
         if (!panel.open) open('指令未生效');

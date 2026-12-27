@@ -1,12 +1,12 @@
 """A narrow executable estimator contract for paired intervention experiments."""
 
 import ast
-import hashlib
-import json
 import math
 import operator
 import os
 from pathlib import Path
+
+from .workspace_lab import digest as digest
 
 MODEL = "GPT-2 Small · blocks.7.hook_resid_pre · SAE"
 TASK = """First-letter prediction on GPT-2 Small with a matching sparse autoencoder (SAE).
@@ -75,11 +75,6 @@ def available():
     from importlib.util import find_spec
     return (all((weight_directory() / name).is_file() for name in _FILES)
             and all(find_spec(name) for name in ("torch", "numpy", "safetensors", "tokenizers", "transformers")))
-
-
-def digest(value):
-    raw = json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-    return hashlib.sha256(raw.encode()).hexdigest()
 
 
 class ProtocolError(ValueError):

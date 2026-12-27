@@ -109,6 +109,13 @@ to start with a direction alone. Watch the team refine searches, read accessible
 papers, follow references and identify missing evidence. Inspect each quotation
 in its retained context before deciding which question deserves an experiment.
 
+For a self-contained simulation or algorithm comparison, choose
+[**通用隔离实验 · Docker**](docs/workspace.md#isolated-python-experiments)
+at question selection. Review the team's complete Python program, watch
+development runs and repairs, then decide whether to iterate or lock one
+held-out comparison. This optional route needs a local Linux Docker engine
+and a trusted `python:3.11-slim` image.
+
 For the first-letter probe question, use the optional
 [GPT-2 intervention lab](docs/workspace.md#first-letter-intervention-lab).
 Inspect the team's design and estimator code, approve development runs,
@@ -307,13 +314,13 @@ a subprocess. Remove it explicitly when intending to continue a stopped search.
 | Local sources, arXiv discovery, body text and exact quote checks | Comprehensive literature coverage or independent citation verification |
 | Self-contained Python evaluators and explicit seed lists | External dataset/dependency snapshots and GPU scheduling |
 | Call and evaluation limits, timeouts, optional project ledger with model reservations | A provider-side cost guarantee or a cap on unmetered external tools |
-| Hash checks and a sealed final-selection phase | Container isolation, network restrictions, or hostile-code protection |
+| Hash checks, sealed evaluation and optional offline Docker runs in Xunzheng | Hostile-code protection or isolation for all workflows |
 | HTML reports and an evidence-linked Markdown draft | Submission-ready papers or research-quality guarantees |
-| [Xunzheng](#visualization) replay and simulated LIVE events from the first trial | Streaming events from new research runs |
+| [Xunzheng](#visualization) live project events and first-trial replay | Remote Docker workers or live shell access |
 
-**Run trusted, cooperative code only.** Agent commands and evaluators run with the host
-account's permissions. Final fields are omitted from agent requests, but the files remain
-on the same machine.
+**Run trusted, cooperative code only.** The Docker option isolates the experiment
+program. External agent commands and conventional campaign evaluators run with the
+host account's permissions. Project files remain on the same machine.
 
 Disjoint seeds do not prove disjoint datasets. Hashes detect changes while the local
 manifest remains intact; they cannot validate the science. External agents may incur

@@ -38,6 +38,9 @@ def _text(value, limit):
 
 def _brief(folder, body):
     topic = _text(body.get("topic"), 2000)
+    calls = body.get("agent_calls", 6)
+    if type(calls) is not int or not 6 <= calls <= 16:
+        raise SetupError("实验阶段模型调用上限须为 6 至 16 次")
     source = body.get("source")
     if body.get("discovery") is True:
         if source is not None or body.get("query"):
@@ -45,7 +48,7 @@ def _brief(folder, body):
         today = datetime.now(timezone.utc).date().isoformat()
         folder.mkdir()
         _atomic(folder / "brief.json", dict(version=1, name=topic[:80], topic=topic, as_of=today,
-                                           sources=[], budget={"agent_calls": 6}))
+                                           sources=[], budget={"agent_calls": calls}))
         return folder / "brief.json"
     if source is None:
         query = _text(body.get("query") or topic, 1024)
@@ -53,7 +56,10 @@ def _brief(folder, body):
         if type(limit) is not int or not 1 <= limit <= 20:
             raise SetupError("请选择 1 至 20 篇摘要")
         try:
-            return make_brief(folder, topic, query=query, limit=limit)
+            path = make_brief(folder, topic, query=query, limit=limit)
+            if calls != 6:
+                _atomic(path, validate_brief(dict(_load(path), budget={"agent_calls": calls})))
+            return path
         except ValueError:
             raise SetupError("未能获取 arXiv 摘要，请调整检索式、检查网络或粘贴材料。") from None
     if not isinstance(source, dict):
@@ -63,7 +69,7 @@ def _brief(folder, body):
                  published=None, accessed=today, path="source.txt")
     try:
         brief = validate_brief(dict(version=1, name=topic[:80], topic=topic, as_of=today, sources=[entry],
-                                    budget={"agent_calls": 6}))
+                                    budget={"agent_calls": calls}))
     except ValueError:
         raise SetupError("请填写包含 http 或 https 的有效资料来源网址。") from None
     folder.mkdir()
