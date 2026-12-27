@@ -78,6 +78,12 @@ proposals, tickets and rankings.
 
 ## Continue to question screening
 
+To take a PI-approved proposal directly into a Study, open the completed
+directory with [`workspace --ideas`](workspace.md). The workspace keeps the
+original proposals and Arena ranks, allows a different choice and asks for
+separate approval before execution. For a new, independent screening round
+using only the winner as context, follow the brief workflow below.
+
 Check the imported brief locally without a model, using a fresh directory.
 
 ```bash

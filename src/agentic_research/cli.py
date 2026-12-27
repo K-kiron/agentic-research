@@ -20,6 +20,8 @@ from .research_cli import register_research, handle_research
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="agentic-research")
     sub = parser.add_subparsers(dest="command", required=True)
+    from .workspace import register_workspace
+    register_workspace(sub)
     register_research(sub)
     register_ideate(sub)
     register_trial(sub)
@@ -54,6 +56,9 @@ def main(argv=None):
             command.add_argument("--cycles", type=int, help="maximum additional cycles for this invocation")
     args = parser.parse_args(argv)
     try:
+        if args.command == "workspace":
+            from .workspace import serve_project
+            return serve_project(args)
         if args.command == "ideate":
             return handle_ideate(args)
         if args.command == "taste-ablation":

@@ -97,6 +97,24 @@ numerical fixture, not a claim of scientific discovery.
 
 ## Visualization
 
+### Live research workspace
+
+Start **Xunzheng (寻证号)** with a new offline research project and open the
+loopback URL printed in the terminal.
+
+```bash
+agentic-research workspace --demo --directory ../live-study
+```
+
+Review three questions, request a targeted reread, choose a direction and
+approve its experiment separately. The pixel station follows committed events
+through the Python evaluations and the working draft. Model calls and fees
+are simulated in this demo. It needs no API key, archive or separate UI build.
+See the [workspace guide](docs/workspace.md) for resuming, importing ranked
+ideas, routing different model providers and sharing a project budget.
+
+### First-trial archive
+
 **Xunzheng (寻证号)** lets you follow a proposal from its first draft to the
 jury vote. This Chinese-language viewer covers the [first paired taste trial](docs/taste-results.md)
 across **18 tasks**, **108 proposals** and **324 locked Arena votes**.
@@ -262,7 +280,7 @@ a subprocess. Remove it explicitly when intending to continue a stopped search.
 | Question, gap, hypothesis, design, and synthesis contracts | Automatic proof of novelty, feasibility, or scientific validity |
 | Local sources, arXiv abstracts and exact quote checks | Comprehensive literature coverage or citation verification |
 | Self-contained Python evaluators and explicit seed lists | External dataset/dependency snapshots and GPU scheduling |
-| Call and evaluation budgets, timeouts and optional chat output caps | A total spending limit across providers and external tools |
+| Call and evaluation limits, timeouts, optional project ledger with model reservations | A provider-side cost guarantee or a cap on unmetered external tools |
 | Hash checks and a sealed final-selection phase | Container isolation, network restrictions, or hostile-code protection |
 | HTML reports and an evidence-linked Markdown draft | Submission-ready papers or research-quality guarantees |
 | [Xunzheng](#visualization) replay and simulated LIVE events from the first trial | Streaming events from new research runs |

@@ -24,6 +24,7 @@ def register_ideate(subparsers):
     run.add_argument("--jury", type=Path, required=True, help=f"trusted Arena scripts/jury.py at {JURY_COMMIT}")
     run.add_argument("--directory", type=Path, required=True, help="new directory or same inputs to resume")
     run.add_argument("--allow-api", action="store_true", help="send topic and literature to the OpenAI API")
+    run.add_argument("--project-budget", type=Path, help="also charge an existing workspace ledger")
     run.add_argument("--max-usd", type=float, required=True, help="cumulative USD ceiling for this ideate directory")
     run.add_argument("--use-env-proxy", action="store_true", help="use HTTPS_PROXY for HTTPS chat via CONNECT")
 
@@ -169,7 +170,9 @@ def handle_ideate(args):
         _retain(manifest, encoded({"version": 1, "as_of": as_of, "packet": packet, "peers": peers,
                                    "sources": sources, "seed": seed, "model": GENERATOR,
                                    "jury_sha256": JURY_SHA256, "spark_upstream": UPSTREAM}))
-        meter = Meter(root, args.max_usd, use_proxy=args.use_env_proxy, workers=6)
+        from .budget import Budget
+        shared = {"project_budget": Budget.open(args.project_budget)} if args.project_budget else {}
+        meter = Meter(root, args.max_usd, use_proxy=args.use_env_proxy, workers=6, **shared)
 
         def ask(tag, instruction, data):
             if not os.environ.get("OPENAI_API_KEY"):

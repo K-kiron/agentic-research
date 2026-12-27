@@ -1,0 +1,183 @@
+# Live research with Xunzheng
+
+Run the local web interface from an installed package, or from a checkout
+installed with `python -m pip install -e .`. Keep project directories outside
+the repository. Use a new directory for each project.
+
+## Try the offline project
+
+```bash
+agentic-research workspace --demo --directory ../live-study
+```
+
+Open the printed URL in a modern browser. The service listens only on
+127.0.0.1. Anyone with the full URL on this machine can read project material
+and make PI decisions. Keep it private. A restart creates a new URL.
+
+1. Open **PI 收件箱**. Compare the three questions and inspect the reviewers'
+   objections. The scripted reviewers disagree. Request **补读材料** for a
+   second look at the same source. The original votes remain visible.
+2. Choose RQ1 (value and novelty), RQ2 (registered target achieved) or RQ3
+   (informative outcome). **确认选题** authorizes planning. In this fixed demo,
+   an alternative question is saved as a note. A model project can revise the
+   question and ask three judges for a fresh, blinded round.
+3. Review the comparison, metric and success rule. **批准并执行** starts the
+   experiment after confirmation. The demo runs the bundled rTaste evaluator
+   on four search papers and three held-out papers. It uses scripted roles,
+   simulated fees and archived observations. It does not generate evidence
+   about a new research direction.
+4. Watch cycles and scores, then open the report, draft or ledger. Search
+   scores are exploratory. Final scores are shown only after selection and
+   capture of the evaluation records. The draft needs scientific review.
+
+**暂停显示** freezes this tab. **暂停研究** asks the worker to wait at the
+next safe point. Requests and evaluator processes already running may finish.
+Closing a tab leaves the worker running. The latest snapshot includes recent
+events. The server also supports replay by committed event ID. Duplicate PI
+commands have one receipt and a decision from an old tab cannot replace a
+newer one. The separate [first-trial archive](../tools/xunzheng/README.md)
+retains its own simulated playback clock.
+
+Use Ctrl+C in the server terminal when idle at a PI decision or after
+completion. Reopen the same project with the following command.
+
+```bash
+agentic-research workspace --resume --directory ../live-study
+agentic-research study-audit ../live-study/study
+```
+
+The project contains `project.sqlite3` (events, state and commands),
+`budget.sqlite3` (reservations and settlements) and `study/` (sources, review
+rounds, plans, programs, results and reports). Preserve them together. Inspect
+the full `study/study-report.html` locally to access raw evidence. The web
+view deliberately exposes a smaller set of links.
+
+## Run a model project
+
+Use a [local brief](pipeline.md) with at least one source and six Study
+calls. Alternatively use a topic and an explicit arXiv query to retrieve
+metadata and abstracts, or point `--ideas` at a completed [ideate](ideate.md)
+directory. These are separate starting modes. A model run can transmit the
+topic, source text, PI notes and experiment context to the configured
+providers and incur fees. Only use trusted configurations and authorized data.
+
+```bash
+agentic-research workspace --brief ../brief.json --models ../routes.json --max-usd 25 --holdback-usd 3 --directory ../study-a
+agentic-research workspace --topic "Position effects in proposal review" --arxiv-query "all:position AND all:bias" --limit 5 --models ../routes.json --max-usd 25 --directory ../study-b
+agentic-research workspace --ideas ../ideas --models ../routes.json --max-usd 25 --directory ../study-c
+```
+
+The normal path reads sources, checks exact quotes, proposes three questions,
+rotates anonymous labels for three ballots and asks the PI to select, revise,
+reread or stop. Supplementary reading uses the frozen corpus and a two-dollar
+reservation ceiling. It does not fetch new papers. A chosen question proceeds
+through a targeted literature review, gap check, hypothesis and experimental
+design. A gap check can stop the study.
+
+An imported Arena comparison starts at PI review without regenerating ideas
+or re-running its jury. Check the original proposals and ranks against four
+peers. Each question combines the original problem and insight. The excerpt
+is the beginning of the first cited summary. These are paraphrases. Review
+the original papers before relying on them. A revision starts a fresh panel.
+Earlier spending is not inferred from the imported files.
+
+The default model process can only plan. Inspect `study/experiments/*/input/`,
+then stop the server and explicitly enable execution if appropriate.
+
+```bash
+agentic-research workspace --resume --models ../routes.json --directory ../study-a --allow-execution
+```
+
+The PI must still approve the saved design in the browser. This grants
+permission to run local evaluators and subsequent candidate programs. They
+run with your account's privileges. Use a trusted, isolated environment.
+There is **no sandbox**. No automatic publication is performed.
+
+### Model routes
+
+A minimal `routes.json` for an unauthenticated local Chat Completions server
+can use the standard-library transport. Replace the model ID with one served
+locally. The endpoint must accept JSON object mode and an output token limit.
+
+```json
+{
+  "profiles": {
+    "local": {
+      "provider": "compatible", "base_url": "http://127.0.0.1:11434/v1",
+      "model": "LOCAL_MODEL_ID", "input_per_million": 0,
+      "output_per_million": 0, "max_output_tokens": 8192
+    }
+  },
+  "default": "local"
+}
+```
+
+Install `python -m pip install -e ".[models]"` for the native OpenAI,
+Anthropic and Google adapters. The example below uses **illustrative rates**.
+Replace every ID and rate with approved values before starting. Configure
+keys in the process environment. Never put secret values in the JSON file.
+
+```json
+{
+  "profiles": {
+    "reader": {"provider": "google", "model": "GOOGLE_MODEL_ID", "api_key_env": "GEMINI_API_KEY", "input_per_million": 1, "output_per_million": 5, "max_output_tokens": 8192},
+    "planner": {"provider": "openai", "model": "OPENAI_MODEL_ID", "api_key_env": "OPENAI_API_KEY", "input_per_million": 2, "output_per_million": 10, "max_output_tokens": 16384},
+    "critic": {"provider": "anthropic", "model": "ANTHROPIC_MODEL_ID", "api_key_env": "ANTHROPIC_API_KEY", "input_per_million": 3, "output_per_million": 15, "max_output_tokens": 8192}
+  },
+  "default": "planner",
+  "roles": {"literature": "reader", "review": "critic", "synthesis": "planner"},
+  "judges": ["reader", "planner", "critic"],
+  "role_limits": {"judge": 5000000}
+}
+```
+
+Profiles use USD per million tokens and a per-request output limit.
+`role_limits` use integer **micro-USD** across the project. The three judges
+above share a five-dollar ceiling. Use a dedicated `api_key_env` for each
+authenticated compatible provider and HTTPS off loopback. The config is
+bound to the project. Supply the same file on resume. Environment credentials
+are read at dispatch. Repeated judges using one model may share biases.
+
+### Accounting and recovery
+
+The ledger reserves against the project cap and role limit before dispatch.
+The estimate uses serialized byte length plus overhead and the output cap.
+Reported tokens settle at configured rates, rounded up to a micro-dollar.
+An optional catalog estimate from genai-prices is recorded separately for
+native adapters. Provider tokenization, caching, tiered prices and external
+tools can produce a different invoice. Set provider-side controls separately.
+
+Open the budget panel for settled, reserved, unknown and protected amounts,
+role totals and the latest 100 attempts. A PI increase changes the project
+cap only. The holdback protects synthesis. Unknown paid usage freezes further
+dispatch. A charge beyond a reservation requires an explicit increase before
+further spending. The model router makes one attempt. Any eligible retries
+in the existing Taste workflow reserve separately.
+
+Use `research --models ../routes.json --project-budget ../study-a` with the
+usual research inputs to charge a separate headless run to an existing
+model project. The pinned `ideate` and `taste-ablation` commands can also add
+`--project-budget ../study-a` while keeping their own required spending caps
+and fixed benchmark models. Simulated projects cannot fund paid requests.
+
+If a worker dies, do not manually delete reservations. Check
+`Budget.open(project_path).unresolved()` in `agentic_research.budget`.
+After stopping every attached worker, `recover(include_shared=True)` marks
+abandoned holds uncertain. Only reconcile a known charge with
+`settle(attempt_id, amount_in_micro_usd, tokens=reported_tokens)` after
+checking the provider receipt. Reconciliation does not replay interrupted
+work. A partially dispatched stage or experiment with uncertain state
+remains blocked. A panel request explicitly refused before dispatch can
+continue after a budget decision.
+
+## Browser regression check
+
+With Playwright and Chromium available, start a fresh demo and supply its
+printed URL to the local check. It makes decisions and completes that demo.
+
+```bash
+node tools/xunzheng/verify-workspace.cjs "$WORKSPACE_URL" RQ2
+```
+
+Set `PLAYWRIGHT_PATH` or `CHROME_PATH` if using a separate Playwright
+installation or browser executable. The check refuses model projects.

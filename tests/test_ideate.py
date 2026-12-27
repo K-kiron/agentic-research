@@ -133,6 +133,39 @@ def test_resume_between_generation_and_jury(args, monkeypatch):
         ideate.handle_ideate(args)
 
 
+def test_workspace_carries_approved_idea_into_study_without_a_second_jury(args, tmp_path, monkeypatch):
+    from agentic_research.workspace import Project
+    from agentic_research.workspace_decisions import transition
+    from agentic_research.study_report import render_study_report
+
+    def distinct(self, system, data):
+        result = _responses(self, system, data)
+        if isinstance(result.get("cards"), list):
+            for i, card in enumerate(result["cards"]):
+                card["insight"] += f" Test intervention {i + 1}."
+        return result
+
+    monkeypatch.setattr(ChatDriver, "complete_json", distinct)
+    monkeypatch.setattr(ideate, "run_arena", _arena)
+    assert ideate.handle_ideate(args) == 0
+    models = dict(default="local", profiles={"local": dict(
+        provider="compatible", model="mock", base_url="http://127.0.0.1:11434/v1",
+        input_per_million=0, output_per_million=0, max_output_tokens=512)})
+    root = tmp_path / "workspace"
+    project = Project(root, ideas=args.directory, models=models, cap=1_000_000)
+    state = project.store.snapshot()
+    assert state["suggested"] == "route2" and not state["ballots"]
+    project.store.command(dict(id="pick", action="select", choice="route3",
+                               decision_id=state["decision"]["id"]), transition)
+    project = Project(root, models=models)
+    study = project.study.plan(project, stages=1)
+    assert study["documents"]["questions"]["selected_rq_ids"] == ["route3"]
+    assert study["agenda_calls"] == project.budget.summary()["requests"] == 0
+    assert read(root / "study/agenda/arena.json") == read(args.directory / "arena/result.json")
+    html = render_study_report(project.study).read_text(encoding="utf8")
+    assert "Imported Arena" in html and "Test intervention 3" in html and "/3 approvals" not in html
+
+
 def test_command_refuses_concurrent_owner(args, capsys):
     args.directory.mkdir()
     with ideate._lock(args.directory):

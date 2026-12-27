@@ -1,0 +1,597 @@
+// The server owns the project. SSE only invalidates the view; snapshots pair public data
+// with a committed cursor. The first-trial archive and its clock are never loaded here.
+(() => {
+  'use strict';
+  const $ = selector => document.querySelector(selector);
+  const panel = $('#panel'), body = $('.modalBody');
+  const stages = {reading:'文献', review:'评审', design:'设计', experiment:'实验', writing:'写作'};
+  const statuses = {running:'研究中', waiting:'待 PI 决策', complete:'已完成', stopped:'已停止', blocked:'需检查'};
+  const verbs = {select:'确认选题', supplement:'补充证据', revise:'修改题目', execute:'批准实验',
+    increase:'增加预算', stop:'停止研究', pause:'暂停研究', resume:'继续研究'};
+  const crew = [
+    ['撰写员', '拟题与写作', ['agenda', 'proposal', 'synthesis']],
+    ['研究员', '文献与设计', ['literature', 'gap', 'design']],
+    ['评审员', '投票与复核', ['judge', 'review']],
+    ['实验员', '实现与评估', ['ideate', 'implement', 'evaluator']]
+  ];
+  const roleIndex = role => crew.findIndex(([, , roles]) => roles.includes(role));
+  const roleName = role => crew[roleIndex(role)]?.[0] || role || '项目';
+  const usd = n => '$' + (n / 1e6).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:6});
+  const clock = at => new Date(at).toLocaleTimeString('zh-CN', {hour12:false});
+  let current, held, stream, refreshing, retry, pending = false, online = false, activeDecision;
+  const view = () => held || current;
+  const canSend = () => current && online && !pending && !held;
+  const finished = state => ['complete','blocked','stopped'].includes(state.status);
+
+  function el(tag, text, cls) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function button(label, click, cls='cmd') {
+    const node = el('button', label, cls);
+    node.type = 'button';
+    node.onclick = click;
+    return node;
+  }
+
+  // Coordinates in the existing Xunzheng sprite sheets.
+  const sprites = {
+    locomotive:[34,9,84,63], books:[779,13,56,49], bulb:[556,13,44,51],
+    log:[1001,529,56,56], ticket:[1290,793,79,62], letter:[833,388,75,56],
+    p0:[43,630,118,106], p1:[511,630,118,106], p2:[43,776,118,106], p3:[511,776,118,106],
+    r0:[182,631,41,35], r1:[645,631,44,38], r2:[181,771,41,46], r3:[656,774,39,39]
+  };
+  function sprite(node, key, height) {
+    const [x,y,w,h] = sprites[key], alt = key === 'letter', width = alt ? 1585 : 1586;
+    node.classList.add('icon', 'sym-' + key);
+    if (alt) node.classList.add('alt');
+    node.setAttribute('aria-hidden', 'true');
+    node.style.width = height*w/h + 'em';
+    node.style.height = height + 'em';
+    node.style.backgroundSize = (width/w*100) + '% ' + (992/h*100) + '%';
+    node.style.backgroundPosition = (x/(width-w)*100) + '% ' + (y/(992-h)*100) + '%';
+    return node;
+  }
+  document.querySelectorAll('i[class^="sym-"]').forEach(node =>
+    sprite(node, node.className.slice(4), 1.25));
+  const parties = crew.map(([name, job], i) => {
+    const hit = el('button');
+    hit.setAttribute('aria-label', name);
+    hit.title = name;
+    $('#station').append(hit);
+    const portrait = el('span', null, 'portraitBox');
+    portrait.append(sprite(el('i'), 'p'+i, 3.42));
+    const info = el('span', null, 'partyInfo');
+    const title = el('b'), status = el('small'), line = el('span', job, 'taskLine');
+    title.append(sprite(el('i'), 'r'+i, 1.04), name, status);
+    const count = el('span', null, 'roleCount');
+    info.append(title, line, count);
+    const card = button('', () => openLog(i), 'party');
+    card.append(portrait, info);
+    $('.partyGrid').append(card);
+    return {card, line, count, status};
+  });
+  const scene = window.station($('#station'), -1, i => openLog(i), matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const steps = Object.values(stages).map(name => {
+    const node = el('li');
+    node.append(el('span', '', 'orb'), name);
+    $('.path').append(node);
+    return node;
+  });
+
+  function progress(state) {
+    const idx = state.status === 'complete' ? steps.length : Object.keys(stages).indexOf(state.stage);
+    steps.forEach((node, i) => {
+      node.className = i < idx ? 'past' : i === idx ? 'now' : '';
+      node.firstChild.textContent = i < idx ? '✓' : i+1;
+      if (i === idx) node.setAttribute('aria-current','step');
+      else node.removeAttribute('aria-current');
+    });
+    $('.path').style.setProperty('--pct', Math.max(0, Math.min(1, idx/(steps.length-1)))*100 + '%');
+    const active = state.status === 'running' && !state.safe_paused ? roleIndex(state.role) : -1;
+    const latest = state.events.at(-1);
+    parties.forEach(({card, line, count, status}, i) => {
+      const own = state.events.filter(e => roleIndex(e.role) === i);
+      card.classList.toggle('working', i === active);
+      status.textContent = i === active ? '进行中' : (own.length ? '待命' : '等待');
+      line.textContent = own.at(-1)?.message || crew[i][1];
+      count.textContent = own.length ? '近期动态 · ' + own.length : '查看分工';
+      card.title = line.textContent;
+    });
+    scene.update({
+      busy: active < 0 ? [] : [active], focus: active, seq:state.seq, paused: !!held || !online,
+      kind: state.status === 'complete' ? 'done' : latest?.kind,
+      status: state.status === 'complete' ? 'derived' : state.status === 'blocked' ? 'failed' : ''
+    });
+  }
+
+  function showBudget(state) {
+    const b = state.budget;
+    $('#balance').textContent = !b ? '正在读取预算' :
+      (state.demo ? '模拟预算' : '模型预算') + '　' + usd(b.spent) + ' / ' + usd(b.cap)
+      + '　可用 ' + usd(b.available);
+    const amounts = b ? [b.spent,b.reserved,b.unknown,b.holdback] : [];
+    document.querySelectorAll('#budget i').forEach((part, i) => {
+      const pct = b?.cap ? amounts[i] / b.cap * 100 : 0;
+      part.style.width = Math.min(100, pct) + '%';
+    });
+  }
+
+  function displayState() {
+    const state = view();
+    const status = $('#signal');
+    status.dataset.level = !online ? 'error' : held ? 'hold' : 'ok';
+    $('#signal span').textContent = !online ? '重连中' : held ? '画面暂停 · +' + (current.seq-held.seq) : 'LIVE · 已连接';
+    $('#inbox span').textContent = current?.decision ? '1' : '';
+    $('#inbox').classList.toggle('active', !!current?.decision);
+    if (!state) return;
+    $('#display').textContent = held ? '▶ 回到现场' : 'Ⅱ 暂停显示';
+    $('#display').title = held ? '恢复显示最新状态' : '只冻结画面，后台继续运行';
+    $('#display').classList.toggle('gold', !!held);
+    const pause = $('#pause');
+    const canResume = state.paused && (state.safe_paused || !!state.decision);
+    pause.textContent = canResume ? '继续研究' : state.paused ? '暂停中…' : '暂停研究';
+    pause.title = state.paused ? '允许后台继续派发' : '停止新派发，已发出的请求仍需结算';
+    pause.disabled = !canSend() || finished(state) || (!canResume && (!!state.decision || state.paused));
+    if (activeDecision) {
+      const expired = activeDecision !== current.decision?.id;
+      const message = expired ? '该决定已处理，请关闭并查看最新进度。' : current.paused ? '研究已暂停，请先继续研究。' :
+        !online ? '连接中断，恢复后再提交。' : held ? '当前画面暂停，请回到现场再提交。' : '';
+      if (message || $('#notice').dataset.transient) notice(message, true);
+      $('#panel fieldset').disabled = expired || current.paused || !canSend();
+    }
+    progress(state);
+  }
+
+  function render() {
+    displayState();
+    const state = view();
+    if (!state || held) return;
+    const {decision, events, selected, status} = state;
+    $('#mode').textContent = (state.demo ? '离线演示 · 模拟模型' : '研究项目') + '　/　V' + (state.revision || 1);
+    $('#status').textContent = state.safe_paused ? '研究已暂停' :
+      state.paused ? '等待安全暂停' : (statuses[status] || status);
+    $('#status').dataset.pending = !!decision;
+    $('#topic').textContent = state.topic || state.project;
+    $('#topic').title = $('#topic').textContent;
+    const card = state.cards?.find(c => c.id === selected);
+    const latestScore = state.metrics?.at(-1);
+    const focus = $('#focus');
+    focus.dataset.pending = !!decision;
+    focus.querySelector('strong').textContent = decision ? 'PI · ' + decision.title :
+      state.verdict ? '研究结论 · ' + verdict(state) : card ? '已选定 · ' + card.id : '当前阶段 · ' + (stages[state.stage] || $('#status').textContent);
+    focus.querySelector('span').textContent = decision?.summary || state.answer || card?.question || events.at(-1)?.message || '等待读取项目';
+    focus.querySelector('small').textContent = decision?.kind === 'review' ?
+      state.cards.length + ' 个问题　·　' + state.ballots.length + ' 份评审　·　' + (state.supplement ? '已补证' : '查看提案详情') + ' ›' :
+      decision ? '查看依据与可选操作 ›' : status === 'complete' ? '查看证据与草稿 ›' :
+        latestScore ? latestScore.label + '　' + latestScore.score.toFixed(4) + '　查看成绩 ›' : '查看研究档案 ›';
+    $('#primary').textContent = decision ? '处理 PI 决策 ›' : status === 'complete' ? '查看研究结果 ›' : '查看研究档案 ›';
+    $('#choices').disabled = !state.cards?.length;
+    $('#position').textContent = '第 ' + state.seq + ' 条';
+    $('#latest').replaceChildren(...events.slice(-3).reverse().map(event => {
+      const node = button('', () => openLog(null,event.seq), 'event');
+      node.append(el('time',clock(event.at)), el('b',roleName(event.role)), el('span',event.message));
+      node.title = event.message;
+      return node;
+    }));
+    showBudget(state);
+    if (panel.open) updateFigures(state);
+  }
+
+  function verdict(state) {
+    return ({supported:'支持假设', not_supported:'不支持假设', inconclusive:'证据不足'})[state.verdict] || state.verdict;
+  }
+  function notice(message, transient=false) {
+    const node = $('#notice');
+    node.hidden = !message;
+    node.textContent = message;
+    node.dataset.transient = transient && message ? 'yes' : '';
+  }
+  function open(title) {
+    activeDecision = null;
+    notice('');
+    $('#panelName').textContent = title;
+    body.replaceChildren();
+    body.scrollTop = 0;
+    if (!panel.open) panel.showModal();
+    else $('#close').focus();
+  }
+  function section(title, text, cls='entry') {
+    const box = el('div', null, cls);
+    box.append(el('h3',title));
+    if (text) box.append(el('p',text));
+    return box;
+  }
+
+  function openLog(role=null, seq=null) {
+    const state = view();
+    const rows = state.events.filter(e => role === null || roleIndex(e.role) === role);
+    open(role === null ? '事件簿 · 只读回看' : crew[role][0] + ' · ' + crew[role][1]);
+    const first = state.events[0]?.seq;
+    body.append(el('p', '截至第 ' + state.seq + ' 条事件' + (first > 1 ? '，仅列出最近的 ' + state.events.length + ' 条' : '')
+      + '。回看不会重新派发任务。', 'sub'));
+    if (!rows.length) {
+      body.append(el('p','当前记录中还没有这个角色的活动。','info'));
+      return;
+    }
+    const selected = el('div',null,'entry sel');
+    const items = el('div',null,'logList');
+    const prev = button('上一条', () => pick(index-1), 'tool');
+    const next = button('下一条', () => pick(index+1), 'tool');
+    const bar = el('div',null,'actions');
+    bar.append(prev,next,button('最新记录', () => openLog(role), 'tool'));
+    let index;
+    function pick(i) {
+      index = i;
+      const row = rows[i];
+      selected.replaceChildren(el('h3','#' + row.seq + ' · ' + roleName(row.role) + ' · ' + clock(row.at)),
+        el('p',row.message), el('small', row.kind));
+      prev.disabled = !i;
+      next.disabled = i === rows.length - 1;
+      [...items.children].forEach((node,n) => node.classList.toggle('sel', rows.length-1-n === i));
+      items.querySelector('.sel').scrollIntoView({block:'nearest'});
+    }
+    rows.forEach((row,i) => {
+      const entry = button('', () => pick(i), 'log');
+      entry.append(el('small','#' + row.seq), el('span',row.message), el('time',clock(row.at)));
+      items.prepend(entry);
+    });
+    body.append(selected,bar,items);
+    pick(seq === null ? rows.length-1 : rows.findIndex(row => row.seq === seq));
+  }
+
+  function figure(label, value, detail) {
+    const row = el('div');
+    row.append(el('dt',label), el('dd',value));
+    if (detail) row.lastChild.append(el('small',detail));
+    return row;
+  }
+
+  function receipt(row) {
+    const status = {reserved:'在途预留', unknown:'待核对', settled:'已结算'}[row.status];
+    const role = roleIndex(row.role) < 0 ? '模型调用' : roleName(row.role) + ' · ' + row.role;
+    const tokens = row.tokens == null ? '' : ' · ' + row.tokens.toLocaleString('zh-CN') + ' tokens';
+    const item = figure(role, status + (row.amount == null ? '' : ' ' + usd(row.amount)),
+      '预留 ' + usd(row.hold) + tokens);
+    const created = row.created.replace(/^(\d{4}-\d{2}-\d{2}) (\d\d:\d\d:\d\d)$/, '$1T$2Z');
+    const stamp = el('small',clock(created));
+    if (/^[a-f0-9]{32}$/i.test(row.id)) {
+      stamp.append(' · #' + row.id.slice(0,8));
+      stamp.title = row.id;
+    }
+    item.firstChild.append(stamp);
+    item.dataset.status = row.status;
+    return item;
+  }
+
+  // Replace only the figures. A new event must never dismiss a dialog or reset a PI draft.
+  function updateFigures(state) {
+    const scores = $('#scores'), costs = $('#costs');
+    if (scores && state.metrics?.length) {
+      const rows = el('dl', null, 'figures');
+      for (const metric of state.metrics) rows.append(figure(metric.label,metric.score));
+      scores.replaceChildren(el('h3','实验成绩'),rows);
+    }
+    if (!costs) return;
+    const b = state.budget;
+    const receipts = $('#receipts');
+    receipts.hidden = !b?.receipts?.length;
+    if (!receipts.hidden) {
+      receipts.firstChild.textContent = '逐笔明细 · 最近 ' + b.receipts.length + ' 次请求';
+      receipts.lastChild.replaceChildren(...b.receipts.map(receipt));
+    }
+    if (!b) return costs.replaceChildren(el('p','暂无费用记录。'));
+    const summary = el('div',null,'money');
+    for (const [key,name] of Object.entries({cap:'总额度',spent:'已结算',reserved:'在途预留',
+      unknown:'待核对',holdback:'收尾保留',available:'探索可用'})) {
+      const entry = el('div',name,'entry');
+      entry.append(el('b',usd(b[key])));
+      summary.append(entry);
+    }
+    const usage = row => row.requests + ' 次请求 · ' + row.tokens.toLocaleString('zh-CN') + ' tokens';
+    costs.replaceChildren(summary,el('p',usage(b)));
+    if (b.unknown) costs.append(el('p','有未确认费用，额度暂时冻结，核对前请勿重复发起相同调用。','info warn'));
+    if (b.breakdown?.length) {
+      const rows = el('dl', null, 'figures');
+      for (const row of b.breakdown) {
+        const label = roleIndex(row.role) < 0 ? row.role : roleName(row.role) + ' · ' + row.role;
+        const extra = (row.reserved ? ' · 在途 ' + usd(row.reserved) : '') +
+          (row.unknown ? ' · 待核对 ' + usd(row.unknown) : '');
+        rows.append(figure(label,usd(row.spent),usage(row) + extra));
+      }
+      costs.append(el('h3','按角色查看已结算费用'),rows);
+    }
+  }
+
+  function ledger() {
+    const state = view();
+    open('预算账本 · ' + (state.demo ? '离线模拟' : '美元估算'));
+    const costs = el('div'), receipts = el('details');
+    costs.id = 'costs';
+    receipts.id = 'receipts';
+    receipts.append(el('summary'),el('dl',null,'figures'));
+    body.append(el('p', state.demo ? '演示使用模拟用量和费率，不会调用计费服务。' :
+      '按项目费率与已返回用量估算，实际收费以供应商账单为准。', 'info'), costs, receipts);
+    updateFigures(state);
+    body.append(el('p','探索可用额度已扣除结算、在途、待核对和收尾保留。重启和修订不会重置用量。','sub'));
+    body.append(button('查看事件簿', () => openLog(), 'tool'));
+  }
+
+  function reportLinks(state) {
+    const links = el('div',null,'actions');
+    for (const [label,path] of [['研究报告',state.report],['论文草稿',state.draft]]) {
+      if (!/^reports\/[\w.-]+$/.test(path || '') || path === 'reports/..') continue;
+      const link = el('a',label,'cmd');
+      link.href = path;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      links.append(link);
+    }
+    return links;
+  }
+
+  function project() {
+    const state = view();
+    open(state.status === 'complete' ? '研究结果与档案' : '研究档案');
+    if (state.verdict || state.answer) {
+      body.append(section(verdict(state) || '研究结论',state.answer,'entry sel'));
+    }
+    const scores = el('div');
+    scores.id = 'scores';
+    body.append(reportLinks(state),scores,section(state.project || '研究方向',state.topic));
+    updateFigures(state);
+    if (state.cards?.length) {
+      const chosen = state.cards.find(c => c.id === state.selected);
+      if (chosen) body.append(section('当前选题 · ' + chosen.id,chosen.question));
+      body.append(button('查看问题与选票', () => review(), 'tool'));
+    }
+    if (state.supplement) body.append(section('补充证据', state.supplement));
+    if (state.reading) body.append(section('首轮阅读',state.reading));
+    if (state.plan) body.append(section('实验设计',state.plan));
+    if (state.sources?.length) body.append(el('h3','参考资料'));
+    for (const source of state.sources || []) body.append(section(source.id + ' · ' + source.title,source.excerpt));
+    historyEntries(state);
+  }
+
+  function historyEntries(state) {
+    body.append(el('h3','PI 决策记录'));
+    if (!state.history?.length) body.append(el('p','暂无已提交的决策。','sub'));
+    for (const row of [...(state.history || [])].reverse()) {
+      const action = state.demo && row.action === 'revise' ? '提出改题' : verbs[row.action] || row.action;
+      const title = ['V'+row.revision, action, row.selected].filter(Boolean);
+      const notes = [...new Set([row.previous && '原题 · ' + row.previous,row.question,row.reason,row.amount && usd(row.amount)])].filter(Boolean);
+      const entry = section(title.join(' · '), notes.join('\n'));
+      if (row.ballots?.length) entry.append(ballotDetails(row.ballots));
+      body.append(entry);
+    }
+  }
+
+  function ballotDetails(ballots) {
+    const details = el('details');
+    details.append(el('summary','查看 ' + ballots.length + ' 份评审的排序、异议与建议'));
+    ballots.forEach((row,i) => {
+      const card = section('评审 ' + (i+1) + '　' + row.ranking.join(' › '),
+        '赞成 · ' + (row.fund.join('、') || '无'));
+      if (row.objection) card.append(el('p','异议 · ' + row.objection));
+      if (row.test) card.append(el('p','建议 · ' + row.test));
+      details.append(card);
+    });
+    return details;
+  }
+
+  function review(decision=null, preferred=null) {
+    const state = view();
+    open(decision ? 'PI 决策 · ' + decision.title : '选题与评审 · V' + state.revision);
+    if (decision) body.append(el('p',decision.summary,'info warn'));
+    if (state.supplement) body.append(section('补充证据',state.supplement,'entry sel'));
+    const choices = el('div', null, 'rq'), preview = el('div',null,'entry');
+    let choice = state.cards.find(c => c.id === (preferred || state.selected)) || state.cards[0];
+    function choose(card) {
+      choice = card;
+      [...choices.children].forEach((node,i) => {
+        node.classList.toggle('active', state.cards[i] === card);
+        node.setAttribute('aria-pressed',String(state.cards[i] === card));
+      });
+      const fields = el('details');
+      fields.append(el('summary','研究缺口与可行性'));
+      for (const [key,name] of Object.entries({
+        gap:'研究缺口', mechanism:'机制', test:'检验', alternative:'其他解释', consequence:'负结果的影响',
+        feasibility:'可行性', quote:'摘录'
+      })) {
+        if (choice[key]) fields.append(el('p',name + ' · ' + choice[key]));
+      }
+      preview.replaceChildren(el('h3',choice.id + '　' + choice.question), el('p',choice.importance), fields);
+      if (choice.runnable === false) preview.append(el('p','当前材料不足以运行此问题。','info warn'));
+    }
+    for (const card of state.cards) {
+      const votes = state.ballots.filter(b => b.fund.includes(card.id)).length;
+      const label = card.id + (state.ballots.length ? ' · ' + votes + '/' + state.ballots.length + ' 赞成' : '');
+      choices.append(button(label, () => choose(card),'tab'));
+    }
+    body.append(choices,preview);
+    if (choice) choose(choice);
+    if (state.ballots.length) body.append(ballotDetails(state.ballots));
+    if (decision) body.append(el('p','确认选题后进入实验设计，执行前还需单独批准。','sub'));
+    if (decision) actions(decision, () => choice);
+    else if (state.decision?.kind === 'review' && !held)
+      body.append(button('处理 PI 决策', () => {
+        if (state.decision.id === current.decision?.id) review(current.decision,choice?.id);
+        else inbox();
+      }, 'cmd gold'));
+    historyEntries(state);
+  }
+
+  function inbox() {
+    const state = view(), decision = state.decision;
+    if (held) {
+      open('回看中 · 暂停决策');
+      body.append(el('p','回到现场查看最新依据，再处理待办。','info'),
+        button('回到现场', () => {toggleDisplay(); inbox();}, 'cmd gold'));
+      return;
+    }
+    if (decision?.kind === 'review') return review(decision);
+    open(decision ? 'PI 决策 · ' + decision.title : 'PI 收件箱');
+    if (decision) {
+      body.append(el('p',decision.summary,'info warn'));
+      if (decision.kind === 'execution') {
+        if (state.plan) body.append(section('实验设计',state.plan));
+        body.append(reportLinks(state));
+        body.append(el('p', state.demo ? '批准后运行内置的本地评估程序。' :
+          '请先在隔离环境核查全部实验输入和生成代码。批准后会以本机账户权限执行。', 'sub'));
+      }
+      if (decision.kind === 'budget') body.append(el('p','当前总额 ' + usd(state.budget.cap) + '，探索可用 ' + usd(state.budget.available)));
+      actions(decision);
+    } else body.append(el('p','当前没有等待处理的事项。','info'));
+    historyEntries(state);
+  }
+
+  function actions(decision, choice = () => null) {
+    const group = el('fieldset'), bar = el('div', null, 'actions');
+    group.append(el('legend','提交决定'));
+    const label = el('label',decision.kind === 'review' ? 'PI 意见（改题时请在此填写新问题）' : 'PI 意见（选填）');
+    const reason = el('textarea');
+    reason.rows = 2;
+    reason.maxLength = 2000;
+    reason.placeholder = decision.kind === 'review' ? '例如，补充比较不同选择策略的反例。' : '记录本次决定的依据';
+    label.append(reason);
+    group.append(label);
+    const amount = el('input');
+    if (decision.kind === 'budget') {
+      const cost = el('label','追加额度（美元）');
+      amount.type = 'number';
+      amount.min = '0.000001';
+      amount.step = '0.000001';
+      amount.required = true;
+      cost.append(amount);
+      group.append(cost);
+    }
+    function act(action) {
+      if (!canSend() || activeDecision !== current.decision?.id) return;
+      const cmd = {action, decision_id:decision.id};
+      if (['select','revise'].includes(action)) {
+        const card = choice();
+        if (!card || (action === 'select' && card.runnable === false))
+          return notice('请选择能用当前材料验证的问题。');
+        cmd.choice = card.id;
+      }
+      if (reason.value.trim()) cmd.reason = reason.value.trim();
+      if (action === 'revise' && !cmd.reason) {
+        reason.focus();
+        return notice('请在 PI 意见中填写修改后的研究问题。');
+      }
+      if (action === 'increase') {
+        if (!amount.reportValidity()) return;
+        cmd.amount = amount.valueAsNumber;
+        if (!confirm('确认增加 ' + usd(Math.round(cmd.amount * 1e6)) + ' 的预算？')) return;
+      }
+      if (action === 'stop' && !confirm('确认停止本项目的研究？已产生的费用和已有证据将保留。')) return;
+      if (action === 'execute' && !confirm('批准本次实验设计并执行本地程序？')) return;
+      submit(cmd);
+    }
+    for (const action of decision.actions) {
+      const cls = action.id === 'stop' ? 'stop' : ['select','execute','increase'].includes(action.id) ? 'cmd gold' : 'cmd';
+      bar.append(button(action.label, () => act(action.id), cls));
+    }
+    group.append(bar);
+    body.append(group);
+    activeDecision = decision.id;
+    displayState();
+  }
+
+  async function submit(command) {
+    if (!canSend()) return;
+    pending = true;
+    displayState();
+    try {
+      const response = await fetch('api/commands', {
+        method:'POST', redirect:'error',
+        headers:{'Content-Type':'application/json','X-CSRF-Token':current.csrf},
+        body:JSON.stringify({id:crypto.randomUUID(), ...command})
+      });
+      const result = await response.json();
+      if (response.ok && result.ok) {
+        if (command.decision_id && command.decision_id === activeDecision) panel.close();
+      } else {
+        if (!panel.open) open('指令未生效');
+        notice(result.error || '提交失败，请检查最新状态。');
+      }
+    } catch {
+      if (!panel.open) open('确认研究状态');
+      notice('未收到指令回执，请查看最新事件和决策记录，避免重复操作。');
+    } finally {
+      await refresh();
+      pending = false;
+      displayState();
+    }
+  }
+
+  function toggleDisplay() {
+    held = held ? null : current;
+    render();
+  }
+
+  // Coalesce bursts but re-read once if an event arrived during the snapshot request.
+  let dirty = false;
+  function connect() {
+    const events = new EventSource('api/events?after=' + current.seq);
+    stream = events;
+    events.onmessage = event => {
+      if (stream === events && Number(event.lastEventId) > current.seq) refresh();
+    };
+    events.onerror = () => {
+      if (stream !== events) return;
+      events.close();
+      stream = null;
+      offline();
+    };
+  }
+
+  function offline() {
+    online = false;
+    displayState();
+    clearTimeout(retry);
+    retry = setTimeout(refresh, 1600);
+  }
+
+  function refresh() {
+    dirty = true;
+    if (refreshing) return refreshing;
+    refreshing = (async () => {
+      do {
+        dirty = false;
+        try {
+          const response = await fetch('api/snapshot', {cache:'no-store',redirect:'error'});
+          if (!response.ok) throw Error('snapshot');
+          const state = await response.json();
+          if (current && state.seq < current.seq) throw Error('stale snapshot');
+          current = state;
+          online = true;
+          if (!stream) connect();
+        } catch {
+          offline();
+          return;
+        }
+        render();
+      } while (dirty);
+    })().finally(() => { refreshing = null; });
+    return refreshing;
+  }
+
+  $('#close').onclick = () => panel.close();
+  panel.onclose = () => { if (!panel.open) activeDecision = null; };
+  const primary = () => view()?.decision ? inbox() : project();
+  for (const [key, fn] of Object.entries({
+    primary, focus:primary, inbox, project, topic:project, journal:() => openLog(),
+    ledger, budget:ledger, choices:() => review(), display:toggleDisplay,
+    pause:() => submit({action:current.paused ? 'resume' : 'pause'})
+  })) {
+    $('#' + key).onclick = () => { if (current) fn(); };
+  }
+  // A headless process can share the budget without producing project events.
+  setInterval(() => {
+    if (online && !current?.demo && !document.hidden && !held) refresh();
+  }, 5000);
+  refresh();
+})();

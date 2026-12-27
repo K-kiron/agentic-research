@@ -88,19 +88,24 @@ def _overview(state, directory):
         return "".join(result) + "</section>"
     if config.get("design_note"):
         result.append(_paragraph("Operator design note", config["design_note"]))
-    result.append(_paragraph("Judges", " / ".join(config["judges"])))
-    result.append('<p class="subtle">Separate votes with rotated labels. Repeated use of one model '
-                  'cannot establish independent agreement.</p>')
+    if config.get("imported_arena"):
+        result.append(_paragraph("Imported Arena", "Ranks against four peers. Excerpts are the opening "
+                                 "of the first cited summary. Check attribution against the original paper."))
+    else:
+        result.append(_paragraph("Judges", " / ".join(config["judges"])))
+        result.append('<p class="subtle">Separate votes with rotated labels. Repeated use of one model '
+                      'cannot establish independent agreement.</p>')
     for card, row in zip(cards, decision["scores"], strict=True):
         label = "Selected" if card["id"] == decision["selected"] else "Deferred"
         expanded = " open" if label == "Selected" else ""
-        result.append(f'<details{expanded}><summary>{label} · {_text(row["id"])} · {row["votes"]}/3 approvals'
+        votes = f' · {row["votes"]}/3 approvals' if "votes" in row else ""
+        result.append(f'<details{expanded}><summary>{label} · {_text(row["id"])}{votes}'
                       f' · ranks {_text(row["ranks"])}</summary><h3>{_text(card["question"])}</h3>')
         for key in ("importance", "gap", "mechanism", "alternative", "test", "consequence", "feasibility"):
             result.append(_paragraph(key.capitalize(), card[key]))
         result.append('<blockquote>' + _text(card["quote"]) + "</blockquote><p>Sources · "
                       + _references("source", card["source_ids"]) + "</p></details>")
-    for index in (1, 2, 3):
+    for index in (() if config.get("imported_arena") else (1, 2, 3)):
         name = f"judge-{index}"
         vote = read(name + "-response")
         first = read(name + "-request")["cards"][vote["ranking"][0]]
