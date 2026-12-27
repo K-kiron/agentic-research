@@ -820,12 +820,43 @@ can leave correlated blind spots. Check the destinations and authorize the
 investigation as PI. Each seat uses its own model for planning, selection,
 reading, comparison, reporting and the subsequent manuscript check.
 
-The seats run in sequence. Each starts with the submitted prose and study
-measurements. They receive neither the author's selected passages nor their
-peers' searches or opinions. Each independently queries public indexes,
-looks for counterexamples and reads the complete extracted text of its
-selected articles. Two reviewers can find the same article. Partial extractions
-and search failures remain visible but cannot ground a finding.
+The seats run in sequence. Each starts with the submitted prose, bibliographic
+identifiers and study measurements. A reviewer cannot see the other reviewers'
+notes, queries or recommendations. The desk flags paragraphs without a prior
+comparison of the same text and references named in correction requests with
+uncertain or unsupported citations. The reviewer chooses a paragraph, then
+searches public indexes or reopens the cited article from the archive. A
+reread starts with the complete extracted text and an empty notebook. Only
+after reading the cited version can the reviewer compare its own findings
+with the submitted quotation and surrounding text.
+
+After each batch the reviewer reassesses coverage, can change keywords and
+seek competing explanations, or can ask the PI for help. Partial extractions,
+failed requests and background readings cannot establish coverage. Two
+reviewers can independently find the same article. A comparison with a
+different paper or another version cannot resolve a disputed attribution.
+Automatic completion requires a comparison for each target paragraph, direct
+checks of disputed sources and no outstanding counterevidence. These checks
+track evidence links. The scientific judgments are still fallible.
+
+Set a positive integer allowance per reviewer before starting. A model
+attempt, public keyword search or article retrieval consumes one point before
+dispatch. There is no fixed number of rounds. A batch can use one or two
+queries and select up to two papers. Opening a stored article consumes no
+network points. Each model request, including a retry, also draws on the
+existing member, role and project budgets. The three independent reports,
+revision, follow-up reviews and one optional PI revision have a separate
+reserve of up to 22 model attempts including corrections. Points do not
+increase the available money.
+
+In **PI 决策**, inspect open paragraphs and disputed citations. When a seat
+runs out of points, finds counterevidence or cannot make progress, the other
+seats can finish first. Choose **追加额度并续查** to fund only the waiting seats
+and provide new guidance. Keep other seats' findings out of this message.
+Choose **保留缺口并修稿** to end retrieval and explain the limitations to the
+author. Only completed comparisons can be used. After an interruption, check
+the ledger and explicitly resume. In-flight requests can incur charges. A
+previously completed search or article chunk is not dispatched again.
 
 All three reports are released together. The matrix covers paragraphs of the
 submitted related work, discussion and conclusion. A paragraph counts once if
@@ -839,13 +870,14 @@ attribution or overstated novelty at this stage blocks approval. A PI rationale
 is required for coverage gaps, counterevidence or reservations. The PI may
 return the manuscript once for another revision.
 
-One investigation can add up to 48 model attempts, with two searches and
-two article downloads per seat. Model requests draw on the existing member,
-role and project budgets. Searches send public keywords to arXiv or Hugging
-Face Papers. The selected models receive study material and article text.
-Keep the local paper-independent.json checkpoint private. After interruption,
-resume explicitly. A new approval is required to export the revision. Earlier
-approved downloads remain available in the meantime. The study stays sealed.
+The workspace sends public keywords and identifiers to arXiv or Hugging Face
+Papers. The selected models receive study material and article text. Keep
+the local paper-independent.json and paper-adaptive.json checkpoints private.
+The desk reserves space for final reports when the adaptive checkpoint reaches
+56 MB. Earlier approved downloads and version-specific citations remain
+available until the PI approves the new export. The study stays sealed.
+Older clients that omit the allowance on a first investigation retain their
+original single-batch authorization. Continuing a panel requires an allowance.
 
 ## Browser regression check
 

@@ -73,6 +73,14 @@ def apply(trail, step, answer):
 
 
 def public(trail):
+    if "rounds" in trail:
+        rounds = [dict(reading.public(row), target=row["target"], strategy=row["strategy"], ref=row.get("ref", ""))
+                  for row in trail["rounds"]]
+        row = rounds[-1] if rounds else None
+        phase = row["phase"] if row and row["phase"] != "done" else "adapt"
+        return dict(seat=trail["seat"], phase=phase, row=row, rounds=rounds,
+                    status=trail["status"], reason=trail["reason"], used=trail["used"],
+                    budget=trail["budget"], covered=len(trail["checks"]))
     seat = _seat(trail)
     row = deepcopy(reading.public(trail["row"])) if trail["row"] is not None else None
     return dict(seat=seat, phase=row["phase"] if row else "plan", row=row)
@@ -90,8 +98,10 @@ def coverage(trails):
         view = public(trail)
         if any(r["seat"] == view["seat"] for r in reviewers):
             raise ValueError("Duplicate reviewer seat")
-        row = view["row"] or {}
-        searches, papers, sources = row.get("searches", []), row.get("papers", []), row.get("sources", [])
+        rows = view.get("rounds", [view["row"]] if view["row"] else [])
+        searches = [q for row in rows for q in row["searches"]]
+        papers = [p for row in rows for p in row["papers"]]
+        sources = [s for row in rows for s in row["sources"]]
         verified = {s["paper_id"] for s in sources}
         frequencies.update(verified)
         reviewers.append(dict(
@@ -102,7 +112,8 @@ def coverage(trails):
             read={p["id"] for p in papers if p["status"] == "read"}, verified=verified,
             contradicts={s["paper_id"] for s in sources if s["relation"] == "contradicts"},
             qualifies={s["paper_id"] for s in sources if s["relation"] == "qualifies"},
-            gap=view["phase"] == "done" and all(s["relation"] == "background" for s in sources),
+            gap=(view["phase"] == "done" or view.get("status") in ("closed", "sufficient"))
+            and all(s["relation"] == "background" for s in sources),
         ))
     shared = {pid for pid, seats in frequencies.items() if seats > 1}
     for r in reviewers:

@@ -67,7 +67,7 @@ def validate_panel(s, profiles):
     for seat, report in enumerate(cycle["reports"], 1):
         if (report["reviewer"] != cycle["reviewers"][seat-1]["name"]
                 or report["id"] != f"v{cycle['version']}-i{seat}"
-                or cycle["trails"][seat-1]["row"]["phase"] != "done"):
+                or (not cycle.get("adaptive") and cycle["trails"][seat-1]["row"]["phase"] != "done")):
             raise ValueError("Invalid reviewer assignment")
         validate_checks(s, seat, report)
 
@@ -108,10 +108,17 @@ def packet(s, evidence, step, instructions, focus):
     payload = dict(evidence=study, manuscript=dict(title=draft["title"], sections=prose))
     if step["kind"] != "report":
         return dict(payload, **step["payload"])
-    row = s["independent"]["trails"][step["seat"]-1]["row"]
-    study["sources"] = reading.output(row)
+    trail = s["independent"]["trails"][step["seat"]-1]
+    rounds = seat_rows(trail)
+    study["sources"] = seat_sources(trail)
+    if "rounds" in trail:
+        payload.update(prior_checks=trail["checks"], search_outcome=trail["reason"])
+        instructions += """
+Preserve prior_checks in checks, including their references and verdicts. Compare any
+newly verified evidence too. Background-only sources cannot justify a check. Do not
+assume that a PI decision to close retrieval means the remaining gaps are resolved."""
     return dict(payload, focus=focus, independent_report=True, claims=claims(draft),
-                instructions=instructions + REPORT, passage_context=context([row]))
+                instructions=instructions + REPORT, passage_context=context(rounds))
 
 
 def _refs(ids, allowed):
@@ -120,12 +127,15 @@ def _refs(ids, allowed):
 
 
 def validate_checks(s, seat, answer):
-    row = s["independent"]["trails"][seat-1]["row"]
-    allowed = {src["id"] for src in reading.output(row)}
+    trail = s["independent"]["trails"][seat-1]
+    sources = seat_sources(trail)
+    allowed = {src["id"] for src in sources}
     refs, checks = answer.get("refs"), answer.get("checks")
     if not _refs(refs, allowed) or set(refs) != allowed or not isinstance(checks, list):
         raise ValueError("List all and only your verified source IDs under refs and provide checks")
     todo = {item["id"] for item in claims(submitted(s))}
+    if "rounds" in trail:
+        allowed -= {src["id"] for src in sources if src["relation"] == "background"}
     for check in checks:
         if (not isinstance(check, dict) or check.keys() != {"claim", "verdict", "refs", "reason"}
                 or not isinstance(check["claim"], str) or check["claim"] not in todo
@@ -135,10 +145,28 @@ def validate_checks(s, seat, answer):
                 or not check["reason"].strip() or len(check["reason"]) > 800):
             raise ValueError("Use unique claim IDs and cite only full-text passages from your own search")
         todo.remove(check["claim"])
+    for prior in trail.get("checks", []):
+        if not any(c["claim"] == prior["claim"] and c["verdict"] == prior["verdict"]
+                   and set(prior["refs"]) <= set(c["refs"]) for c in checks):
+            raise ValueError("Preserve the existing comparisons from prior_checks")
+
+
+def seat_rows(trail):
+    if "rounds" in trail:
+        return trail["rounds"]
+    return [trail["row"]] if trail["row"] else []
+
+
+def seat_sources(trail):
+    return [src for row in seat_rows(trail) for src in reading.output(row)]
 
 
 def rows(cycle):
-    return [t["row"] for t in cycle["trails"] if t["row"]]
+    return [r for t in cycle["trails"] for r in seat_rows(t)]
+
+
+def prior_rows(s):
+    return [row for panel in s.get("prior_panels", []) for row in rows(panel)]
 
 
 def context(rounds):
@@ -146,14 +174,14 @@ def context(rounds):
             for p in row["papers"] if p["status"] == "read" and p["notes"]}
 
 
-def revision_check(payload, cycle, seat, author_rows, draft):
+def revision_check(payload, cycle, seat, author_rows, draft, previous=()):
     """A referee can inspect the manuscript's actual citations and their own prior reading."""
     evidence = payload["evidence"]
-    own = cycle["trails"][seat-1]["row"]
-    own_sources = reading.output(own)
+    own = cycle["trails"][seat-1]
+    own_sources = seat_sources(own)
     aliases = {s["id"]: evidence["review_aliases"][s["id"]] for s in own_sources}
     refs = {s["id"]: s for row in author_rows for s in reading.output(row)}
-    articles = {p["source_id"]: p for row in author_rows + rows(cycle) for p in row["papers"]}
+    articles = {p["source_id"]: p for row in [*author_rows, *previous, *rows(cycle)] for p in row["papers"]}
     windows = context(author_rows)
     sources = []
     for source in evidence["sources"]:
@@ -175,14 +203,14 @@ def revision_check(payload, cycle, seat, author_rows, draft):
     packet = {k: v for k, v in evidence.items() if k not in ("literature", "review_aliases")}
     payload.update(evidence=dict(packet, sources=sources), own_report=cycle["reports"][seat-1],
                    own_sources=own_sources, own_aliases=aliases, passage_context=windows,
-                   own_context=context([own]))
+                   own_context=context(seat_rows(own)))
 
 
 def combined(cycle, evidence):
     """Keep independent provenance but cite an identical article only once."""
     sources = [dict(source) for source in evidence["sources"]]
     articles = {(p["paper_id"], p["sha256"]): p for p in sources if p["kind"] == "full text"}
-    aliases = {}
+    aliases = dict(evidence.get("review_aliases", {}))
     for row in rows(cycle):
         for source in reading.output(row):
             key = source["paper_id"], source["sha256"]
@@ -197,7 +225,9 @@ def combined(cycle, evidence):
                         original["excerpt"] += "\n" + line
             aliases[source["id"]] = articles[key]["id"]
     constraints = [c for c in evidence["constraints"] if "No independent bibliography search" not in c]
-    constraints.append("Reviewer searches are bounded. Coverage does not imply agreement or priority.")
+    limit = "Reviewer searches are bounded. Coverage does not imply agreement or priority."
+    if limit not in constraints:
+        constraints.append(limit)
     return dict(evidence, sources=sources, constraints=constraints, review_aliases=aliases,
                 literature=evidence.get("literature", []))
 
@@ -219,7 +249,7 @@ def public(s):
         covered = sum(bool(c["checks"]) for c in targets)
         coverage.update(claims=targets, covered=covered)
         final = s["drafts"][-1]["reviews"]
-        if (coverage["gaps"] or covered < len(targets) or coverage["contradicts"]
+        if (cycle.get("closure") or coverage["gaps"] or covered < len(targets) or coverage["contradicts"]
                 or any(c["verdict"] == "contradicts" for r in reports for c in r["checks"])
                 or any(r["recommendation"] != "accept" or r["audit"]["citations"] != "verified"
                        or r["audit"]["novelty"] != "bounded" for r in reports + final if "audit" in r)):

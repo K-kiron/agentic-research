@@ -80,7 +80,9 @@ def version_inputs(s, base, draft):
         return base
     evidence = evidence_for(base, s.get("research"), draft["reading_rounds"])
     if draft.get("independent_review"):
-        evidence = independent.combined(s["independent"], evidence)
+        for panel in [*s.get("prior_panels", []), s["independent"]]:
+            if panel["version"] < draft["version"]:
+                evidence = independent.combined(panel, evidence)
     if (draft["input_sha256"] != digest(evidence) or
             draft["citations"] != citations(evidence, draft["draft"])):
         raise ValueError("Manuscript inputs changed")
@@ -240,8 +242,12 @@ def record(s, step, answer):
 
 def export_state(s):
     """Retain the provenance and short quotations, not copies of entire third-party works."""
+    s = {key: value for key, value in s.items() if key != "approved_prefix"}
     if cycle := s.get("independent"):
         s = dict(s, independent={**cycle, **independent.public(s)})
+        if "prior_panels" in s:
+            s["prior_panels"] = [{**p, **independent.public(dict(s, independent=p))}
+                                 for p in s["prior_panels"]]
     if not (research := s.get("research")):
         return s
     return dict(s, research=dict(research, rounds=[reading.public(r) for r in research["rounds"]]))

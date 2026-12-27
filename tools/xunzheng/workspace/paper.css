@@ -50,6 +50,18 @@
 .paperSeats .entry {margin:0;background:linear-gradient(#e2f3fe,#fffdf4 7em)}
 .paperSeats button.entry {font-size:.94em;line-height:1.5;color:var(--ink);padding:.52em .65em}
 .paperSeats button[aria-pressed=true] {background:#fff1c1;border-color:#ac5b0c;box-shadow:0 2px #ac5b0c,inset 0 0 0 2px #fff}
+.paperSeats progress {display:block;width:100%;height:.9em;accent-color:#087889}
+#paperEntries .paperAllowance {background:#e5f8fc;border:2px solid #57929e;border-radius:.45em;padding:.4em .8em}
+#paperEntries #paperBudget {display:inline-block;width:6.5em;padding:.24em .3em;margin:.16em .5em}
+.paperPass {margin:.64em 0;border:2px solid #457c93;border-radius:.42em;background:#f0fbff;box-shadow:0 2px #a5cddb}
+#paperEntries .paperPass>summary {margin:0;padding:.52em .8em;background:#cff0f6;border-radius:.35em}
+#paperEntries .paperPass[open]>summary {background:#ffefbf;color:#733d0c}
+.paperPass .entry {margin:.54em}
+.paperPass summary small {float:right}
+.paperPass .entry strong {display:block;margin-top:.64em}
+.paperTargets details {border-top:1px solid #aacace;margin-top:.44em;padding-bottom:.22em}
+.paperPass .tool,.paperTargets .tool,.paperClaims .tool {margin:.38em .4em .35em 0}
+#paperEntries [data-reference]:focus {outline:2px solid #ad5d08;outline-offset:-2px}
 .paperSeatName {display:flex;align-items:center;gap:.4em;color:var(--teal);margin-bottom:.25em}
 .paperSeatName small {margin-left:auto;white-space:nowrap}
 #paperReviewers label:last-child {margin-bottom:0}
@@ -94,6 +106,8 @@ details[open]>.paperClaim>span:first-child::before {content:'▾ '}
   #paperTabs i {display:inline-block}
   .paperStats {grid-template-columns:repeat(3,1fr)}
   #paperReviewers {grid-template-columns:1fr}
+  #paperGaps .paperSeats {grid-template-columns:1fr}
+  .paperPass summary small {float:none}
   .paperClaim {font-size:.92em;gap:.2em;padding:.48em .32em}
   .paperSeatName {flex-wrap:wrap}
   .paperSeatName small {display:none!important}
