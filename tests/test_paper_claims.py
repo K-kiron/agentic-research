@@ -44,6 +44,22 @@ def answers(batch, second="contradicted"):
     return dict(checks=checks)
 
 
+def test_protocol_and_measurement_links_resolve_the_selected_field():
+    draft, evidence = case()
+    evidence["plan"]["controls"] = "两组共用同一计分目标。"
+    evidence["receipt"]["summary"]["primary"] = {"effect": 0.31}
+    batch = audit.units(draft)[:1]
+    response = answers(batch)
+    response["checks"][0]["claims"][0]["passages"] = ["P.controls", "R.primary"]
+    rows = audit.verify(draft, evidence, batch, response)
+    control, primary = rows[0]["claims"][0]["links"]
+    assert control["quote"] == evidence["plan"]["controls"] and control["ref"] == "P"
+    assert json.loads(primary["quote"]) == {"effect": 0.31} and primary["ref"] == "R"
+    evidence["plan"]["controls"] = "Different targets"
+    with pytest.raises(ValueError):
+        audit.validate(draft, evidence, rows)
+
+
 def test_units_include_every_section_and_preserve_offsets_across_identical_sentences():
     draft, _ = article()
     draft["sections"]["abstract"][0]["text"] = "See e.g. item A.  Same? Same? A clause; another."
@@ -69,7 +85,9 @@ def test_compound_claims_resolve_distinct_passages_even_when_the_paragraph_quote
     packet = audit.packet(draft, evidence, batch)
     assert "UNTRUSTED INTERPRETATION" not in json.dumps(packet)
     assert "PRIVATE" not in json.dumps(packet)
-    assert {p["id"] for p in packet["passages"]} == {"P", "R", "S1.1", "L1A.1", "L1A.2"}
+    assert {p["id"] for p in packet["passages"]} == {
+        "P", "R", "S1.1", "L1A.1", "L1A.2", "P.method", "P.controls", "P.parameters", "P.analysis",
+        "P.limits", "P.hypothesis", "R.primary", "R.sensitivity", "R.rule", "R.agreement"}
     rows = audit.verify(draft, evidence, batch, answers(batch))
     audit.validate(draft, evidence, rows)
     audit.validate(draft, evidence, rows[:2])

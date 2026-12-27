@@ -334,12 +334,13 @@ def _claim_evidence(page, md, rows):
             md.append(f'**{status}** — {_prose(claim["text"])}')
             for link in claim["links"]:
                 ref = escape(link["ref"])
-                source = f'[{link["ref"]}] · {link["kind"]}'
+                anchor = link["id"] if ref in ("P", "R") else link["ref"]
+                source = f'[{anchor}] · {link["kind"]}'
                 if link["offset"] is not None:
                     source += f' · arXiv {link["paper_id"]} · offset {link["offset"]}'
                 page.append(f'<p><a href="#ref-{ref}">{escape(source)}</a></p>')
                 md.append(_prose(source))
-                if ref not in ("P", "R"):
+                if link["id"] not in ("P", "R"):
                     page.append(f'<blockquote><q>{escape(link["quote"])}</q></blockquote>')
                     md.append(f'> “{_prose(link["quote"])}”')
             page.append("</li>")

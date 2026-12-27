@@ -29,6 +29,9 @@ For this correction wrap the complete revised manuscript under draft and return 
 including omitted citations. Use only direct evidence for each attribution. If new material
 is incomplete or inapplicable, remove the claim or limit it to what the evidence establishes.
 Keep the rest of the paper, the recorded findings, null findings, deviations and limitations.
+Check each flag against the actual structured plan, receipt and observations. When a flag
+overlooks a documented protocol detail, retain it as a planned procedure with P rather than
+removing it or presenting it as an observed fact. Treat the flags as fallible.
 Do not describe the checking process or the PI's directions in the paper."""
 
 
