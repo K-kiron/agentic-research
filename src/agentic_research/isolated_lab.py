@@ -5,7 +5,7 @@ from random import SystemRandom
 
 from . import experiment_contract as contract
 from . import isolated_runner as runner
-from .workspace_lab import Lab, digest
+from .workspace_lab import Lab, adapter, digest
 from .workspace_team import assigned
 
 
@@ -133,6 +133,11 @@ def transition(state, body, row):
 
 class Session(Lab):
     task = TASK
+    design_prompt = DESIGN
+    program_prompt = PROGRAM
+    analysis_prompt = ANALYSIS
+    executor = runner
+    redesign_calls = 4
 
     def step(self, phase, reviews):
         if phase == "runtime":
@@ -162,7 +167,7 @@ class Session(Lab):
         self._publish("runtime", "已核实本地镜像与资源限制，不挂载主机目录")
 
     def _revisions(self):
-        if self.version < 3 and not self.lab["attempts"] and self._remaining() >= 4:
+        if self.version < 3 and not self.lab["attempts"] and self._remaining() >= self.redesign_calls:
             return {"redesign": "退回修改"}
         return {}
 
@@ -175,10 +180,10 @@ class Session(Lab):
         ctx = self.panel._read("discovery/context")
         refs = ctx["papers"] if ctx else self.study._sources()
         selected = {k: refs[k] for k in self.card["source_ids"]}
-        answer = self._call(f"design-{self.version}", "design", DESIGN, topic=self.state["topic"],
+        answer = self._call(f"design-{self.version}", "design", self.design_prompt, topic=self.state["topic"],
                             references=selected, reviews=reviews, pi_feedback=self.pi, runtime=lab["runtime"])
         try:
-            lab["plan"] = contract.design(answer)
+            lab["plan"] = self._plan(answer)
         except ValueError:
             return self._invalid("方案无法在当前条件下验证或格式不完整。请核对问题、数据和可用资源。")
         # Generate the split once. Keep actual seeds out of all pre-execution model requests.
@@ -187,17 +192,26 @@ class Session(Lab):
         split = self.panel._read(key)
         if split is None:
             seeds = SystemRandom().sample(range(1, 2**31), 2*n)
-            split = dict(dev=seeds[:n], final=seeds[n:])
+            split = self._split(seeds, n)
             self.panel._save(key, split)
         lab.update(split=digest(split))
         self.panel._save(f"lab/protocol-{self.version}", _protocol(lab))
         self._publish("designed", "已登记对照、指标、阈值和两组互不相交的随机种子")
         self._implement("initial")
 
+    def _plan(self, answer):
+        plan = contract.design(answer)
+        if "analysis" in plan:
+            raise ValueError("The standard library route uses its original bootstrap contract")
+        return plan
+
+    def _split(self, seeds, n):
+        return dict(dev=seeds[:n], final=seeds[n:])
+
     def _implement(self, mode):
         lab = self.lab
         key = f"program-{self.version}-{lab['iteration']}-{lab['repair']}"
-        instructions = PROGRAM
+        instructions = self.program_prompt
         context = dict(plan=lab["plan"], runtime=lab["runtime"])
         if mode != "initial":
             last = lab["attempts"][-1]
@@ -258,7 +272,15 @@ class Session(Lab):
                 failed = self.panel._read("lab/" + _name(i, previous))
                 if not failed or failed["ok"] or failed != lab["attempts"][previous-r]:
                     raise ValueError("Missing failure evidence")
-        return dict(seeds=split["final" if final else "dev"], parameters=lab["plan"]["parameters"])
+        side = "final" if final else "dev"
+        inputs = dict(seeds=split[side], parameters=lab["plan"]["parameters"])
+        if "records" in split:
+            inputs["records"] = split["records"][side]
+        return inputs
+
+    def _preflight(self):
+        if runner.inspect_runtime() != self.lab["runtime"]:
+            raise ValueError("Runtime changed")
 
     def _measure(self, inputs, final):
         lab = self.lab
@@ -273,17 +295,16 @@ class Session(Lab):
             return run
         self.project.checkpoint()
         try:
-            if runner.inspect_runtime() != lab["runtime"]:
-                raise ValueError("Runtime changed")
+            self._preflight()
         except (OSError, ValueError):
             lab.update(resume_phase=lab["phase"], phase="runtime")
             return self._runtime()
-        # Docker preflight can take seconds. Honor pause/STOP before consuming the dispatch.
+        # Preflight can take seconds. Honor pause/STOP before consuming the dispatch.
         self.project.checkpoint()
         message = "锁定程序 · 一次性留出评估" if final else f"第 {i} 轮开发集 · 隔离运行版本 {r+1}"
         self._publish("started", message, role="implement", active_member=assigned(self.state, "implement")["id"])
         self.panel._save(marker, binding)
-        output = runner.run_program(lab["code"], inputs, lab["runtime"])
+        output = self.executor.run_program(lab["code"], inputs, lab["runtime"])
         self.study._verify()
         run = dict(iteration=i, repair=r, code=lab["code"], digest=lab["digest"], inputs=inputs, **output)
         if run["ok"]:
@@ -345,7 +366,7 @@ class Session(Lab):
         if (run != lab["final_run"] or run["digest"] != lab["digest"] or
                 contract.score(run["stdout"], lab["plan"], run["inputs"]["seeds"], final=True) != lab["result"]):
             raise ValueError("Held-out evidence changed")
-        answer = self._call("analysis", "synthesis", ANALYSIS, plan=lab["plan"], source=run["code"],
+        answer = self._call("analysis", "synthesis", self.analysis_prompt, plan=lab["plan"], source=run["code"],
                             measurements=lab["result"], observations=run["stdout"],
                             review=lab["attempts"][-1]["review"])
         try:
@@ -354,9 +375,9 @@ class Session(Lab):
             analysis = dict(finding="自动解读格式无效，请查阅已封存的配对检验。", limitations="需要人工复核。",
                             next_step="保留原始结果，不重复验证。")
         self.panel._save("lab/report", dict(summary=lab["result"], analysis=analysis, digest=lab["digest"],
-                                           protocol=_protocol(lab), evidence=list(files(lab))))
+                                           protocol=_protocol(lab), evidence=list(adapter(lab).files(lab))))
         lab.update(analysis=analysis, phase="done")
-        self._wait("正式结果已封存，请 PI 复核", "判定来自锁定的指标与置信区间。请对照原始记录核实文字解读。",
+        self._wait("正式结果已封存，请 PI 复核", "判定来自锁定的指标与统计规则。请对照原始记录核实文字解读。",
                    {"finish": "确认归档"})
 
 

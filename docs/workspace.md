@@ -93,9 +93,9 @@ button to reopen the setup page. Keep the private local links to yourself.
    includes the probes and a reserve for synthesis. Individual and group
    ceilings use the same funds.
 5. Open the **PI 收件箱** to select, revise or reject proposals. When selecting
-   a question, choose **实验方式**. The [Docker](#isolated-python-experiments)
-   and [first-letter](#first-letter-intervention-lab) labs have their own
-   approval steps. Leave host execution disabled for both.
+   a question, choose **实验方式**. The [configured](#configured-experiments),
+   [Docker](#isolated-python-experiments) and [first-letter](#first-letter-intervention-lab)
+   labs have separate approval steps. Leave host execution disabled for these labs.
 6. For **常规研究流程** only, expand the experiment files at design review
    and inspect the actual Python. To enable a trusted design in an
    isolated environment, return to **本地项目**,
@@ -183,6 +183,131 @@ lead question. Other authors rotate through primary papers to explore alternativ
 tests. Similar proposals remain possible. A PI reread after review uses
 the frozen corpus. Resume reuses recorded results and refuses to repeat
 uncertain model requests. Keep all project material private.
+
+## Configured experiments
+
+Choose **实证实验 · 数据与 GPU** in a model-backed team project for paired
+comparisons with third-party libraries, a dataset or a local model. The
+research team selects resources by catalog ID. A project can use CPU alone.
+The scripted offline demo uses a different workflow.
+
+### Prepare the worker
+
+Keep the [desktop launcher](#desktop-launcher) on Python 3.11 or later.
+The separate experiment worker targets **Ubuntu 22.04 x86-64** with
+`/usr/bin/python3` at 3.10, system pip, `dpkg-deb` and `libseccomp.so.2`.
+Run it as a regular user with unprivileged user namespaces and a working
+systemd user manager. The worker checks cgroup v2 limits for memory, swap
+and tasks. It needs a writable private cache and local storage that supports
+hard links. It does not change system packages or permissions.
+
+Use native Ubuntu for CPU or an existing WSL2 distribution named exactly
+`Ubuntu` on Windows. Keep the application and project on local drives
+accessible under `/mnt/<drive>`. In PowerShell, check the distribution name
+and WSL version with `wsl.exe --list --verbose`, then enter `wsl.exe -d Ubuntu`.
+In the target Linux shell, check the user, interpreter and session.
+
+```bash
+id -u
+/usr/bin/python3 --version
+/usr/bin/python3 -m pip --version
+systemd-run --user --scope --quiet /usr/bin/true
+```
+
+The UID must be nonzero. CUDA support targets one NVIDIA GPU in WSL2
+with a compatible driver, `/dev/dxg` and the driver libraries under
+`/usr/lib/wsl/`. CUDA preparation runs a small PyTorch tensor calculation
+and reports the device name. Each successful CUDA run must report the same
+GPU and a positive peak PyTorch allocation. Inspect the code to confirm
+which computations use the GPU. GPU memory has no separate quota.
+
+### Review and run
+
+1. In **研究方向** consider setting **实验阶段模型调用上限** to 12
+   (default 6, range 6–16). Environment selection, design, programming,
+   repairs, revisions, review and synthesis share these calls. The model
+   ledger does not cap downloads, local storage or compute.
+2. After team review, select a question in **PI 收件箱**, choose
+   **实证实验 · 数据与 GPU** and confirm. Check the proposed device, reasons,
+   versions, download estimate, source licenses and file hashes in **实验台**.
+   For a language model intervention, for example, check that the proposed
+   corpus, model and hardware actually address the question.
+3. **批准准备环境** authorizes acquisition, installation and a worker
+   self-test. If preparation fails, check the network, disk space and
+   worker setup before retrying. Use **退回修改** when available to request
+   a different setup, such as CPU instead of CUDA. After preparation,
+   review the independent sampling unit, statistical method, threshold
+   and complete Python program before **批准试跑**. If the method cannot
+   answer the question, request a revision before the first pilot or stop.
+4. Inspect the development measurements, logs and review. Each pilot
+   permits up to two automatic repairs. **改进后再试** requests a revised
+   program for separate approval. Up to three rounds reuse the same
+   development inputs and preserve the first successful baseline. Calls
+   and budget may run out earlier.
+5. **锁定并验证** approves one held-out execution of the tested program.
+   A failed or uncertain holdout cannot be retried. Compare the host's
+   verdict with the interpretation before **确认归档**. Preserve the project,
+   including `study/review/lab/`, for subsequent inspection.
+
+### Where resources come from
+
+The package catalog includes NumPy, SciPy, pandas, scikit-learn, PyTorch,
+Transformers and safetensors. The worker fetches the selected wheels and
+their locked dependencies from PyPI's file service, plus Bubblewrap from
+Ubuntu. It checks file sizes and SHA-256 hashes and uses pip offline to
+install local wheels in a dedicated directory. Arbitrary package names,
+source builds and model-supplied URLs are unavailable. The Linux cache at
+`~/.cache/agentic-research/lab-v1` retains wheels, installed files, the
+isolation tool and any staged model. Allow room for both downloaded and
+expanded files. The pinned PyTorch stack alone can require over 4 GB of
+downloads even for a CPU run.
+
+The application caches each selected dataset and model under the project's
+`resources/<id>/`. Only verified artifacts are reused.
+
+| Catalog ID | What the experiment receives |
+| --- | --- |
+| [`shakespeare`](https://github.com/karpathy/char-rnn/tree/6f9487a6fe5b420b7ca9afb0d7c078e37c1d1b4e/data/tinyshakespeare) | Non-overlapping 768-character blocks of Tiny Shakespeare in source order before sampling. The short trailing block is omitted. Blocks can share a play or cross scenes. |
+| [`iris`](https://archive.ics.uci.edu/dataset/53/iris) | Unique, nonblank rows of UCI `bezdekIris.data`. Each CSV row has sepal length and width, petal length and width in cm, then the species label. Sampling is unstratified. |
+| [`gpt2`](https://huggingface.co/openai-community/gpt2/tree/607a30d783dfa663caf39e06633721c8d4cfcd7e) | Read-only `/model` with config, tokenizer and safetensors weights for GPT-2 Small. Requires PyTorch and Transformers. |
+
+The program reads a JSON object with `seeds` and `parameters` on stdin.
+With a dataset, the host also supplies `records`, one string per seed in
+the same order. It samples 8–64 distinct records per split without
+replacement across both splits. The program returns one finite baseline
+and candidate measurement per seed in the [`observations` format](#checking-the-comparison).
+Check for dependence between records and for possible exposure during
+model pretraining.
+
+Each run uses an offline Bubblewrap sandbox with a read-only root, package
+tree and model, a temporary working directory and a syscall filter. The
+limits are two CPUs, 6 GiB of host RAM, 128 tasks, a monitored 128 MiB of
+temporary storage and 120 seconds. Source and stdout are each capped at
+64 KiB, input at 512 KiB and stderr at 16 KiB. Run trusted code only.
+Configured providers can receive programs, output, diagnostics and PI notes.
+Keep secrets out of all of them.
+
+### Choose the statistical question before testing
+
+The designer proposes one test and explains why it fits the paired unit.
+Check that the units are plausibly independent. Several tokens measured
+within a passage do not create additional independent passages. The host
+orients differences so positive values favor the candidate. Development
+results are descriptive. Only the holdout determines the verdict.
+
+| Method | Question and decision |
+| --- | --- |
+| `paired_bootstrap` | Does the mean improvement reach the absolute target? Apply the [2,000-resample interval rule](#checking-the-comparison) to whole pairs. |
+| `paired_t` | Does mean improvement differ from the registered threshold? Check approximate normality of pair differences and sensitivity to outliers. Zero variance gives an inconclusive result. |
+| `sign` | Among non-ties, does one arm win more often? The exact binomial test ignores the magnitude of changes. |
+| `mcnemar` | For paired binary outcomes (0 or 1), does one arm win more often among discordant pairs? The host uses the exact conditional test. |
+
+The last three tests use two-sided p-values at 0.05. A significant difference
+in the predicted direction supports the target. A significant reverse
+difference counts against it. Other results are inconclusive. Sign and
+McNemar require a zero threshold. They report ties separately, use only
+non-ties for the win probability and give an inconclusive verdict if all
+pairs tie. Their mean change is descriptive.
 
 ## Isolated Python experiments
 

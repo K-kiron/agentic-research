@@ -162,3 +162,122 @@ def test_reject_incomplete_or_ambiguous_assignments():
         contract.score(observations([(10, 5)] * 7), plan(), SEEDS, final=True)
     with pytest.raises(ValueError):
         contract.score(output, plan(), SEEDS, final="yes")
+
+
+def method(test):
+    return dict(test=test, rationale="Preserve pairing within each item", unit="Independent document")
+
+
+def compare(test, pairs, *, threshold=0, direction="higher", final=True):
+    study = plan(analysis=method(test), samples=len(pairs), threshold=threshold, direction=direction)
+    return contract.score(observations(pairs), study, list(range(len(pairs))), final=final)
+
+
+def test_analysis_is_registered_and_checked_again_at_scoring():
+    original = method("paired_t")
+    study = plan(analysis=original)
+    original["test"] = "sign"
+    assert study["analysis"] == method("paired_t")
+    study["analysis"]["p_value"] = 0
+    with pytest.raises(ValueError):
+        contract.score(observations([(1, 0)] * 8), study, SEEDS, final=True)
+
+
+@pytest.mark.parametrize("spec", [
+    None, [], {}, method("wilcoxon"), method([]), dict(method("sign"), rationale=" "),
+    dict(method("sign"), unit=0), dict(method("sign"), alpha=0.2), dict(method("sign"), alternative="greater"),
+])
+def test_analysis_requires_closed_method_rationale_and_unit(spec):
+    with pytest.raises(ValueError):
+        plan(analysis=spec, threshold=0)
+
+
+@pytest.mark.parametrize("test", ["sign", "mcnemar"])
+def test_exact_direction_tests_require_zero_margin(test):
+    with pytest.raises(ValueError, match="threshold"):
+        plan(analysis=method(test), threshold=0.01)
+
+
+@pytest.mark.parametrize("test", ["paired_bootstrap", "paired_t", "sign", "mcnemar"])
+def test_pilot_records_method_without_inference(test):
+    result = compare(test, [(0, 1)] * 8, final=False)
+    assert result["test"] == test and result["effective_n"] == 8
+    assert result["verdict"] == "pilot" and result["effect"] == 1
+    assert result["ci"] is result["p_value"] is result.get("win_ci") is None
+
+
+def test_explicit_bootstrap_retains_legacy_decision():
+    pairs = [(1, 2), (2, 5)] * 4
+    result = compare("paired_bootstrap", pairs, threshold=1)
+    old = contract.score(observations(pairs), plan(direction="higher", threshold=1), SEEDS, final=True)
+    assert {k: result[k] for k in old} == old
+    assert result["test"] == "paired_bootstrap" and result["p_value"] is None
+    assert result["estimand"] == "mean_improvement"
+
+
+# Reference probabilities from SciPy ttest_1samp and binomtest on paired differences.
+@pytest.mark.parametrize("threshold, p, verdict", [
+    (0, 0.001258320233936303, "supported"), (1, 0.00492380425220166, "supported"),
+    (4.5, 1, "inconclusive"), (8, 0.00492380425220166, "not_supported"),
+])
+def test_paired_t_compares_the_mean_difference_to_the_registered_threshold(threshold, p, verdict):
+    result = compare("paired_t", [(101*i, 100*i) for i in range(1, 9)], threshold=threshold, direction="lower")
+    assert result["effect"] == 4.5 and result["effective_n"] == 8
+    assert result["p_value"] == pytest.approx(p, rel=1e-11)
+    # Inverting the t tail at 50-digit precision gives t(7, .975) = 2.364624251592785...
+    assert result["ci"] == pytest.approx([2.452175327715882, 6.547824672284118], rel=1e-12)
+    assert result["verdict"] == verdict
+
+
+def test_paired_t_includes_ties_and_avoids_overflow():
+    values = [1, 2, 0, -1, -2, 1.5, 2, 3.5, -2, 1, 1, -1, 0]
+    for scale in (1e-90, 1, 1e99):
+        result = compare("paired_t", [(0, v*scale) for v in values], threshold=0.01*scale)
+        assert result["p_value"] == pytest.approx(0.34370181459224936, rel=1e-11)
+        assert [x/scale for x in result["ci"]] == pytest.approx([-0.5364734638742356, 1.4595503869511588])
+        assert result["effective_n"] == 13 and result["verdict"] == "inconclusive"
+
+
+def test_paired_t_zero_variance_is_undefined_even_with_large_improvement():
+    result = compare("paired_t", [(i, i+3) for i in range(8)])
+    assert result["reason"] == "zero_variance"
+    assert result["p_value"] is result["ci"] is None and result["verdict"] == "inconclusive"
+
+
+def test_sign_test_ignores_ties_and_large_outlier_magnitude():
+    pairs = [(0, 1)] * 9 + [(100, 0), (3, 3), (4, 4)]
+    result = compare("sign", pairs)
+    assert result["n"] == 12 and result["effective_n"] == 10
+    assert [result[k] for k in ("wins", "losses", "ties")] == [9, 1, 2]
+    assert result["estimand"] == "conditional_win_probability" and result["win_rate"] == 0.9
+    assert result["p_value"] == 0.021484375 and result["alpha"] == 0.05
+    assert result["win_ci"] == pytest.approx([0.5549838829718047, 0.9974714214555375], abs=1e-11)
+    assert result["effect"] < 0 and result["ci"] is None and result["verdict"] == "supported"
+    mirror = compare("sign", pairs, direction="lower")
+    assert mirror["p_value"] == result["p_value"] and mirror["verdict"] == "not_supported"
+
+
+@pytest.mark.parametrize("test", ["sign", "mcnemar"])
+def test_no_discordance_requires_inconclusive_result(test):
+    result = compare(test, [(1, 1), (0, 0)] * 4)
+    assert result["effective_n"] == 0 and result["ties"] == 8
+    assert result["p_value"] is result["win_rate"] is result["win_ci"] is None
+    assert result["verdict"] == "inconclusive" and result["reason"] == "all_ties"
+
+
+def test_exact_mcnemar_counts_only_changed_binary_pairs():
+    result = compare("mcnemar", [(1, 0)] * 8 + [(1, 1), (0, 0)], direction="lower")
+    assert result["wins"] == result["effective_n"] == 8 and result["ties"] == 2
+    assert result["p_value"] == 2/256 and result["verdict"] == "supported"
+    assert result["win_ci"] == pytest.approx([0.6305833524471808, 1], abs=1e-11)
+    result = compare("mcnemar", [(1, 0)] * 2 + [(1, 1)] * 6)
+    assert result["win_ci"] == pytest.approx([0, 0.841886116991607], abs=1e-11)
+    assert result["p_value"] == 0.5 and result["verdict"] == "inconclusive"
+    result = compare("mcnemar", [(0, 1), (1, 0)] * 4)
+    assert result["p_value"] == 1 and result["verdict"] == "inconclusive"
+
+
+@pytest.mark.parametrize("pair", [(1, 0.25), (2, 1), (-1, 0), (1, 2)])
+def test_mcnemar_rejects_nonbinary_values_even_during_development(pair):
+    with pytest.raises(ValueError, match="binary"):
+        compare("mcnemar", [pair] * 8, final=False)
