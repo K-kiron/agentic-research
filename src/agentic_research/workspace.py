@@ -369,6 +369,7 @@ class Project:
 
 def serve_project(args):
     from .workspace_server import serve
+    from .paper_workflow import PaperDesk
 
     root = args.directory
     if root.is_symlink() or (not args.resume and root.exists() and any(root.iterdir())):
@@ -402,7 +403,7 @@ def serve_project(args):
                     and args.allow_execution != any(x["id"] == "execute" for x in gate["actions"])):
                 project._plan()  # Rebind the available actions to this process's execution permission.
             with serve(project.store, port=args.port, apply=transition, enrich=project.enrich,
-                       reports=project.reports) as server:
+                       reports=project.reports, paper=PaperDesk(project)) as server:
                 print(server.url, flush=True)
                 threading.Thread(target=project.run, daemon=True).start()
                 try:

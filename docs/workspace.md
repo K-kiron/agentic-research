@@ -732,6 +732,42 @@ work. A partially dispatched stage or experiment with uncertain state
 remains blocked. A panel request explicitly refused before dispatch can
 continue after a budget decision.
 
+## Write a paper from a completed experiment
+
+Open a completed team project in the library. The writing desk is available for
+isolated, configured and Hub paired experiments. The original experiment stays
+closed. Its selected question, archived passages, protocol, paired values and
+statistical receipt supply the paper. A historical sensitivity calculation is
+labelled retrospective. No dataset access or experiment worker is required.
+
+1. Inspect the evidence and model destinations. The PI starts writing explicitly.
+   Archived graphical projects need fresh session credentials for the participating
+   profiles. Only anonymous loopback services can omit the key. The selected
+   models receive those evidence fields, research strategies, manuscript content
+   and relevant feedback. Keep confidential material out of PI notes.
+2. The team's writer drafts eight sections. The first three judges receive the
+   same draft in separate contexts and check sources, methods and inference.
+   They can share a model. The writer answers each report and revises, followed
+   by another independent panel. The desk shows each version, citations, reviews,
+   responses and the current step. Model reviews are internal assessments.
+3. Inspect the final draft. The PI can request one additional round with reasons,
+   stop, or approve local export. A rejection blocks approval. Outstanding
+   revision requests require a written rationale for approval. Stopping prevents
+   new calls and discards an outstanding reply. Requests already sent may cost money.
+4. Download the ZIP for HTML, Markdown with both SVGs and a JSON history with
+   paired values, source excerpts, versions, reviews and PI notes. Treat it as
+   private. Print the HTML to PDF in a browser. No submission is performed.
+
+The separate paper.json journal and the existing project budget record this work.
+Writing uses the closing reserve, while reviews require unreserved funds. Project,
+role and member limits still apply. A normal run takes eight calls. A further round
+takes four. The desk caps all attempts at sixteen including corrections and retries.
+After interruption, check the ledger before explicitly resuming the unfinished step.
+Automatic checks enforce citation targets, literal passage matches and selected
+claim constraints. They cannot establish semantic entailment or novelty. A local
+reading note supports attribution to that note only. Changes to the verified inputs
+or rendered draft block export.
+
 ## Browser regression check
 
 With Playwright and Chromium available, start a fresh demo and supply its

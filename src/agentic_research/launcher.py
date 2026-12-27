@@ -19,6 +19,7 @@ from .retrieval import make_brief
 from .workspace import Project
 from .workspace_decisions import micros, transition
 from .workspace_server import serve, serve_launcher
+from .paper_workflow import PaperDesk
 from .workspace_store import ProjectStore
 
 
@@ -221,7 +222,8 @@ class Library:
                 return transition(state, body)
 
             server = resources.enter_context(serve(project.store, port=0, apply=apply,
-                                                   enrich=project.enrich, reports=project.reports))
+                                                   enrich=project.enrich, reports=project.reports,
+                                                   paper=PaperDesk(project, archived=archived)))
             Thread(target=server.serve_forever, args=(0.1,), daemon=True).start()
             worker = Thread(target=project.run, daemon=True)
             if not archived:
