@@ -78,7 +78,7 @@ def new_round(gap, origin, number):
 
 
 def _candidates(row):
-    result = {}
+    result = {p["id"]: p for p in row.get("archived_candidates", [])}
     for search in row["searches"]:
         for paper in search["papers"]:
             result.setdefault(paper["id"], paper)
