@@ -37,6 +37,9 @@ CREATE TABLE IF NOT EXISTS overruns (id TEXT PRIMARY KEY, funding_round INTEGER)
 CREATE TABLE IF NOT EXISTS attempts (
     id TEXT PRIMARY KEY, role TEXT, hold INTEGER, closing INTEGER, details TEXT,
     created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS team_attempts (
+    id TEXT PRIMARY KEY REFERENCES attempts(id), member_id TEXT NOT NULL, group_name TEXT NOT NULL,
+    version INTEGER NOT NULL, member_limit INTEGER NOT NULL, group_limit INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS external_workers (id TEXT PRIMARY KEY REFERENCES attempts(id));
 CREATE TABLE IF NOT EXISTS uncertain (
     id TEXT PRIMARY KEY REFERENCES attempts(id), created TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -132,34 +135,65 @@ class Budget:
         with self._connection() as db:
             return self._summary(db)
 
+    @staticmethod
+    def _breakdown(db, *, team=False):
+        columns = "member_id, group_name" if team else "role"
+        source = "charges JOIN team_attempts USING (id)" if team else "charges"
+        db.row_factory = sqlite3.Row
+        return [dict(row) for row in db.execute(f"""
+            SELECT {columns}, count(*) AS requests, coalesce(sum(amount),0) AS spent,
+                   coalesce(sum(hold) FILTER (WHERE amount IS NULL AND NOT pending),0) AS reserved,
+                   coalesce(sum(hold) FILTER (WHERE pending),0) AS unknown,
+                   coalesce(sum(tokens),0) AS tokens
+            FROM {source} GROUP BY {columns} ORDER BY {columns}
+        """)]
+
     def breakdown(self):
         """Public per-role totals with no request IDs, endpoint or judge identities."""
         with self._connection() as db:
-            db.row_factory = sqlite3.Row
-            return [dict(row) for row in db.execute("""
-                SELECT role, count(*) AS requests, coalesce(sum(amount),0) AS spent,
-                       coalesce(sum(hold) FILTER (WHERE amount IS NULL AND NOT pending),0) AS reserved,
-                       coalesce(sum(hold) FILTER (WHERE pending),0) AS unknown,
-                       coalesce(sum(tokens),0) AS tokens
-                FROM charges GROUP BY role ORDER BY role
-            """)]
+            return self._breakdown(db)
+
+    def members(self):
+        """Lifetime totals per team identity, including retired members and previous versions."""
+        with self._connection() as db:
+            return self._breakdown(db, team=True)
+
+    @staticmethod
+    def _receipts(db):
+        db.row_factory = sqlite3.Row
+        rows = db.execute("""
+            SELECT a.id, a.role, a.hold, s.amount, coalesce(s.tokens, 0) AS tokens,
+                   CASE WHEN s.id IS NOT NULL THEN 'settled'
+                        WHEN u.id IS NOT NULL THEN 'unknown'
+                        ELSE 'reserved' END AS status, a.created, t.member_id, t.version
+            FROM attempts a LEFT JOIN settlements s ON s.id=a.id LEFT JOIN uncertain u ON u.id=a.id
+            LEFT JOIN team_attempts t ON t.id=a.id
+            ORDER BY a.rowid DESC LIMIT 100
+        """)
+        receipts = [dict(row) for row in rows]
+        for row in receipts:
+            if row["member_id"] is None:
+                del row["member_id"], row["version"]
+        return receipts
 
     def receipts(self):
         """Public view of the latest 100 attempts, newest reservation first.
 
         Creation times are UTC. Unsettled attempts have no amount and zero recorded tokens.
-        Keep model and provider details private, including the identities of blind judges.
+        Team attempts include an opaque member ID and the configuration version.
+        No credentials, model settings, payloads or voting data are included.
         """
         with self._connection() as db:
-            db.row_factory = sqlite3.Row
-            return [dict(row) for row in db.execute("""
-                SELECT a.id, a.role, a.hold, s.amount, coalesce(s.tokens, 0) AS tokens,
-                       CASE WHEN s.id IS NOT NULL THEN 'settled'
-                            WHEN u.id IS NOT NULL THEN 'unknown'
-                            ELSE 'reserved' END AS status, a.created
-                FROM attempts a LEFT JOIN settlements s ON s.id=a.id LEFT JOIN uncertain u ON u.id=a.id
-                ORDER BY a.rowid DESC LIMIT 100
-            """)]
+            return self._receipts(db)
+
+    def snapshot(self, *, team=False):
+        """Read all live figures from one committed ledger state, even during settlement."""
+        with self._connection() as db:
+            db.execute("BEGIN")
+            result = dict(self._summary(db), breakdown=self._breakdown(db), receipts=self._receipts(db))
+            if team:
+                result["members"] = self._breakdown(db, team=True)
+            return result
 
     def increase(self, amount: int, command_id: str):
         _amount(amount, 1)
@@ -172,8 +206,33 @@ class Budget:
             _amount(self._summary(db)["cap"] + amount)
             db.execute("INSERT INTO increases(command,amount) VALUES (?,?)", (command_id, amount))
 
+    @staticmethod
+    def _team_reservation(db, member, group_limit, version, amount):
+        """Check every role and configuration version under the project reservation lock."""
+        if not isinstance(member, dict):
+            raise ValueError("Expected a team member")
+        mid = _identifier(member.get("id"))
+        group = _identifier(member.get("role"))
+        limit = _amount(member.get("limit"))
+        _amount(group_limit)
+        _amount(version, 1)
+        used, group_used, prior = db.execute("""
+            SELECT coalesce(sum(cost) FILTER (WHERE member_id=:mid),0),
+                   coalesce(sum(cost) FILTER (WHERE group_name=:group_name),0),
+                   max(group_name) FILTER (WHERE member_id=:mid)
+            FROM charges JOIN team_attempts USING (id)
+            WHERE member_id=:mid OR group_name=:group_name
+        """, {"mid": mid, "group_name": group}).fetchone()
+        if prior is not None and prior != group:
+            raise ValueError("Cannot move an existing member to a different group")
+        if amount > limit - used:
+            raise BudgetExceeded("Insufficient member budget", increasable=False)
+        if amount > group_limit - group_used:
+            raise BudgetExceeded("Insufficient group budget", increasable=False)
+        return mid, group, version, limit, group_limit
+
     def reserve(self, attempt_id: str, role: str, amount: int, *, final=False, details=None,
-                role_limit=None, shared=False):
+                role_limit=None, shared=False, member=None, group_limit=None, version=None):
         _amount(amount)
         _identifier(attempt_id)
         _identifier(role)
@@ -194,10 +253,15 @@ class Budget:
                 used = db.execute("SELECT coalesce(sum(cost),0) FROM charges WHERE role=?", (role,)).fetchone()[0]
                 if amount > _amount(role_limit) - used:
                     raise BudgetExceeded("Insufficient role budget", increasable=False)
+            team = None
+            if member is not None or group_limit is not None or version is not None:
+                team = self._team_reservation(db, member, group_limit, version, amount)
             if amount > remaining:
                 raise BudgetExceeded("Insufficient project budget")
             db.execute("INSERT INTO attempts(id,role,hold,closing,details) VALUES (?,?,?,?,?)",
                        (attempt_id, role, amount, final, json.dumps(details or {}, allow_nan=False)))
+            if team is not None:
+                db.execute("INSERT INTO team_attempts VALUES (?,?,?,?,?,?)", (attempt_id, *team))
             if shared:
                 db.execute("INSERT INTO external_workers VALUES (?)", (attempt_id,))
 

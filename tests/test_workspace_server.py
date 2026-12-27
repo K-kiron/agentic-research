@@ -49,7 +49,7 @@ def request(server, route, method="GET", body=None, headers=None):
 def test_workspace_routes_are_scoped_to_session_and_do_not_expose_project_files(server):
     assert server.url == f"http://127.0.0.1:{server.server_port}{server.base}"
     assert "寻证号".encode() in request(server, "")[1]
-    for route in ("workspace.js", "workspace.css", "scene.js", "style.css", "art/station.png"):
+    for route in ("workspace.js", "workspace.css", "team.js", "team.css", "scene.js", "style.css", "art/station.png"):
         assert request(server, route)[0] == 200
     assert request(server, "reports/report") == (200, b"<h1>Report</h1>")
     assert request(server, "reports/experiments/exp-1/report.html") == (200, b"<h1>Report</h1>")

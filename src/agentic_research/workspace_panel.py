@@ -34,6 +34,9 @@ class Panel:
         self.study._save()
 
     def _call(self, key, role, payload, **options):
+        if member := options.get("member"):
+            from .workspace_team import with_strategy
+            payload = with_strategy(payload, member)
         prior = self._read(key + "-request")
         if prior is not None:
             answer = self._read(key + "-response")
@@ -75,13 +78,16 @@ class Panel:
                 return self._reading(state)
             self._review(state)
 
+    def _prior_reading(self, state):
+        return self._read("reading-response")
+
     def _reading(self, state):
         extra = state["work"] == "supplement"
         request = dict(self.packet, documents={}, instructions=STAGE_INSTRUCTIONS["literature"])
         if extra:
             supplements = [h for h in state["history"] if h["action"] == "supplement"]
             request.update(focus=supplements[-1]["reason"] or "Find contrary evidence and limits",
-                           cards=state["cards"], prior_reading=self._read("reading-response"))
+                           cards=state["cards"], prior_reading=self._prior_reading(state))
             request["instructions"] += " Revisit the supplied evidence with the PI's focus. Do not invent sources."
         key = f"supplement-{len(supplements)}" if extra else "reading"
         try:
@@ -92,7 +98,7 @@ class Panel:
             message = "补读超出单次或角色额度，未发出请求。"
             self.store.publish("supplement.declined", message, patch=dict(
                 stage="review", role="PI", work="review", status="waiting",
-                decision=review_decision(state["demo"], state["suggested"], message)))
+                decision=review_decision(state["demo"], state["suggested"], message, team="team" in state)))
             return
         validate_stage("literature", note, {}, self.sources)
         excerpt = "\n".join(f"{w['source_id']} · {w['findings']} {w['limitations']} “{w['quote']}”"
@@ -101,7 +107,8 @@ class Panel:
             self.store.publish("evidence.added", "补读完成，保留原有选票并交还 PI",
                                patch=dict(stage="review", role="PI", work="review", status="waiting",
                                           supplement=excerpt, supplement_key=key,
-                                          decision=review_decision(state["demo"], state["suggested"])))
+                                          decision=review_decision(state["demo"], state["suggested"],
+                                                                   team="team" in state)))
         else:
             self.store.publish("reading.completed", "已核对首轮引文，开始提出研究问题",
                                patch=dict(reading=excerpt, stage="review", work="review"))
@@ -145,17 +152,33 @@ class Panel:
         choice = dict(panel["result"], selected=selected, reason=reason)
         records = {"config": self.project.config, "cards": cards, "decision": choice,
                    "pi-history": state["history"]}
+        if "team" in state:
+            frozen = self._read(prefix + "team")
+            if (frozen["team"] != state["team"] or frozen["version"] != state["team_version"]
+                    or self._read(prefix + "pool") != state["candidates"]):
+                raise ValueError("Team changed after review")
+            judges = [m for m in frozen["team"]["members"] if m["role"] == "judge"]
+            records["team"] = frozen
+            records["pool"] = self._read(prefix + "pool")
+            records["ballots"] = panel["ballots"]
+            records["config"] = dict(self.project.config, team_version=frozen["version"],
+                                     judges=[f"{m['name']} ({m['profile']})" for m in judges])
         if panel.get("arena"):
             records["config"] = dict(self.project.config, imported_arena=True, judges=[])
             records["arena"] = self._read("import/arena")
         else:
-            for i in range(1, 4):
+            for i in range(1, len(panel["ballots"]) + 1):
                 for kind in ("request", "response"):
                     key = f"judge-{i}-{kind}"
                     records[key] = self._read(prefix + key)
         for key, value in records.items():
             self.study._artifact(f"agenda/{key}.json", _json(value))
         rounds = state["revision"]
-        self.study.state["agenda_calls"] = 3 * (rounds - 1) if self._read("import/arena") else 1 + 3 * rounds
+        if "team" in state:
+            self.study.state["agenda_calls"] = sum(
+                path.startswith("review/v") and path.endswith("-response.json") and
+                ("/judge-" in path or "/author-" in path) for path in self.study.state["artifacts"])
+        else:
+            self.study.state["agenda_calls"] = 3 * (rounds - 1) if self._read("import/arena") else 1 + 3 * rounds
         self.study._save()
         return accepted_questions(cards, choice, state["topic"])

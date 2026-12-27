@@ -19,14 +19,17 @@ def decision(kind, title, summary, actions):
                 actions=[dict(id=key, label=label) for key, label in actions.items()])
 
 
-def review_decision(demo, suggested, extra=""):
+def review_decision(demo, suggested, extra="", *, team=False):
     title = "评审未达成共识，请选择方向" if not suggested else f"评审推荐 {suggested}，请确认选题"
     summary = "补读只复核已保存的材料，费用上限为 2 美元。" if not demo else (
         "三个指标对应三种研究目标。补读会复核本地档案。演示可记录新问题，仅能执行原有三个实验。"
     )
-    return decision("review", title, extra + summary, {
-        "select": "确认选题", "supplement": "补读材料", "revise": "提出改题" if demo else "修改并重评", "stop": "搁置",
-    })
+    actions = {"select": "确认选题", "supplement": "补读材料", "revise": "提出改题" if demo else "修改并重评"}
+    if team:
+        actions["reconfigure"] = "重新组队"
+        if demo:
+            summary = "按创新性、严谨性与可行性独立盲评。可选少数支持的方案。离线改题仅记录意见。"
+    return decision("review", title, extra + summary, dict(actions, stop="搁置"))
 
 
 def transition(state, body):
@@ -49,6 +52,11 @@ def transition(state, body):
     reason = reason.strip()
     row = dict(action=action, reason=reason, revision=state["revision"], selected=state.get("selected"),
                decision_id=item["id"], command_id=body["id"])
+    if "team" in state:
+        row["team_version"] = state["team_version"]
+        if action in {"launch", "save_team", "reconfigure"}:
+            from .workspace_team import team_transition
+            return team_transition(state, body, row)
     patch = dict(status="running", decision=None, role="PI")
     if action == "stop":
         patch.update(status="stopped", work="done", paused=False, safe_paused=False)
@@ -81,11 +89,14 @@ def transition(state, body):
             row.update(question=reason, previous=card["question"], ballots=state["ballots"])
             if state["demo"]:
                 patch.update(status="waiting", decision=review_decision(
-                    True, None, "新提议已存入历史。离线评审保留原始问题。"))
+                    True, None, "新提议已存入历史。离线评审保留原始问题。", team="team" in state))
                 message = "已记录备选问题，演示任务仍使用固定协议"
             else:
                 patch.update(work="review", revision=state["revision"] + 1, ballots=[], selected=None,
                              cards=[{**c, "question": reason} if c is card else c for c in state["cards"]])
+                if "team" in state:
+                    row.update(conflicts=state["conflicts"], cards=state["cards"])
+                    patch.update(conflicts=[], suggested=None)
                 message = "已保存新问题版本，将重新盲评并保留原始选票"
     patch["history"] = [*state["history"], row]
     return "decision." + action, message, patch

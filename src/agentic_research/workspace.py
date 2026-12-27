@@ -16,6 +16,7 @@ from .workspace_decisions import decision, micros, transition
 from .workspace_demo import DemoRouter
 from .workspace_panel import Panel
 from .workspace_store import ProjectStore
+from .workspace_team import assigned, setup, setup_decision, validate_team, with_strategy
 
 
 LABELS = {
@@ -38,6 +39,8 @@ def register_workspace(sub):
     parser.add_argument("--limit", type=int, help="number of abstracts for --topic (default 5)")
     mode.add_argument("--resume", action="store_true", help="resume this project without replaying calls")
     parser.add_argument("--models", type=Path, help="role routing JSON, required for hosted or local models")
+    parser.add_argument("--team", nargs="?", const=True, metavar="ROSTER.json",
+                        help="configure a research team before launch, optionally from a saved roster")
     parser.add_argument("--max-usd", help="initial project budget, required for model runs")
     parser.add_argument("--holdback-usd", help="reserve within the cap for synthesis")
     parser.add_argument("--allow-execution", action="store_true", help="let PI approve trusted local code")
@@ -48,11 +51,13 @@ class Project:
     """One persistent project coordinates review, approvals and the original experiment engine."""
 
     def __init__(self, root, *, demo=False, brief=None, models=None, cap=None, holdback=0,
-                 allow_execution=False, delay=0.35, ideas=None):
+                 allow_execution=False, delay=0.35, ideas=None, team=None):
         self.root = Path(root).resolve()
         self.allow_execution = allow_execution
         self.study = Study(self.root / "study", on_evaluation=self._evaluated, checkpoint=self.checkpoint)
         fresh = demo or brief is not None or ideas is not None
+        if team is not None and (not fresh or ideas is not None):
+            raise ValueError("Use --team with a new demo, brief or topic. Resume keeps the saved roster.")
         if not fresh and not (self.root / "project.sqlite3").is_file():
             raise ValueError("Missing project. Start with --demo or --brief.")
         self.store = ProjectStore(self.root)
@@ -61,6 +66,7 @@ class Project:
             raise ValueError("Choose a new workspace directory")
         if not fresh:
             demo = state["demo"]
+        self.team_mode = team is not None if fresh else "team" in state
         if demo == (models is not None):
             raise ValueError("Only model projects require --models, including on resume")
         if fresh:
@@ -73,14 +79,21 @@ class Project:
                                  simulated=demo)
         else:
             self.budget = Budget.open(self.root)
-        if demo:
+        if demo and self.team_mode:
+            from .team_demo import DemoTeam
+            self.router = DemoTeam(self.budget, self.store.publish, delay)
+        elif demo:
             self.router = DemoRouter(self.budget, self.store.publish, delay)
         else:
             from .model_router import ModelRouter
             self.router = ModelRouter(models, self.budget, on_event=self.store.publish)
         self.demo = demo
-        self.name = "workspace-v1/" + self.router.name
-        self.panel = Panel(self)
+        self.name = ("team-v1/" if self.team_mode else "workspace-v1/") + self.router.name
+        if self.team_mode:
+            from .team_panel import TeamPanel
+            self.panel = TeamPanel(self)
+        else:
+            self.panel = Panel(self)
         self.config = dict(limits=limits(4 if demo else 3), seed=42, proposer=self.router.name,
                            judges=[getattr(j, "model", j.name) for j in map(self.router.judge, (1, 2, 3))])
         if (self.root / "inputs/retrieval.json").is_file():
@@ -97,12 +110,15 @@ class Project:
                        for sid, source in self.study._sources().items()]
             if not sources:
                 raise ValueError("A workspace needs at least one local source")
-            self.store.publish("project.created", "已保存研究方向与资料快照", patch=dict(
+            initial = dict(
                 project="寻证号 · 选题实验室" if demo else self.study.brief["name"], demo=demo,
                 topic="只有一次实验机会，应该如何选择研究方案？" if demo else self.study.brief["topic"],
                 driver=self.name, stage="reading", work="reading", status="running", paused=False,
                 safe_paused=False, role="literature", decision=None, revision=1, selected=None,
-                sources=sources, cards=[], ballots=[], history=[], metrics=[], cycles=0))
+                sources=sources, cards=[], ballots=[], history=[], metrics=[], cycles=0)
+            if self.team_mode:
+                initial.update(setup(self.router, team, self.budget.summary()["cap"]))
+            self.store.publish("project.created", "已保存研究方向与资料快照", patch=initial)
             if ideas is not None:
                 self.panel.import_review(imported)
         elif state["driver"] != self.name:
@@ -110,11 +126,14 @@ class Project:
         elif not self.study.audit()["ok"]:
             raise ValueError("Project evidence changed")
         else:
+            if self.team_mode:
+                validate_team(state["team"], self.router.public_profiles(), state["team_history"])
+                if state["team_history"][-1] != dict(team=state["team"], version=state["team_version"]):
+                    raise ValueError("Unexpected team configuration")
             self.budget.recover()
 
     def enrich(self, state):
-        return dict(state, budget=dict(self.budget.summary(), breakdown=self.budget.breakdown(),
-                                       receipts=self.budget.receipts()))
+        return dict(state, budget=self.budget.snapshot(team=self.team_mode))
 
     def reports(self):
         """Serve generated reports and retained public evidence, never raw model traffic."""
@@ -146,14 +165,27 @@ class Project:
             self.budget.increase(command["amount"], command["id"])
             self.store.publish("budget.increased", "追加额度已生效", patch={"increase": None})
 
-    def call(self, role, payload, *, judge=None, capped=False, review_key=None):
+    def call(self, role, payload, *, judge=None, capped=False, review_key=None, member=None):
         driver = self.router.judge(judge) if judge else self.router
         label = LABELS[role] + (f" {judge}/3" if judge else "")
+        fields = dict(role=role)
+        if self.team_mode:
+            state = self.store.snapshot()
+            member = member or assigned(state, role)
+            fields.update(member_id=member["id"], version=state["team_version"])
+            group_limit = state["team"]["limits"][member["role"]]
+            label = f"{member['name']} · {label}"
+            if "research_strategy" not in payload:
+                payload = with_strategy(payload, member)
         while True:
             self.checkpoint()
-            self.store.publish("role.started", label, patch=dict(role=role, undispatched=None), role=role)
+            self.store.publish("role.started", label, patch=dict(role=role, undispatched=None,
+                               active_member=fields.get("member_id")), **fields)
             try:
-                if capped and not self.demo:
+                if self.team_mode:
+                    result = driver.respond_member(role, payload, member, group_limit=group_limit,
+                                                   version=fields["version"], max_micros=2_000_000 if capped else None)
+                elif capped and not self.demo:
                     result = driver.respond_capped(role, payload, 2_000_000)
                 else:
                     result = driver.respond(role, payload)
@@ -164,19 +196,21 @@ class Project:
                                    f"{error}。追加金额只改变项目上限，不改变单次或角色上限。",
                                    {"increase": "批准追加额度", "stop": "搁置"})
                 self.store.publish("budget.denied", "未发送请求，等待 PI 决策", patch=dict(
-                    status="waiting", role="PI", decision=request, undispatched=review_key))
+                    status="waiting", role="PI", active_member=None, decision=request, undispatched=review_key))
                 while (state := self.store.snapshot())["status"] == "waiting":
                     time.sleep(0.15)
                 self._increase(state)
                 continue
-            self.store.publish("role.returned", label + " · 收到响应", role=role)
+            self.store.publish("role.returned", label + " · 收到响应", patch=dict(active_member=None), **fields)
             return result
 
     def respond(self, role, payload):
         state = self.store.snapshot()
         if role == "questions":
             return self.panel.adopt(state)
-        if self.demo:
+        if self.demo and self.team_mode:
+            self.router.select(state)
+        elif self.demo:
             self.router.selected = state["selected"]
         if role == "literature" and state.get("supplement"):
             payload["supplemental_review"] = state["supplement"]
@@ -265,6 +299,13 @@ class Project:
             return
         self.checkpoint()
         self._increase(state)
+        if self.team_mode and not self.demo and state["work"] == "reading":
+            try:
+                self.router.preflight_members(state["team"]["members"])
+            except ValueError as exc:
+                self.store.publish("team.unavailable", "所选模型尚不可用，未发出请求", patch=dict(
+                    status="waiting", work="team", role="PI", decision=setup_decision(f"{exc}。")))
+                return
         if state["work"] == "plan":
             self._plan()
         elif state["work"] == "execute":
@@ -286,7 +327,7 @@ class Project:
             if self.store.snapshot()["status"] != "stopped":
                 print(f"Workspace blocked: {error}", file=sys.stderr)
                 self.store.publish("research.blocked", "研究已暂停，请在本机终端检查错误和证据。",
-                                   patch=dict(status="blocked", role="", decision=None))
+                                   patch=dict(status="blocked", role="", active_member=None, decision=None))
 
 
 def serve_project(args):
@@ -311,7 +352,10 @@ def serve_project(args):
                 from .retrieval import make_brief
                 brief = make_brief(root / "inputs", args.topic, query=args.arxiv_query,
                                    limit=args.limit if args.limit is not None else 5)
-            project = Project(root, demo=args.demo, brief=brief, ideas=args.ideas,
+            team = _load(Path(args.team)) if isinstance(args.team, str) else args.team
+            if isinstance(args.team, str) and not isinstance(team, dict):
+                raise ValueError("Expected a team configuration object")
+            project = Project(root, demo=args.demo, brief=brief, ideas=args.ideas, team=team,
                               models=_load(args.models) if args.models else None,
                               cap=micros(args.max_usd) if args.max_usd is not None else None,
                               holdback=micros(args.holdback_usd or "0"), allow_execution=args.allow_execution)

@@ -60,13 +60,14 @@ class DemoRouter:
             self.emit("budget.settled", "离线演示 · 已结算模拟费用", role=role)
         return result
 
-    def _result(self, role, payload, index):
+    def _result(self, role, payload, index, objective_key=None):
         if role == "agenda":
             return proposals()
         if role == "judge":
             return ballot(index, payload)
-        driver = TasteDriver(OBJECTIVES[self.selected])
-        driver.question = QUESTIONS[self.selected][0]
+        key = objective_key or self.selected
+        driver = TasteDriver(OBJECTIVES[key])
+        driver.question = QUESTIONS[key][0]
         result = driver.respond(role, payload)
         for item in result.get("answers", []) + result.get("gaps", []) + result.get("hypotheses", []):
             item["rq_id"] = self.selected

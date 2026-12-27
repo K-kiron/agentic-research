@@ -98,14 +98,20 @@ def _overview(state, directory):
     for card, row in zip(cards, decision["scores"], strict=True):
         label = "Selected" if card["id"] == decision["selected"] else "Deferred"
         expanded = " open" if label == "Selected" else ""
-        votes = f' · {row["votes"]}/3 approvals' if "votes" in row else ""
+        votes = f' · {row["votes"]}/{len(row["ranks"])} approvals' if "votes" in row else ""
         result.append(f'<details{expanded}><summary>{label} · {_text(row["id"])}{votes}'
                       f' · ranks {_text(row["ranks"])}</summary><h3>{_text(card["question"])}</h3>')
         for key in ("importance", "gap", "mechanism", "alternative", "test", "consequence", "feasibility"):
             result.append(_paragraph(key.capitalize(), card[key]))
+        if "novelty" in row:
+            result.append(_paragraph("Mean ratings (1–5)", f"Novelty {row['novelty']}, rigor {row['rigor']}, "
+                                     f"feasibility {row['feasibility']}"))
+            for item in decision.get("conflicts", []):
+                if item["rq_id"] == card["id"]:
+                    result.append(_paragraph("Disagreement", item["reason"]))
         result.append('<blockquote>' + _text(card["quote"]) + "</blockquote><p>Sources · "
                       + _references("source", card["source_ids"]) + "</p></details>")
-    for index in (() if config.get("imported_arena") else (1, 2, 3)):
+    for index in range(1, len(config["judges"]) + 1):
         name = f"judge-{index}"
         vote = read(name + "-response")
         first = read(name + "-request")["cards"][vote["ranking"][0]]

@@ -6,6 +6,10 @@ the repository. Use a new directory for each project.
 
 ## Try the offline project
 
+For independent readers, proposal authors and a configurable judging panel,
+see the [research team guide](teams.md). Omit `--team` for the original
+single-proposer demonstration below.
+
 ```bash
 agentic-research workspace --demo --directory ../live-study
 ```
