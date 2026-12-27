@@ -26,8 +26,9 @@ this experiment. P locates the supplied research question and approved plan. R l
 the sealed observations and analysis receipt. Consult the full structured evidence.plan,
 receipt and pairs, including non-English fields. The question and verdict are labels for
 these records. Prefer specific supplied IDs such as P.controls, P.method, P.parameters,
-P.analysis, R.primary or R.sensitivity. They are allowed wherever P or R respectively
-appears in refs. Distinguish prescribed from executed steps.
+P.analysis, R.primary or R.sensitivity. P.constraint entries include sampling rules
+and archive limitations. Use each only for its stated scope. These fields are allowed
+wherever P or R respectively appears in refs. Distinguish prescribed from executed steps.
 Neither P nor R verifies a claim about another paper.
 
 Use exactly one verdict per claim:
@@ -81,13 +82,17 @@ def _passages(draft, evidence, batch):
     if "P" in refs:
         anchors["P"] = dict(id="P", ref="P", kind="protocol", quote=evidence["question"], offset=None,
                             sha256=digest([evidence["question"], evidence["plan"]]))
+        for index, constraint in enumerate(evidence.get("constraints", []), 1):
+            key = f"P.constraint{index}"
+            anchors[key] = dict(anchors["P"], id=key, quote=constraint, sha256=digest(constraint))
     if "R" in refs:
         anchors["R"] = dict(id="R", ref="R", kind="results", quote=evidence["receipt"]["summary"]["verdict"],
                             offset=None, sha256=digest([evidence["receipt"], evidence["pairs"]]))
     # Preserve the original P/R IDs for broad claims and older checkpoints. Offer
     # the actual protocol and result fields alongside them for specific assertions.
     for ref, record, fields in (
-            ("P", evidence["plan"], ("method", "controls", "parameters", "analysis", "limits", "hypothesis")),
+            ("P", evidence["plan"], ("method", "controls", "parameters", "analysis", "limits", "hypothesis",
+                                     "direction", "metric", "unit", "samples", "threshold")),
             ("R", evidence["receipt"]["summary"], ("primary", "sensitivity", "rule", "agreement"))):
         if ref not in anchors:
             continue

@@ -60,6 +60,20 @@ def test_protocol_and_measurement_links_resolve_the_selected_field():
         audit.validate(draft, evidence, rows)
 
 
+def test_sampling_constraints_can_be_cited_and_are_bound_to_the_manifest():
+    draft, evidence = case()
+    evidence["constraints"].append("The incomplete tail is omitted. Blocks may cross documents.")
+    batch = audit.units(draft)[:1]
+    response = answers(batch)
+    response["checks"][0]["claims"][0]["passages"] = ["P.constraint2"]
+    rows = audit.verify(draft, evidence, batch, response)
+    link, = rows[0]["claims"][0]["links"]
+    assert link["quote"] == evidence["constraints"][1] and link["ref"] == "P"
+    evidence["constraints"][1] = "All blocks respect document boundaries."
+    with pytest.raises(ValueError):
+        audit.validate(draft, evidence, rows)
+
+
 def test_units_include_every_section_and_preserve_offsets_across_identical_sentences():
     draft, _ = article()
     draft["sections"]["abstract"][0]["text"] = "See e.g. item A.  Same? Same? A clause; another."
@@ -87,7 +101,8 @@ def test_compound_claims_resolve_distinct_passages_even_when_the_paragraph_quote
     assert "PRIVATE" not in json.dumps(packet)
     assert {p["id"] for p in packet["passages"]} == {
         "P", "R", "S1.1", "L1A.1", "L1A.2", "P.method", "P.controls", "P.parameters", "P.analysis",
-        "P.limits", "P.hypothesis", "R.primary", "R.sensitivity", "R.rule", "R.agreement"}
+        "P.limits", "P.hypothesis", "P.constraint1", "P.direction", "P.metric", "P.unit", "P.samples",
+        "P.threshold", "R.primary", "R.sensitivity", "R.rule", "R.agreement"}
     rows = audit.verify(draft, evidence, batch, answers(batch))
     audit.validate(draft, evidence, rows)
     audit.validate(draft, evidence, rows[:2])
