@@ -129,3 +129,4 @@
   #panel .rq .tab {padding:.6em .17em;font-size:.86em;text-wrap:balance}
 }
 @media(prefers-reduced-motion:reduce) {* {animation:none!important;transition:none!important}}
+.inputCode {white-space:pre-wrap;overflow-wrap:anywhere;max-height:42vh;overflow:auto;font-size:14px;user-select:text;background:#fffdf6;padding:10px;}

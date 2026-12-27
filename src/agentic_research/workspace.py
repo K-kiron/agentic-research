@@ -51,8 +51,9 @@ class Project:
     """One persistent project coordinates review, approvals and the original experiment engine."""
 
     def __init__(self, root, *, demo=False, brief=None, models=None, cap=None, holdback=0,
-                 allow_execution=False, delay=0.35, ideas=None, team=None):
+                 allow_execution=False, delay=0.35, ideas=None, team=None, credentials=None):
         self.root = Path(root).resolve()
+        self.closed = threading.Event()
         self.allow_execution = allow_execution
         self.study = Study(self.root / "study", on_evaluation=self._evaluated, checkpoint=self.checkpoint)
         fresh = demo or brief is not None or ideas is not None
@@ -86,7 +87,8 @@ class Project:
             self.router = DemoRouter(self.budget, self.store.publish, delay)
         else:
             from .model_router import ModelRouter
-            self.router = ModelRouter(models, self.budget, on_event=self.store.publish)
+            self.router = ModelRouter(models, self.budget, on_event=self.store.publish, credentials=credentials)
+        self.graphical = credentials is not None
         self.demo = demo
         self.name = ("team-v1/" if self.team_mode else "workspace-v1/") + self.router.name
         if self.team_mode:
@@ -133,6 +135,16 @@ class Project:
             self.budget.recover()
 
     def enrich(self, state):
+        if self.graphical:
+            state = dict(state, graphical=True)
+            if (state.get("decision") or {}).get("kind") == "execution":
+                files = {}
+                for key, digest in _load(self.study.state_path)["artifacts"].items():
+                    if key.startswith("experiments/") and "/input/" in key:
+                        path = self.study._path(key)
+                        if _hash(path) == digest:
+                            files[key] = path.read_text(encoding="utf-8")
+                state["inputs"] = files
         return dict(state, budget=self.budget.snapshot(team=self.team_mode))
 
     def reports(self):
@@ -198,6 +210,8 @@ class Project:
                 self.store.publish("budget.denied", "未发送请求，等待 PI 决策", patch=dict(
                     status="waiting", role="PI", active_member=None, decision=request, undispatched=review_key))
                 while (state := self.store.snapshot())["status"] == "waiting":
+                    if self.closed.is_set():
+                        raise ValueError("Workspace closed")
                     time.sleep(0.15)
                 self._increase(state)
                 continue
@@ -257,7 +271,8 @@ class Project:
                    "包括后续候选。仅限可信的隔离环境。")
         choices = {"execute": "批准并执行", "stop": "搁置"}
         if not self.demo and not self.allow_execution:
-            summary += " 此进程仅可规划。请用 --resume --allow-execution 重新启动后审批。"
+            summary += (" 核查后返回开题页，在「本地项目」中授权此设计，再回到收件箱审批。"
+                        if self.graphical else " 此进程仅可规划。请用 --resume --allow-execution 重新启动后审批。")
             choices.pop("execute")
         item = decision("execution", "实验设计待确认", summary, choices)
         item["design_digest"] = state["artifacts"]["phases/design/response.json"]
@@ -315,12 +330,12 @@ class Project:
 
     def run(self):
         try:
-            while True:
+            while not self.closed.is_set():
                 state = self.store.snapshot()
                 if state["status"] == "running":
                     self.advance()
                 elif state["status"] == "waiting":
-                    time.sleep(0.2)
+                    self.closed.wait(0.2)
                 else:
                     return
         except Exception as error:

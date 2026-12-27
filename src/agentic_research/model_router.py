@@ -28,9 +28,43 @@ def _charge(spec, inputs, outputs):
     return int(exact.to_integral_value(rounding=ROUND_CEILING))
 
 
-def _transport(spec):
+def _reserve_cost(spec, system, payload):
+    size = len(system.encode()) + len(json.dumps(payload, ensure_ascii=False, allow_nan=False).encode())
+    return _charge(spec, size + 1024, spec["max_output_tokens"])
+
+
+def _settle(budget, uid, driver, spec, hold, *, rejected=False, report_model=True):
+    usage = dict(driver.usage)
+    if report_model:
+        usage["reported_model"] = getattr(driver, "reported_model", None)
+    inputs, outputs = usage["prompt_tokens"], usage["completion_tokens"]
+    paid = _charge(spec, inputs, outputs) if usage["reported_requests"] and inputs > 0 else None
+    if not usage["requests"] or not hold:
+        paid = 0
+    # A definite refusal before generation can be corrected and tested again.
+    if rejected and paid is None:
+        paid = 0
+    budget.settle(uid, paid, tokens=inputs + outputs, usage=usage)
+    return paid
+
+
+def _check_adapter(spec):
+    if spec["provider"] != "compatible" and not find_spec("pydantic_ai"):
+        raise ValueError("Install the models extra for native providers")
+
+
+def _validate_key(spec, key):
+    if spec["provider"] == "compatible" and key == "":
+        if urlsplit(spec["base_url"]).hostname in {"127.0.0.1", "::1", "localhost"}:
+            return
+    if not isinstance(key, str) or not re.fullmatch(r'[!-~]{1,4096}', key) or '"' in key or "\\" in key:
+        raise ValueError("请输入有效的 API 密钥，仅本机兼容服务可留空。")
+
+
+def _transport(spec, *, api_key=None):
     provider = spec["provider"]
-    options = dict(model=spec["model"], timeout=spec.get("timeout", 120), max_output_tokens=spec["max_output_tokens"])
+    options = dict(model=spec["model"], timeout=spec.get("timeout", 120),
+                   max_output_tokens=spec["max_output_tokens"], api_key=api_key)
     if provider == "compatible":
         return ChatDriver(**options, base_url=spec["base_url"], api_key_env=spec.get("api_key_env", "OPENAI_API_KEY"))
     from .native_models import NativeDriver
@@ -84,7 +118,7 @@ class _Judge:
 
 
 class ModelRouter:
-    def __init__(self, config, budget, on_event=None, *, shared=False):
+    def __init__(self, config, budget, on_event=None, *, shared=False, credentials=None):
         if budget.simulated:
             raise ValueError("Cannot dispatch model calls against a simulated budget")
         self._shared = shared
@@ -118,6 +152,13 @@ class ModelRouter:
                 target = (provider, urlsplit(spec["base_url"]).netloc.lower() if provider == "compatible" else "")
                 if destinations.setdefault(variable.upper(), target) != target:
                     raise ValueError("Use distinct credential variables for different destinations")
+        self._credentials = None
+        if credentials is not None:
+            if not isinstance(credentials, dict) or credentials.keys() != self._profiles.keys():
+                raise ValueError("请为所有模型配置提供本次会话的密钥。")
+            for alias, spec in self._profiles.items():
+                _validate_key(spec, credentials[alias])
+            self._credentials = credentials.copy()
         blob = json.dumps(config, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
         self.budget = budget
         self.name = "router-v1/" + budget.project_id + "/" + hashlib.sha256(blob).hexdigest()
@@ -143,10 +184,10 @@ class ModelRouter:
         """Fail before a paid panel begins if a configured reviewer is unavailable locally."""
         for name in profiles:
             spec = self._profiles[name]
-            provider = spec["provider"]
-            if provider != "compatible" and not find_spec("pydantic_ai"):
-                raise ValueError("Install the models extra for native providers")
-            variable = spec.get("api_key_env", _KEYS.get(provider))
+            _check_adapter(spec)
+            if self._credentials is not None:
+                continue
+            variable = spec.get("api_key_env", _KEYS.get(spec["provider"]))
             if variable:
                 key = os.getenv(variable)
                 if not key or not key.isascii() or not key.isprintable() or " " in key:
@@ -196,11 +237,10 @@ class ModelRouter:
             self._preflight({self._default, *self._roles.values(), *self._judges})
         spec = self._profiles[profile]
         # Use the actual indexed payload, not an estimate from the original source files.
-        size = len(system.encode()) + len(json.dumps(payload, ensure_ascii=False, allow_nan=False).encode())
-        hold = _charge(spec, size + 1024, spec["max_output_tokens"])
+        hold = _reserve_cost(spec, system, payload)
         if max_micros is not None and hold > max_micros:
             raise BudgetExceeded("Call exceeds the authorized request limit", increasable=False)
-        driver = _transport(spec)
+        driver = _transport(spec, api_key=self._credentials[profile] if self._credentials is not None else None)
         uid = uuid.uuid4().hex
         details = {k: spec[k] for k in _FIELDS}
         details.update(profile=profile, routing=self.name, judge=index)
@@ -217,13 +257,7 @@ class ModelRouter:
             accepted = True
             return result
         finally:
-            usage = dict(driver.usage)
-            usage["reported_model"] = getattr(driver, "reported_model", None)
-            inputs, outputs = usage["prompt_tokens"], usage["completion_tokens"]
-            paid = _charge(spec, inputs, outputs) if usage["reported_requests"] and inputs > 0 else None
-            if not usage["requests"] or not hold:
-                paid = 0
-            self.budget.settle(uid, paid, tokens=inputs + outputs, usage=usage)
+            paid = _settle(self.budget, uid, driver, spec, hold)
             self._event("budget.settled" if accepted and paid is not None else "budget.failed",
                         "模型费用待核对" if paid is None else ("模型费用已结算" if accepted else "模型请求失败，已记账"),
                         amount=paid, **fields)

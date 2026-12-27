@@ -34,7 +34,7 @@ def _report_html(content, name, files):
     return re.sub(r'<a href="([^"]*)">([^<]*)</a>', link, content).encode("utf-8")
 
 
-def _assets():
+def _assets(launcher=False):
     module = Path(__file__).resolve()
     if module.parents[1].name == "src" and (module.parents[2] / "pyproject.toml").is_file():
         root = module.parents[2] / "tools" / "xunzheng"
@@ -52,6 +52,10 @@ def _assets():
         "scene.js": root / "scene.js",
         **{f"art/{name}.png": root / f"art/{name}.png" for name in ("station", "detail", "icons")},
     }
+    if launcher:
+        files.update({"": root / "workspace/launcher.html",
+                      "launcher.js": root / "workspace/launcher.js",
+                      "launcher.css": root / "workspace/launcher.css"})
     types = {".css": "text/css", ".js": "text/javascript", ".html": "text/html", ".png": "image/png"}
     return {name: (types[path.suffix], path.read_bytes()) for name, path in files.items()}
 
@@ -68,9 +72,12 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _allowed(self):
         origin = self.server.origin
+        # A launcher navigation crosses loopback ports. Allow only the landing page.
+        landing = self.command == "GET" and self.path == self.server.base
         return (self.headers.get_all("Host") == [self.server.host]
                 and self.headers.get_all("Origin", [origin]) == [origin]
-                and self.headers.get("Sec-Fetch-Site", "none") in ("same-origin", "none")
+                and (self.headers.get("Sec-Fetch-Site", "none") in ("same-origin", "none")
+                     or (landing and self.headers.get("Sec-Fetch-Site") == "same-site"))
                 and self.requestline.split()[1] == self.path and self.path.startswith(self.server.base))
 
     def _headers(self, status, mime, size=None):
@@ -151,6 +158,10 @@ class _Handler(BaseHTTPRequestHandler):
         if route in self.server.assets:
             mime, payload = self.server.assets[route]
             return self._reply(200, payload, mime)
+        if self.server.launcher:
+            if route != "api/setup":
+                return self._reply(404, {"error": "Not found"})
+            return self._reply(200, dict(self.server.store.snapshot(), csrf=self.server.csrf))
         if route.startswith("api/events"):
             return self._events(route)
         try:
@@ -167,7 +178,7 @@ class _Handler(BaseHTTPRequestHandler):
         if (not self._allowed() or self.headers.get_all("Origin") != [self.server.origin]
                 or self.headers.get_all("X-CSRF-Token") != [self.server.csrf]):
             return self._reply(403, {"error": "Access denied"})
-        if self.path != self.server.base + "api/commands":
+        if self.path != self.server.base + ("api/setup" if self.server.launcher else "api/commands"):
             return self._reply(404, {"error": "Not found"})
         sizes = self.headers.get_all("Content-Length", [])
         if ("Transfer-Encoding" in self.headers or len(sizes) != 1 or not re.fullmatch("[0-9]{1,5}", sizes[0])
@@ -181,6 +192,9 @@ class _Handler(BaseHTTPRequestHandler):
             _json(body)  # Reject unpaired surrogate escapes before the transition.
         except (OSError, ValueError, RecursionError):
             return self._reply(400, {"error": "Invalid JSON"})
+        if self.server.launcher:
+            result = self.server.store.command(body)
+            return self._reply(409 if "error" in result else 200, result)
         try:
             result = self.server.store.command(body, self.server.apply)
         except ValueError as exc:
@@ -198,13 +212,14 @@ class _Server(ThreadingHTTPServer):
         TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address
 
-    def __init__(self, store, *, port, apply, enrich, reports):
+    def __init__(self, store, *, port, apply, enrich, reports, launcher=False):
+        self.launcher = launcher
         self.store = store
         self.apply = apply
         self.enrich = enrich
         self.reports = reports
         self.stopping = Event()
-        self.assets = _assets()
+        self.assets = _assets(launcher)
         self.csrf = secrets.token_urlsafe(32)
         self.base = "/" + secrets.token_urlsafe(24) + "/"
         super().__init__(("127.0.0.1", port), _Handler)
@@ -222,3 +237,8 @@ def serve(store, *, port, apply, enrich, reports):
     if type(port) is not int or not 0 <= port <= 65535:
         raise ValueError("Invalid loopback port")
     return _Server(store, port=port, apply=apply, enrich=enrich, reports=reports)
+
+
+def serve_launcher(library):
+    """Use the same private URL, loopback binding and request checks as an individual study."""
+    return _Server(library, port=0, apply=None, enrich=None, reports=None, launcher=True)
