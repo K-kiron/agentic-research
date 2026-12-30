@@ -49,6 +49,37 @@ def repair(data, text):
     return dict(draft=draft, reason="Keep only the comparisons warranted by the evidence.")
 
 
+@pytest.mark.parametrize("pause", [False, True])
+def test_invalid_citation_splits_only_the_rejected_batch_even_after_reopen(desk, pause):  # noqa: F811
+    session, log = desk
+    batches = []
+
+    def respond(data):
+        if data.get("claim_task") != "audit":
+            return answer(data)
+        batches.append([unit["id"] for unit in data["units"]])
+        result = audit(data)
+        if len(batches) == 1:
+            # The first paragraph cites S1. The title may only cite P and R.
+            result["checks"][0]["claims"][0]["passages"] = ["S1.1"]
+        return result
+
+    log["respond"] = respond
+    session.command(command(session.snapshot(), claim_budget=1 if pause else 20))
+    view = done(session)
+    if pause:
+        assert view["phase"] == "evidence" and not view["claims"]["rows"]
+        session = PaperDesk(session.project, archived=True)
+        session.command(command(session.snapshot(), "fund", "Check the same draft.", claim_budget=19))
+        view = done(session)
+    assert view["phase"] == "decision", view["events"][-4:]
+    ids = [f"U{i}" for i in range(1, 10)]
+    assert batches == [ids[:8], ids[:1], ids[1:8], ids[8:], ids[:8], ids[8:]]
+    assert view["claims"]["used"] == len(batches)
+    for draft in view["drafts"]:
+        assert [row["id"] for row in draft["claim_rows"]] == ids
+
+
 def test_check_before_review_on_first_draft_automatic_revision_and_pi_revision(desk):  # noqa: F811
     session, log = desk
     before = session.project.store.snapshot()

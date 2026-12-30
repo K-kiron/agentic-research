@@ -205,6 +205,31 @@ def test_topic_only_search_through_blind_review_and_source_integrity(network, tm
         resume(project)
 
 
+@pytest.mark.parametrize("extra", [{"role": "literature"}, {"role": "judge"},
+                                  {"role": "literature", "extra": True}])
+def test_cross_reading_preserves_the_response_and_only_removes_an_echoed_role(
+        network, tmp_path, monkeypatch, extra):
+    project = start(tmp_path)
+    project.advance()
+    original = respond
+
+    def echo(request):
+        answer = original(request)
+        return {**answer, **extra} if request["role"] == "literature" else answer
+
+    monkeypatch.setitem(globals(), "respond", echo)
+    folder = project.study.directory / "review/v1"
+    if extra == {"role": "literature"}:
+        project.advance()
+        assert all("role" not in note for note in _load(folder / "readings.json"))
+        assert project.store.snapshot()["work"] == "review"
+    else:
+        with pytest.raises(ValueError, match="literature requires exactly"):
+            project.advance()
+        assert not (folder / "readings.json").exists()
+    assert _load(folder / "reader-1-response.json")["role"] == extra["role"]
+
+
 def test_failure_exhaustion_and_explicit_fresh_batch(network, tmp_path, monkeypatch):
     project = start(tmp_path)
 
@@ -229,6 +254,7 @@ def test_failure_exhaustion_and_explicit_fresh_batch(network, tmp_path, monkeypa
 @pytest.mark.parametrize("task,bad", [
     ("plan", {"queries": ["https://example.org"], "strategy": "s"}),
     ("select", {"ids": ["made-up"], "reason": "s"}),
+    ("read", {"notes": [{"span": "s1-s2", "finding": "x", "limitation": "y"}]}),
     ("read", {"notes": [{"span": "s1", "finding": "x", "limitation": "y"},
                         {"span": "s999999", "finding": "x", "limitation": "y"}]}),
     ("assess", {"ready": True, "question": "claim", "evidence": ["made-up"], "reason": "s", "gap": "g"}),
@@ -246,6 +272,35 @@ def test_invented_identifiers_or_urls_never_become_evidence(network, tmp_path, m
         assert not network["read"]
     if task == "read":
         assert not state["discovery"]["papers"][0]["notes"]
+
+
+def test_reader_cannot_select_a_prior_paper_alongside_a_new_one(network, tmp_path, monkeypatch):
+    project = start(tmp_path)
+    original = respond
+
+    def include_prior(request):
+        data = request["payload"]
+        if data["discovery_task"] == "select" and data["round"] == 2:
+            assert data["prior_evidence"][0]["id"] == FIRST
+            assert FIRST not in {item["id"] for item in data["candidates"]}
+            return dict(ids=[REF, FIRST], reason="Read the citation with the earlier paper")
+        return original(request)
+
+    monkeypatch.setitem(globals(), "respond", include_prior)
+    project.advance()
+    state = project.store.snapshot()
+    assert state["discovery"]["phase"] == "insufficient" and not state["sources"]
+    assert network["read"] == [FIRST]
+
+
+def test_discovery_prompts_keep_the_identifier_domains_separate():
+    def prompt(task):
+        return ChatDriver.prepare("literature", {"discovery_task": task})[0]
+
+    assert "only from payload.candidates" in prompt("select")
+    assert "one exact key from payload.passages" in prompt("read")
+    assert "falsifiable test" in prompt("assess")
+    assert "payload.passages" not in prompt("plan")
 
 
 def test_resume_reuses_frozen_results_after_interruption_before_next_fetch(network, tmp_path, monkeypatch):

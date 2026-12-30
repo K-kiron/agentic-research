@@ -44,6 +44,10 @@ class TeamPanel(Panel):
         notes, excerpts = [], []
         for index, reader in enumerate(members(state["team"], "reader"), 1):
             note = self._call(prefix + f"reader-{index}", "literature", request, member=reader)
+            # Some readers echo the envelope role alongside the literature report.
+            # Keep the original response on disk and validate every report field as usual.
+            if isinstance(note, dict) and note.get("role") == "literature":
+                note = {k: v for k, v in note.items() if k != "role"}
             validate_stage("literature", note, {}, self.sources)
             notes.append(note)
             excerpt = "\n".join(f"{w['source_id']} · {w['findings']} {w['limitations']} “{w['quote']}”"

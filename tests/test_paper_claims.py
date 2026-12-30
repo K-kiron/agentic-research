@@ -99,6 +99,14 @@ def test_compound_claims_resolve_distinct_passages_even_when_the_paragraph_quote
     packet = audit.packet(draft, evidence, batch)
     assert "UNTRUSTED INTERPRETATION" not in json.dumps(packet)
     assert "PRIVATE" not in json.dumps(packet)
+    assert packet["units"][3]["allowed_passages"] == ["L1A.1", "L1A.2"]
+    assert "L1A.1" not in packet["units"][0]["allowed_passages"]
+    assert "allowed_passages" not in batch[3]
+    assert "U4 cannot cite P or any P.* passage" in packet["instructions"]
+    wrong = answers(batch)
+    wrong["checks"][3]["claims"][0]["passages"] = ["L1A"]
+    with pytest.raises(ValueError, match=r"U4.*L1A\.1, L1A\.2"):
+        audit.verify(draft, evidence, batch, wrong)
     assert {p["id"] for p in packet["passages"]} == {
         "P", "R", "S1.1", "L1A.1", "L1A.2", "P.method", "P.controls", "P.parameters", "P.analysis",
         "P.limits", "P.hypothesis", "P.constraint1", "P.direction", "P.metric", "P.unit", "P.samples",

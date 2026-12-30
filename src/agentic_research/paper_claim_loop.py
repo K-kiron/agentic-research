@@ -1,6 +1,7 @@
 """Pre-review claim checks. A pending candidate is never a reviewed or downloadable version."""
 
 from copy import deepcopy
+from itertools import takewhile
 
 from . import paper_claims as audit
 from . import paper_reading as reading
@@ -60,6 +61,7 @@ def start(s, budget, action, reason, parents, previous=None):
 
 def candidate(s, draft, responses):
     c = s["claims"]
+    c.pop("split_until", None)
     c.update(version=len(s["drafts"])+1, stage="audit", draft=draft, responses=responses, rows=[],
              total=len(audit.units(draft)), reason="", round_start=len(c["rounds"]))
 
@@ -97,7 +99,11 @@ def step(c, evidence):
     draft = c["draft"]
     if name == "audit":
         i = len(c["rows"])
-        batch = audit.units(draft)[i:i+BATCH]
+        batch = audit.units(draft)[i:c.get("split_until", i+BATCH)]
+        if "split_until" in c:
+            # Only split the rejected batch, including after an allowance top-up.
+            refs = set(batch[0]["refs"])
+            batch = list(takewhile(lambda row: set(row["refs"]) == refs, batch))
         payload = audit.packet(draft, evidence, batch)
         study = {k: evidence[k] for k in ("question", "plan", "receipt", "pairs", "mode")}
         label = f"核证 V{c['version']} · 第 {i + 1}–{i + len(batch)} 句 / {c['total']}"
@@ -132,8 +138,17 @@ def apply(s, task, answer, evidence):
     c = s["claims"]
     if c["stage"] == "audit":
         i = len(c["rows"])
-        batch = audit.units(c["draft"])[i:i+BATCH]
-        c["rows"].extend(audit.verify(c["draft"], evidence, batch, answer))
+        # Only the host's request determines how far an accepted answer can advance.
+        size = len(task["payload"]["units"])
+        batch = audit.units(c["draft"])[i:i+size]
+        try:
+            verified = audit.verify(c["draft"], evidence, batch, answer)
+        except audit.InvalidPassage:
+            c.setdefault("split_until", i + size)
+            raise
+        c["rows"].extend(verified)
+        if len(c["rows"]) == c.get("split_until"):
+            del c["split_until"]
         if len(c["rows"]) == c["total"]:
             c["stage"] = "plan" if issues(c["rows"]) else "passed"
         return
@@ -199,6 +214,11 @@ def validate(s, base):
             or c["stage"] not in (*ACTIVE, "passed", "waiting")
             or (s["phase"] in ("approved", "decision") and c["stage"] != "passed")):
         raise ValueError("Invalid claim checkpoint")
+    if "split_until" in c:
+        i = len(c["rows"])
+        end = c["split_until"]
+        if c["stage"] != "audit" or type(end) is not int or not i < end <= min(i+BATCH, c["total"]):
+            raise ValueError("Invalid claim correction boundary")
     for row in c["rounds"]:
         reading.output(row)
     for h in c["history"]:

@@ -942,7 +942,11 @@ pending draft, choose **PI 决策**, give a reason and authorize a new check.
 The desk keeps the last approved download until a new version passes review
 and receives PI approval. The experiment remains sealed.
 
-The writer checks the title and all eight prose sections in batches. Each
+The writer checks the title and all eight prose sections in batches of up to
+eight sentences. Each sentence lists its permitted passages. If a citation
+fails validation, the desk retries the affected batch in smaller groups of
+consecutive sentences with the same references. Each request uses a claim
+point. The desk saves the batch boundary if the allowance runs out. Each
 sentence must be covered in order, including punctuation. A compound sentence
 can link different assertions to different passages of the same paper. The
 host resolves the passage text, location and article digest. Study claims
