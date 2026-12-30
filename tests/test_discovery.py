@@ -24,6 +24,47 @@ SPEC = dict(provider="compatible", model="reader", base_url="http://localhost:12
 ROUTES = dict(default="main", profiles=dict(main=SPEC, alternate=dict(SPEC, model="critic")))
 
 
+def test_cli_topic_discovery_waits_for_team_launch_and_resumes(tmp_path, monkeypatch):
+    from agentic_research.cli import main
+    from agentic_research.workspace_server import _Server
+
+    root = tmp_path / "workspace"
+    routes = tmp_path / "models.json"
+    routes.write_text(json.dumps(ROUTES), encoding="utf-8")
+    args = ["workspace", "--directory", str(root), "--models", str(routes)]
+    observed = []
+
+    def inspect(server):
+        project = server.paper.project
+        observed.append(project.store.snapshot())
+        assert project.study.status()["budget"]["agent_calls"] == 9
+        assert project.budget.summary()["requests"] == 0
+        assert not project.allow_execution
+
+    monkeypatch.setattr(_Server, "serve_forever", inspect)
+    monkeypatch.setattr(Project, "run", lambda self: self.advance())
+    monkeypatch.setattr(paper_sources, "search", lambda *_: pytest.fail("premature search"))
+    assert main([*args, "--topic", TOPIC, "--discover", "--agent-calls", "9", "--max-usd", "2"]) == 0
+    assert main([*args, "--resume"]) == 0
+    first, resumed = observed
+    assert first == resumed and first["topic"] == TOPIC and not first["sources"]
+    assert first["decision"]["kind"] == "team" and first["discovery"]["phase"] == "pending"
+
+
+@pytest.mark.parametrize("args", [
+    ["--topic", TOPIC, "--discover", "--arxiv-query", "control"],
+    ["--topic", TOPIC, "--discover", "--limit", "2"],
+    ["--demo", "--discover"],
+    ["--topic", TOPIC, "--agent-calls", "7", "--arxiv-query", "control"],
+])
+def test_cli_rejects_conflicting_discovery_options(tmp_path, args):
+    from agentic_research.cli import main
+
+    root = tmp_path / "workspace"
+    assert main(["workspace", "--directory", str(root), *args]) == 1
+    assert not root.exists()
+
+
 def paper(pid):
     return dict(id=pid, title=f"Paper {pid}", url="https://arxiv.org/abs/" + pid, abstract="Abstract only.")
 

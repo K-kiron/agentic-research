@@ -232,7 +232,8 @@ def _submit(s, draft, responses, evidence, rows=None):
         evidence = research.claim_context(s, evidence, rows)
     outputs = render(draft, evidence, rows)
     citations = research.citations(evidence, draft)
-    drafts.append(dict(version=len(drafts) + 1, title=draft["title"], draft=draft, files=_hashes(outputs),
+    drafts.append(dict(version=len(drafts) + 1, render_version=2,
+                       title=draft["title"], draft=draft, files=_hashes(outputs),
                        responses=responses, reviews=[], checks=[
                            "八节正文与段落引证齐全", f"{len(draft['quotes'])} 条摘录逐字匹配",
                            "协议与观测复算通过", "图表已绑定核验结果"]))
@@ -241,7 +242,9 @@ def _submit(s, draft, responses, evidence, rows=None):
         drafts[-1].update(claim_rows=rows, claim_rounds=len(s["claims"]["rounds"]),
                           base_only="research" not in s)
         drafts[-1]["checks"].append(f"{len(rows)} 句 · {count} 条论断已绑定依据，待独立复核")
-    if cycle or s.get("research") or rows:
+    elif citations and "research" not in s:
+        drafts[-1]["base_only"] = True
+    if cycle or s.get("research") or rows or citations:
         if cycle:
             drafts[-1]["independent_review"] = True
         drafts[-1].update(reading_rounds=len(s.get("research", {}).get("rounds", [])),
@@ -300,6 +303,8 @@ class PaperDesk:
             evidence = self.cache[1]
         binding = dict(evidence_sha256=digest(evidence), panel=panel, team_version=state["team_version"],
                        limits=team["limits"])
+        if any("discovery" in p for p in evidence["sources"]):
+            binding["discovery_offsets"] = True
         if not self.expected and not any(p.exists() for p in (
                 self.path, self.supplement, self.independent_path, self.adaptive_path, self.claim_path)):
             return dict(binding, version=0, phase="ready", message="材料已核验，等待 PI 启动写作。",
@@ -334,6 +339,13 @@ class PaperDesk:
         else:
             record = _load(self.path)
         s = record["data"]
+        if "discovery_offsets" in binding and "discovery_offsets" not in s:
+            # Pre-existing journals bound only the excerpts. Keep every prior
+            # draft and download byte-identical, still requiring the original digest.
+            binding.pop("discovery_offsets")
+            evidence = dict(evidence, sources=[
+                {k: v for k, v in source.items() if k != "discovery"} for source in evidence["sources"]])
+            binding["evidence_sha256"] = digest(evidence)
         checksum = digest(s)
         if (checksum != record["sha256"] or (self.expected and checksum != self.expected)
                 or any(s[k] != v for k, v in binding.items())):
@@ -771,7 +783,8 @@ class PaperDesk:
     @staticmethod
     def _render(version, evidence):
         check_draft(version["draft"], evidence)
-        files = render(version["draft"], evidence, version.get("claim_rows"))
+        files = render(version["draft"], evidence, version.get("claim_rows"),
+                       legacy="render_version" not in version)
         if _hashes(files) != version["files"]:
             raise PaperError("排版与已核对的稿件不一致。")
         return files

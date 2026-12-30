@@ -109,6 +109,19 @@ to start with a direction alone. Watch the team refine searches, read accessible
 papers, follow references and identify missing evidence. Inspect each quotation
 in its retained context before deciding which question deserves an experiment.
 
+For [one project from a topic to a reviewed paper](docs/workspace.md#from-a-topic-to-a-reviewed-paper),
+open the launcher or start a team with the following command. Use your
+own model routes and spending limit. The PI starts the search in the workspace.
+
+```bash
+agentic-research workspace --topic "How does attention affect next-token predictions?" --discover --models ../routes.json --max-usd 10 --directory ../attention
+```
+
+Choose a paired experiment below to continue into writing. After archiving
+the measurements, open **论文工作台** in the same project. Trace individual
+claims to the original passages, inspect the reviews and approve a local
+download. The experiment stays sealed during manuscript revisions.
+
 For a paired study with scientific Python packages, public data or a local
 language model, choose [**实证实验 · 数据与 GPU**](docs/workspace.md#configured-experiments).
 The team proposes resources from a pinned catalog and explains its choice

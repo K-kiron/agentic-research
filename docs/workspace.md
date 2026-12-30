@@ -127,6 +127,53 @@ and cite the [archive](https://github.com/ArtKanke/rTaste/tree/641f2c6d23ce50da5
 Select one of the original questions. The local fixture scripts model responses
 and billing. The Python evaluations use the bundled observations.
 
+## From a topic to a reviewed paper
+
+Use the desktop launcher's **自主调研** option or start the same type of team
+from the CLI. Prepare [model routes](#model-routes) first. The example uses a
+project cap of ten USD and reserves two within that cap for closing work.
+Use prices and limits appropriate to your providers.
+
+```bash
+agentic-research workspace --topic "How does attention affect next-token predictions?" --discover --agent-calls 12 --models ../routes.json --max-usd 10 --holdback-usd 2 --directory ../attention
+```
+
+1. Check the roster and budget in **研究团队**. The project starts with no
+   papers. **启动研究** permits model calls and public literature searches.
+   `--discover` uses the default team unless you pass `--team ROSTER.json`.
+   The CLI experiment allowance defaults to 12 calls, with a range of 6–16.
+   Omit `--arxiv-query` and `--limit` here. Those options select a fixed
+   snapshot in a separate workflow.
+2. Inspect **文献追踪**, proposals and independent ballots. In **PI 收件箱**,
+   choose the question and a paired experiment. Use **实证实验** for the
+   pinned catalog, **Hugging Face** for public discovery or **通用隔离实验**
+   for an offline Python comparison. See the worker requirements below.
+   Leave host execution off. The conventional Study produces a working
+   draft and the first-letter lab ends with its own archive.
+3. Review any proposed resources and approve them separately. Inspect the
+   program, comparison, sampling unit, primary test, sensitivity check and
+   decision rule before the pilot. After development review, lock the tested
+   version only if the comparison is valid. The held-out run is single use.
+   Check the analysis and archive it. An inconclusive finding is reportable.
+4. Open **论文工作台** from the same workspace. Set a claim allowance and
+   start writing from the archive or explicitly authorize a literature search.
+   Inspect the initial report, answers to the three reviewers and the
+   revised paper. Address any remaining evidence gaps before authorizing
+   local export. Download **整包 ZIP** and keep the project directory as well.
+
+To return to a CLI project, stop at a decision or after export. Reopen it
+with the original model configuration and check the study independently.
+
+```bash
+agentic-research workspace --resume --directory ../attention --models ../routes.json
+agentic-research study-audit ../attention/study
+```
+
+The study audit checks the experiment archive. The paper desk checks the
+manuscript against the retained study and approval before serving the
+download. Reopening an archived experiment does not run the worker. Inspect
+the local project and ZIP together when reviewing the evidence.
+
 ## Autonomous literature discovery
 
 For example, enter `LLM mechanistic interpretability`, configure the team and
@@ -768,6 +815,13 @@ claim constraints. They cannot establish semantic entailment or novelty. A local
 reading note supports attribution to that note only. Changes to the verified inputs
 or rendered draft block export.
 
+For new manuscripts, quotations from the initial discovery round also link
+to their positions in the saved extraction. Open the citation or the claim
+in **逐条核证** to inspect it in context. A partial extraction is labelled
+as such. Offsets refer to the retained text, which can differ from the
+publisher's page layout. Older manuscripts keep their original excerpt
+bindings and approved files. The ZIP omits full article bodies.
+
 ### Investigate missing literature while writing
 
 The paper desk offers a separate PI authorization for online research before
@@ -928,3 +982,9 @@ node tools/xunzheng/verify-workspace.cjs "$WORKSPACE_URL" RQ2
 
 Set `PLAYWRIGHT_PATH` or `CHROME_PATH` if using a separate Playwright
 installation or browser executable. The check refuses model projects.
+
+Run `node tools/xunzheng/verify-paper-handoff.cjs` to exercise the transition
+from the experiment to the paper desk with offline browser fixtures.
+`python -m pytest -q tests/test_topic_to_paper.py` covers the corresponding
+project lifecycle with fixture literature, model responses and an in-process
+measurement function. Both checks run without provider credentials.

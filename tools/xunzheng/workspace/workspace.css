@@ -179,6 +179,8 @@
   #overview .feed {min-height:9.6em}
   #overview .pair {flex-basis:auto}
   #overview .pair button {min-height:3em}
+  .hasPaper #primary {flex-grow:1.35;white-space:nowrap}
+  .hasPaper #transport {position:static}
   #page {padding:.85em;gap:1em}
   #transport {display:grid;grid-template-columns:1fr 1fr;padding:.7em;gap:.48em}
   #transport #budget {grid-column:1/-1;grid-row:1;height:auto;gap:.26em;padding:0;font-size:1.13em}

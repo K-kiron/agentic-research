@@ -5,6 +5,7 @@ import re
 
 from . import paper_reading as reading
 from . import paper_independent as independent
+from .paper_evidence import locate_quote
 from .workspace_lab import digest
 
 CALLS = 40
@@ -166,16 +167,9 @@ def citations(evidence, draft):
     """Locate each cited quotation within one verified span, in Unicode code points."""
     positions = {}
     for source in evidence["sources"]:
-        if source["kind"] != "full text":
-            continue
         key = source["id"]
-        quote = draft["quotes"][key]
-        for line, offset in zip(source["excerpt"].split("\n"), source["offsets"], strict=True):
-            if quote in line:
-                positions[key] = dict(offset=offset + line.index(quote), quote=quote, sha256=source["sha256"])
-                break
-        if key not in positions:
-            raise ValueError("Use an exact quote from one verified passage")
+        if source["kind"] == "full text" or ("discovery" in source and key in draft["quotes"]):
+            positions[key] = locate_quote(source, draft["quotes"][key])
     return positions
 
 

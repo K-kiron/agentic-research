@@ -1,7 +1,7 @@
 'use strict';
 // A separate dialog keeps the PI's unsent feedback intact while the experiment
 // continues to receive committed snapshots from the workspace.
-window.experimentTools = ({el, button, section, view, clock, inbox, editing}) => {
+window.experimentTools = ({el, button, section, view, clock, inbox, editing, showPaper}) => {
   const $ = selector => document.querySelector(selector);
   const desk = $('#lab'), entries = $('#labEntries'), decision = $('#labDecision');
   const tabs = [...$('#labTabs').children];
@@ -319,8 +319,8 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
     }
     now.textContent = count + progress(state);
     now.title = now.textContent;
-    decision.hidden = !state.decision;
-    decision.textContent = editing() ? '返回 PI 草稿 ›' : '处理 PI 决策 ›';
+    decision.hidden = !state.decision && !state.paper_available;
+    decision.textContent = state.paper_available ? '论文工作台 ›' : editing() ? '返回 PI 草稿 ›' : '处理 PI 决策 ›';
     $('#labBanner').classList.toggle('pending', !!state.decision);
     // Running progress does not disturb inspection of code, earlier pilots or evidence.
     const next = JSON.stringify([tab, [state.seq, [lab.plan,lab.config,lab.code,lab.iteration,lab.digest,lab.runtime,
@@ -357,6 +357,7 @@ window.experimentTools = ({el, button, section, view, clock, inbox, editing}) =>
   }
   decision.onclick = () => {
     desk.close();
+    if (view().paper_available) return showPaper();
     if (!editing()) inbox();
   };
   tabs.forEach((node,index) => {node.onclick = () => select(index);});

@@ -39,7 +39,7 @@ window.paperClaims = ({el,button,section,article,queryTrail,stage}) => {
     card.append(el('strong',label));
     if (link.title) card.append(el('small',link.title));
     card.append(el('blockquote',link.quote));
-    if (link.kind === 'full text') {
+    if (link.kind === 'full text' || (link.kind === 'article excerpts' && link.paper_id)) {
       card.append(article({...link,id:link.ref},null,null,link,occurrence));
     } else {
       const detail = el('details');

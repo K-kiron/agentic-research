@@ -34,13 +34,16 @@ window.isolatedTools = ({el, button, section, source, select, verdicts}) => {
     const note = el('small');
     note.setAttribute('aria-live','polite');
     const descriptions = {
-      '':'沿用原有的规划和实验审批流程。',
+      '':'常规流程生成报告与初稿。要继续核证、评审和导出论文，请选通用隔离实验、实证实验或 Hugging Face 自主检索。',
       isolated:'实验员编写完整 Python 程序，PI 核对方案与代码后在禁网容器中试跑。' + limits,
       configured:'团队从内置目录选择依赖、数据、模型和设备，提出统计方法。先批准准备资源，再核对方案和程序。需在 Linux 或 WSL 使用 Bubblewrap 隔离试跑。',
       hub:'确认选题后，团队会向 Hugging Face 发送检索词，并向 PyPI 查询依赖信息。请勿在问题或意见中包含敏感内容。PI 核准资源后才下载和安装，隔离试跑需另批。需 Linux 或 WSL 环境。',
-      sae:'仅用于首字母任务，检验按 A/B 与提示长短分组后，探针预测误差能否降低至少 50%。'
+      sae:'仅用于首字母任务，检验按 A/B 与提示长短分组后，探针预测误差能否降低至少 50%。实验归档后结束，不进入论文工作台。'
     };
-    menu.onchange = () => { note.textContent = descriptions[menu.value]; };
+    menu.onchange = () => {
+      const paired = menu.value && menu.value !== 'sae';
+      note.textContent = descriptions[menu.value] + (paired ? '实验归档后可进入论文工作台，写作与导出分别由 PI 批准。' : '');
+    };
     menu.onchange();
     field.append(menu,note);
     group.append(field);

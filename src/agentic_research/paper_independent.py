@@ -186,7 +186,7 @@ def revision_check(payload, cycle, seat, author_rows, draft, previous=()):
     sources = []
     for source in evidence["sources"]:
         key = source["id"]
-        if key not in draft["citations"]:
+        if source["kind"] != "full text" or key not in draft["citations"]:
             sources.append(source)
             continue
         citation = draft["citations"][key]

@@ -101,10 +101,23 @@ def test_estimates_just_below_a_threshold_do_not_round_to_a_match():
     draft, evidence = article(pairs=[(0.99999999, 0)] * 8, threshold=1)
     evidence["plan"]["unit"] = "mV"
     files = render(draft, evidence)
-    assert "Mean improvement (mV)" in files["intervals.svg"]
+    assert "Mean paired difference (mV)" in files["intervals.svg"]
     for key in ("paper.html", "paper.md"):
         assert "0.99999999 mV" in files[key] and "threshold of 1" in files[key]
         assert "Overall assessment of the target — not supported." in files[key]
+
+
+def test_signed_contrasts_do_not_imply_improved_performance_and_old_files_still_replay():
+    from agentic_research.paper_workflow import PaperDesk, _hashes
+
+    draft, evidence = article(pairs=[(-0.001, -0.003)] * 8)
+    current = render(draft, evidence)
+    assert "mean paired difference" in current["paper.md"]
+    assert "improvement" not in current["paper.html"].lower()
+    original = render(draft, evidence, legacy=True)
+    assert "Mean improvement (s)" in original["intervals.svg"]
+    old = dict(draft=draft, files=_hashes(original))
+    assert PaperDesk._render(old, evidence) == original
 
 
 def test_figures_scale_to_large_mixed_values_and_reject_missing_pairs():

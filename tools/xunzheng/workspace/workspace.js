@@ -21,7 +21,7 @@
   const roleName = role => role === 'connection' ? '连接测试' : crew[roleIndex(role)]?.[0] || role || '项目';
   const usd = n => '$' + (n / 1e6).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:6});
   const clock = at => new Date(at).toLocaleTimeString('zh-CN', {hour12:false});
-  let current, held, stream, refreshing, retry, pending = false, online = false, activeDecision;
+  let current, held, writing, stream, refreshing, retry, pending = false, online = false, activeDecision;
   const view = () => held || current;
   const canSend = () => current && online && !pending && !held;
   const finished = state => ['complete','blocked','stopped'].includes(state.status);
@@ -61,10 +61,10 @@
     sprite(node, node.className.slice(4), 1.25));
   const teams = window.teamTools({el, button, sprite, open, body, panel, section, submit, view, notice,
     usd, figure, canSend, bind:id => {activeDecision = id; displayState();}});
-  const lab = window.experimentTools({el, button, section, view, clock, inbox,
-    editing:() => panel.open && activeDecision && activeDecision === view().decision?.id});
   const paper = window.paperTools({el, button, section, sprite, view, clock, refresh, displayState});
   const showPaper = () => held ? inbox() : paper.show();
+  const lab = window.experimentTools({el, button, section, view, clock, inbox, showPaper,
+    editing:() => panel.open && activeDecision && activeDecision === view().decision?.id});
   function inspectCrew(i) {
     if (!view()) return;
     if (view().team) teams.show(i);
@@ -97,8 +97,10 @@
   });
 
   function progress(state) {
-    const idx = state.status === 'complete' ? steps.length : Object.keys(stages).indexOf(state.stage);
-    steps.at(-1).lastChild.textContent = state.lab && !state.draft ? '归档' : stages.writing;
+    const complete = writing ? writing.phase === 'approved' : state.status === 'complete';
+    const idx = complete ? steps.length : writing ? steps.length - 1 : Object.keys(stages).indexOf(state.stage);
+    const archiveOnly = state.lab && !['isolated','configured','hub'].includes(state.lab.kind);
+    steps.at(-1).lastChild.textContent = archiveOnly ? '归档' : writing ? '论文' : stages.writing;
     steps.forEach((node, i) => {
       node.className = i < idx ? 'past' : i === idx ? 'now' : '';
       node.firstChild.textContent = i < idx ? '✓' : i+1;
@@ -120,8 +122,8 @@
     if (state.team) teams.progress(state,parties,active);
     scene.update({
       busy: active < 0 ? [] : [active], focus: active, seq:state.seq, paused: !!held || !online,
-      kind: state.status === 'complete' ? 'done' : latest?.kind,
-      status: state.status === 'complete' ? 'derived' : state.status === 'blocked' ? 'failed' : ''
+      kind: complete ? 'done' : latest?.kind,
+      status: complete ? 'derived' : (writing?.phase || state.status) === 'blocked' ? 'failed' : ''
     });
   }
 
@@ -142,11 +144,11 @@
     const status = $('#signal');
     status.dataset.level = !online ? 'error' : held ? 'hold' : 'ok';
     $('#signal span').textContent = !online ? '重连中' : held ? '画面暂停 · +' + (current.seq-held.seq) : 'LIVE · 已连接';
-    const hasDecision = !!current?.decision || (current?.paper_available && paper.pending());
+    if (!held) writing = state?.paper_available && paper.overview();
+    const hasDecision = !!current?.decision || writing?.pending;
     $('#inbox span').textContent = hasDecision ? '1' : '';
     $('#inbox').classList.toggle('active', !!hasDecision);
     if (!state) return;
-    if (state.paper_available && !held) $('#primary').textContent = paper.label();
     $('#display').textContent = held ? '▶ 回到现场' : 'Ⅱ 暂停显示';
     $('#display').title = held ? '恢复显示最新状态' : '只冻结画面，后台继续运行';
     $('#display').classList.toggle('gold', !!held);
@@ -166,21 +168,24 @@
     lab.update(state, !online ? '重连中' : held ? '画面暂停' : state.paused ? '研究暂停中' : 'LIVE · 已连接');
     if ($('#library').open) libraryStatus(state);
     progress(state);
+    if (writing && !held) {
+      $('#status').textContent = writing.status;
+      $('#status').dataset.pending = writing.pending;
+      $('#focus').dataset.pending = writing.pending;
+      const result = writing.phase === 'ready' && verdict(state);
+      $('#focus strong').textContent = writing.title + (result ? ' · ' + result : '');
+      $('#focus span').textContent = writing.message;
+      $('#focus small').textContent = writing.hint;
+      $('#primary').textContent = paper.label();
+      recentEvents(state);
+    }
   }
 
-  function render() {
-    displayState();
-    const state = view();
-    if (!state || held) return;
+  function researchFocus(state) {
     const {decision, events, selected, status} = state;
-    $('#team').hidden = !state.team;
-    $('#shell').classList.toggle('hasTeam', !!state.team);
-    $('#mode').textContent = (state.demo ? '离线演示 · 模拟模型' : '研究项目') + '　/　V' + (state.revision || 1);
     $('#status').textContent = state.safe_paused ? '研究已暂停' :
       state.paused ? '等待安全暂停' : (statuses[status] || status);
     $('#status').dataset.pending = !!decision;
-    $('#topic').textContent = state.topic || state.project;
-    $('#topic').title = $('#topic').textContent;
     const card = state.cards?.find(c => c.id === selected);
     const latestScore = state.metrics?.at(-1);
     const focus = $('#focus');
@@ -193,35 +198,54 @@
       state.cards.length + ' 个问题　·　' + state.ballots.length + ' 份评审　·　' + (state.supplement ? '已补证' : '查看提案详情') + ' ›' :
       decision ? '查看依据与可选操作 ›' : status === 'complete' ? '查看证据与草稿 ›' :
         latestScore ? latestScore.label + '　' + latestScore.score.toFixed(4) + '　查看成绩 ›' : '查看研究档案 ›';
-    $('#primary').textContent = state.paper_available ? paper.label() : decision?.kind === 'team' ? '配置研究团队 ›' :
+    $('#primary').textContent = decision?.kind === 'team' ? '配置研究团队 ›' :
       decision ? '处理 PI 决策 ›' : status === 'complete' ? '查看研究结果 ›' : '查看研究档案 ›';
+    if (readingNow(state)) {
+      const d = state.discovery;
+      focus.querySelector('strong').textContent = roundLabel(d) + ' · ' + phases[d.phase];
+      focus.querySelector('span').textContent = latestSearch(state) || state.topic;
+      focus.querySelector('small').textContent = coverage(d) + ' ›';
+    }
+    if (state.lab && !decision) lab.focus(state, focus);
+  }
+
+  function render() {
+    displayState();
+    const state = view();
+    if (!state || held) return;
+    $('#team').hidden = !state.team;
+    $('#shell').classList.toggle('hasTeam', !!state.team);
+    $('#shell').classList.toggle('hasPaper', !!state.paper_available);
+    const track = state.paper_available && state.selected ? state.selected : 'V' + (state.revision || 1);
+    $('#mode').textContent = (state.demo ? '离线演示 · 模拟模型' : '研究项目') + '　/　' + track;
+    $('#topic').textContent = state.topic || state.project;
+    $('#topic').title = $('#topic').textContent;
     if (state.paper_available) paper.update();
+    else researchFocus(state);
     $('#choices').disabled = !state.cards?.length;
     $('#choices').hidden = !!state.lab || (!!state.discovery && !state.cards?.length);
     $('#experiment').hidden = !state.lab;
     $('#literature').hidden = !state.discovery;
-    if (state.discovery) {
-      const d = state.discovery;
-      if (readingNow(state)) {
-        focus.querySelector('strong').textContent = roundLabel(d) + ' · ' + phases[d.phase];
-        focus.querySelector('span').textContent = latestSearch(state) || state.topic;
-        focus.querySelector('small').textContent = coverage(d) + ' ›';
-      }
-      if ($('#library').open) drawLibrary(state);
-    }
-    if (state.lab && !decision) lab.focus(state, focus);
-    $('#position').textContent = '第 ' + state.seq + ' 条';
+    if (state.discovery && $('#library').open) drawLibrary(state);
+    if (!writing) recentEvents(state);
+    showBudget(state);
+    if (panel.open) updateFigures(state);
+  }
+
+  function recentEvents(state) {
+    const journal = writing?.events;
+    const writingNow = !!journal?.length;
+    $('#position').textContent = writingNow ? '论文 · ' + journal.length + ' 条' : '第 ' + state.seq + ' 条';
+    const events = writingNow ? journal : state.events;
     $('#latest').replaceChildren(...events.slice(-3).reverse().map(event => {
-      const node = button('', () => openLog(null,event.seq), 'event');
-      const owner = teams.name(state,event);
+      const node = button('', writingNow ? showPaper : () => openLog(null,event.seq), 'event');
+      const owner = writingNow ? '论文' : teams.name(state,event);
       const prefix = owner + ' · ';
       const message = owner && event.message.startsWith(prefix) ? event.message.slice(prefix.length) : event.message;
       node.append(el('time',clock(event.at)), el('b',owner || roleName(event.role)), el('span',message));
       node.title = event.message;
       return node;
     }));
-    showBudget(state);
-    if (panel.open) updateFigures(state);
   }
 
   function verdict(state) {
@@ -269,7 +293,7 @@
   function libraryStatus(state) {
     const d = state.discovery;
     const status = !online ? '重连中' : held ? '画面暂停' : state.safe_paused ? '已暂停' : state.paused ? '已请求暂停' :
-      state.status === 'running' ? 'LIVE' : statuses[state.status];
+      state.status === 'running' ? 'LIVE' : writing?.status || statuses[state.status];
     $('#libraryStatus').textContent = status + ' · ' + phases[d.phase];
     const now = $('#libraryNow');
     now.textContent = readingNow(state) ? latestSearch(state) || '' : '';
@@ -965,7 +989,8 @@
   panel.onclose = () => { if (!panel.open) { activeDecision = null; teams.clear(); } };
   const primary = () => view()?.decision ? inbox() : view()?.paper_available ? showPaper() : project();
   for (const [key, fn] of Object.entries({
-    primary, focus:() => view().lab && !view().decision ? lab.show() : readingNow(view()) ? showLibrary() : primary(),
+    primary, focus:() => view().lab && !view().paper_available && !view().decision ? lab.show() :
+      readingNow(view()) ? showLibrary() : primary(),
     literature:() => showLibrary(), experiment:() => lab.show(),
     inbox, project, team:() => teams.show(), topic:project, journal:() => openLog(),
     ledger, budget:ledger, choices:() => review(), display:toggleDisplay,

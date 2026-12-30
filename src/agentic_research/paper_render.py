@@ -8,7 +8,7 @@ from urllib.parse import quote, urlsplit
 from . import paper_claims
 from .experiment_contract import measurement_parameters
 from .manuscript import _prose
-from .paper_evidence import SECTIONS
+from .paper_evidence import SECTIONS, locate_quote
 
 
 _METHODS = {"paired_bootstrap": "Paired bootstrap", "paired_t": "Paired t test",
@@ -126,7 +126,7 @@ def _method(test):
     return label + f", α = {_number(test.get('alpha', 0.05))}"
 
 
-def _results(evidence):
+def _results(evidence, *, legacy):
     receipt, plan = evidence["receipt"], evidence["plan"]
     summary = receipt["summary"]
     primary = summary.get("primary", summary)
@@ -134,6 +134,8 @@ def _results(evidence):
     if "sensitivity" in summary:
         rows.append(("Sensitivity", summary["sensitivity"]))
     exact = primary.get("estimand") == "conditional_win_probability"
+    # A positive interaction, error or loss contrast need not be a model improvement.
+    quantity = "improvement" if legacy or exact else "paired difference"
     unit = plan["unit"]
     target = 0.5 if exact else plan["threshold"]
     reference = _number(target, target)
@@ -148,25 +150,30 @@ def _results(evidence):
                  f" The win probability among non-ties was {_number(point)}.")
     else:
         point = primary["effect"]
-        text = f"The estimated mean improvement across {n} held-out pairs was {effect}."
+        text = f"The estimated mean {quantity} across {n} held-out pairs was {effect}."
     if interval:
         text += f" The primary {_level(primary)} confidence interval was {_bounds(interval, target)}."
     lower = plan["direction"] == "lower"
-    label = "Improvement" + (f" ({unit})" if len(unit) <= 26 else "")
+    label = quantity.capitalize() + (f" ({unit})" if len(unit) <= 26 else "")
     sign = -1 if lower else 1
     values = [float(sign * (Decimal(str(row["candidate"])) - Decimal(str(row["baseline"]))))
               for row in evidence["pairs"]]
     if len(values) != n or not 8 <= n <= 64:
         raise ValueError("Unexpected number of sealed observations")
     difference = "baseline minus candidate" if lower else "candidate minus baseline"
-    cap = (f"Each point shows {difference} in {unit}. Circles favor the candidate, diamonds favor "
-           "the baseline and squares denote ties.")
+    cap = f"Each point shows {difference} in {unit}. "
+    if legacy or exact:
+        cap += "Circles favor the candidate, diamonds favor the baseline and squares denote ties."
+    else:
+        cap += "Circles denote positive differences, diamonds negative differences and squares ties."
+    reference_label = f"{reference} {unit}" + (" of improvement" if legacy else "")
+    if exact:
+        reference_label = f"{reference} win probability among non-ties"
     axis = "Conditional win probability" if exact else "Mean " + label[0].lower() + label[1:]
     series = [(name, test, point, test.get("win_ci" if exact else "ci")) for name, test in rows]
     images = [("pairs.svg", _pairs(values, label), cap),
               ("intervals.svg", _intervals(series, target, axis, exact),
-               f"Point estimates and confidence intervals. The vertical reference line marks {reference}"
-               + (" win probability among non-ties." if exact else f" {unit} of improvement."))]
+               f"Point estimates and confidence intervals. The vertical reference line marks {reference_label}.")]
     table = [["Analysis", "Method", "Estimate", "Confidence interval", "Two-sided p", "Decision"]]
     for name, test, estimate, ci in series:
         p = test.get("p_value")
@@ -178,8 +185,13 @@ def _results(evidence):
     if exact:
         details += (f" The descriptive mean improvement was {effect}. The table estimates the candidate’s "
                     f"win probability among the {primary['effective_n']} non-ties against a null value of 0.5.")
-    else:
+    elif legacy:
         details += f" The table reports mean improvement in {unit} against a threshold of {reference}."
+    else:
+        details = (f"Registered metric — {plan['metric']}. The mean baseline value was "
+                   f"{_number(summary['baseline'])} {unit}. The mean candidate value was "
+                   f"{_number(summary['candidate'])} {unit}. The table reports the mean paired difference "
+                   f"({difference}) against a threshold of {reference} {unit}.")
     if any(test.get("reason") == "zero_variance" for _, test in rows):
         details += " Constant differences preclude a paired t interval and p value."
     if any(test.get("test", "paired_bootstrap") == "paired_bootstrap" for _, test in rows):
@@ -269,6 +281,13 @@ def _reference(page, md, source, quotation):
         trace = f"arXiv {source['paper_id']} · Extracted article SHA-256 · {source['sha256']}"
         page.append(f"<p>{escape(trace)}</p>")
         md.append(_prose(trace))
+    elif origin := source.get("discovery"):
+        location = locate_quote(source, quotation)
+        scope = "Partial extraction" if origin["status"] == "partial" else "Archived extraction"
+        trace = (f"arXiv {origin['paper_id']} · {scope} · Unicode offset {location['offset']} · "
+                 f"SHA-256 · {origin['sha256']}")
+        page.append(f"<p>{escape(trace)}</p>")
+        md.append(_prose(trace))
     page.append("</div>")
 
 
@@ -348,9 +367,9 @@ def _claim_evidence(page, md, rows):
     page.append("</section>")
 
 
-def render(draft, evidence, claim_rows=None):
+def render(draft, evidence, claim_rows=None, *, legacy=False):
     """Return a self-contained article plus a Markdown version with relative figure links."""
-    sentence, rows, detail, images = _results(evidence)
+    sentence, rows, detail, images = _results(evidence, legacy=legacy)
     anchors = {}
     if claim_rows is not None:
         paper_claims.validate(draft, evidence, claim_rows, complete=True)

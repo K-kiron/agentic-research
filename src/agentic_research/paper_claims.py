@@ -116,17 +116,20 @@ def _passages(draft, evidence, batch):
         if not quote or quote not in source["excerpt"]:
             raise ValueError("Manuscript citation differs from stored evidence")
         info = dict(ref=ref, kind=source["kind"], title=source["title"])
-        if source["kind"] == "full text":
-            # reading.output has already verified the article and the location of every excerpt.
-            if source.get("status", "read") != "read":
+        if source["kind"] == "full text" or "discovery" in source:
+            # Discovered passages stay excerpts, including partial extractions.
+            origin = source.get("discovery", source)
+            if "discovery" in source:
+                info["status"] = origin["status"]
+            elif source.get("status", "read") != "read":
                 raise ValueError("A partial article cannot be cited as full text")
             lines = source["excerpt"].split("\n")
-            for index, (line, offset) in enumerate(zip(lines, source["offsets"], strict=True), 1):
+            for index, (line, offset) in enumerate(zip(lines, origin["offsets"], strict=True), 1):
                 if not line.strip() or type(offset) is not int or offset < 0:
                     raise ValueError("Invalid full-text passage")
                 key = f"{ref}.{index}"
                 anchors[key] = dict(info, id=key, quote=line, offset=offset,
-                                    sha256=source["sha256"], paper_id=source["paper_id"])
+                                    sha256=origin["sha256"], paper_id=origin["paper_id"])
                 for side in (".before", ".after"):
                     if neighbor := evidence.get("claim_context", {}).get(key + side):
                         anchors[key + side] = dict(anchors[key], id=key + side, **neighbor)

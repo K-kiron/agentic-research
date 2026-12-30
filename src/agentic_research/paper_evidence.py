@@ -67,7 +67,7 @@ def _verify_text(value):
             _verify_text(item)
 
 
-def _check_article(store, item, text, context):
+def _check_article(store, item, text, context, start, excerpt):
     from .discovery import article_text
 
     paper = context[item["id"]]
@@ -77,9 +77,29 @@ def _check_article(store, item, text, context):
              and entry["notes"] == paper["notes"] and entry["status"] == paper["status"])
     body = article_text(store, paper["id"])
     _require(text == "\n".join(n["quote"] for n in paper["notes"]))
+    # The notebook can repeat or reorder passages. Clip by position in the
+    # notebook, then translate each surviving line back to the original body.
+    offsets, cursor = [], 0
     for note in paper["notes"]:
         i, quote = note["offset"], note["quote"]
-        _require(type(i) is int and i >= 0 and quote and body[i:i + len(quote)] == quote)
+        _require(type(i) is int and i >= 0 and quote and "\n" not in quote and body[i:i + len(quote)] == quote)
+        end = cursor + len(quote)
+        if end > start and cursor < start + len(excerpt):
+            offsets.append(i + max(0, start - cursor))
+        cursor = end + 1
+    for offset, line in zip(offsets, excerpt.split("\n"), strict=True):
+        _require(body.startswith(line, offset))
+    return dict(paper_id=paper["id"], status=paper["status"], offsets=offsets,
+                sha256=sha256(body.encode()).hexdigest())
+
+
+def locate_quote(source, quote):
+    """Resolve a manuscript quotation against the selected passages, not the entire paper."""
+    origin = source.get("discovery", source)
+    for line, offset in zip(source["excerpt"].split("\n"), origin["offsets"], strict=True):
+        if quote in line:
+            return dict(offset=offset + line.index(quote), quote=quote, sha256=origin["sha256"])
+    raise ValueError("Use an exact quote from one verified passage")
 
 
 def _literature(store):
@@ -111,7 +131,6 @@ def _literature(store):
         preview.append(dict(id=sid, title=title, excerpt=text[:900]))
         kind = "local note"
         if discovered:
-            _check_article(store, item, text, context)
             kind = "article excerpts"
         elif sid.startswith("arxiv_"):
             paper = url.removeprefix("https://arxiv.org/abs/")
@@ -124,9 +143,15 @@ def _literature(store):
             quote = card["quote"]
             _require(quote.strip() and quote in text and len(quote) <= 1500)
             start = max(0, text.index(quote) + len(quote) - 1500)
-        excerpt = text[start:start + 1500].strip()
+        window = text[start:start + 1500]
+        excerpt = window.strip()
         _require(excerpt)
         documents[sid] = dict(kind=kind, title=title, url=_public_url(url), excerpt=excerpt)
+        if discovered:
+            offset = start + len(window) - len(window.lstrip())
+            origin = _check_article(store, item, text, context, offset, excerpt)
+            if re.fullmatch(r"[0-9]{4}\.[0-9]{4,5}", origin["paper_id"]):
+                documents[sid]["discovery"] = origin
     _require(preview == state["sources"])
     # Preserve the selected card's evidence first; bound incidental background material.
     order = list(dict.fromkeys([*cited, *documents]))[:max(len(cited), 8)]
