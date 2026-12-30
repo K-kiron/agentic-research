@@ -6,7 +6,7 @@ import re
 
 from . import paper_sources
 from .contracts import strict_loads
-from .core import _load
+from .core import _atomic, _load
 from .research_contracts import validate_brief
 from .study import Study
 from .workspace_decisions import decision
@@ -35,6 +35,19 @@ intervention, comparator and measurable outcome in the question. Describe the mi
 or contrary evidence to search for next in gap. Give a short public rationale referring to the
 sources and boundaries. The first round is exploratory. Never claim novelty is established.
 Set ready=false and question="" when evidence is inadequate. Do not force a result at the limit."""
+
+
+def topic_brief(folder, topic, calls):
+    """Record a direction only. The team searches after the PI starts it."""
+    topic = topic.strip()
+    if not 1 <= len(topic) <= 2000 or not 6 <= calls <= 16:
+        raise ValueError("Supply a topic of 1–2000 characters and 6–16 experiment calls")
+    brief = validate_brief(dict(version=1, name=topic[:80], topic=topic,
+                                as_of=datetime.now(timezone.utc).date().isoformat(),
+                                sources=[], budget={"agent_calls": calls}))
+    folder.mkdir()
+    _atomic(folder / "brief.json", brief)
+    return folder / "brief.json"
 
 
 def pending():

@@ -16,23 +16,26 @@ mechanisms and scope. Copy consecutive pieces of the sentence, retaining every w
 conjunction and punctuation mark in order. Never paraphrase. For a single assertion copy
 the whole sentence. Give each claim a concise single-line reason (up to 350 characters).
 
-Use passage IDs only from that unit's refs. A passage ID like L1A.2 selects exactly that
+For each unit copy passage IDs only from its allowed_passages list. Never construct IDs
+from field paths or use a source label in place of a passage. If no allowed passage
+supports the claim, flag the gap. A passage ID like L1A.2 selects exactly that
 excerpt, even if the paragraph quotes a different line of L1A. Select all passages needed
 for that assertion. Check intervention, comparator, population, direction, conditions
 and limitations. Read .before and .after on either side of each full-text excerpt.
 An excerpt cut mid-sentence is not a gap in the paper when the adjacent text resolves it.
 Link the relevant neighboring IDs along with the excerpt for a split claim. Check even
 claims of missing information against these windows. Cite R.pairs for individual
-observations or claims about every pair. A matching quote for one detail cannot establish another. A local note
-only documents the reader's interpretation. An abstract or excerpt supports only what it
+observations or claims about every pair only if R is allowed. A matching quote for one
+detail cannot establish another. A local note only documents the reader's interpretation.
+An abstract or excerpt supports only what it
 explicitly states. Never infer outcomes from titles or claim that related work verifies
 this experiment. P locates the supplied research question and approved plan. R locates
-the sealed observations and analysis receipt. Consult the full structured evidence.plan,
-receipt and pairs, including non-English fields. The question and verdict are labels for
-these records. Prefer specific supplied IDs such as P.controls, P.method, P.parameters,
-P.analysis, R.primary or R.sensitivity. P.constraint entries include sampling rules
-and archive limitations. Use each only for its stated scope. These fields are allowed
-wherever P or R respectively appears in refs. Distinguish prescribed from executed steps.
+the sealed observations and analysis receipt. Consult the structured evidence for each
+allowed reference, including non-English fields. Prefer specific IDs only within that
+unit's allowed_passages. P.constraint entries include sampling rules and archive limitations.
+Never borrow passages from another unit, even if both sentences appear in one paragraph.
+If only an excluded reference would support a claim, return insufficient with passages [].
+Distinguish prescribed from executed steps.
 Neither P nor R verifies a claim about another paper.
 
 Use exactly one verdict per claim:
@@ -116,17 +119,20 @@ def _passages(draft, evidence, batch):
         if not quote or quote not in source["excerpt"]:
             raise ValueError("Manuscript citation differs from stored evidence")
         info = dict(ref=ref, kind=source["kind"], title=source["title"])
-        if source["kind"] == "full text":
-            # reading.output has already verified the article and the location of every excerpt.
-            if source.get("status", "read") != "read":
+        if source["kind"] == "full text" or "discovery" in source:
+            # Discovered passages stay excerpts, including partial extractions.
+            origin = source.get("discovery", source)
+            if "discovery" in source:
+                info["status"] = origin["status"]
+            elif source.get("status", "read") != "read":
                 raise ValueError("A partial article cannot be cited as full text")
             lines = source["excerpt"].split("\n")
-            for index, (line, offset) in enumerate(zip(lines, source["offsets"], strict=True), 1):
+            for index, (line, offset) in enumerate(zip(lines, origin["offsets"], strict=True), 1):
                 if not line.strip() or type(offset) is not int or offset < 0:
                     raise ValueError("Invalid full-text passage")
                 key = f"{ref}.{index}"
                 anchors[key] = dict(info, id=key, quote=line, offset=offset,
-                                    sha256=source["sha256"], paper_id=source["paper_id"])
+                                    sha256=origin["sha256"], paper_id=origin["paper_id"])
                 for side in (".before", ".after"):
                     if neighbor := evidence.get("claim_context", {}).get(key + side):
                         anchors[key + side] = dict(anchors[key], id=key + side, **neighbor)
@@ -140,6 +146,10 @@ def _passages(draft, evidence, batch):
     return anchors
 
 
+def _allowed(unit, anchors):
+    return [key for key, item in anchors.items() if item["ref"] in unit["refs"]]
+
+
 def packet(draft, evidence, units_batch):
     passages = _passages(draft, evidence, units_batch)
     context = {}
@@ -147,7 +157,18 @@ def packet(draft, evidence, units_batch):
         section, index = row["section"], row["paragraph"]
         if section != "title":
             context[f"{section}.{index}"] = draft["sections"][section][index-1]["text"]
-    return dict(instructions=_AUDIT, units=units_batch, passages=list(passages.values()), context=context)
+    # Give the reader the same choices the host will check, without changing saved units.
+    choices = [dict(row, allowed_passages=_allowed(row, passages)) for row in units_batch]
+    instructions = _AUDIT
+    for ref in ("P", "R"):
+        excluded = [row["id"] for row in units_batch if ref not in row["refs"]]
+        if excluded:
+            instructions += f"\n{', '.join(excluded)} cannot cite {ref} or any {ref}.* passage."
+    return dict(instructions=instructions, units=choices, passages=list(passages.values()), context=context)
+
+
+class InvalidPassage(ValueError):
+    """A claim cites a passage outside its permitted references."""
 
 
 def _links(unit, claim, anchors):
@@ -160,10 +181,12 @@ def _links(unit, claim, anchors):
             or len(reason) > 350 or _PRIVATE.search(reason)):
         raise ValueError(f"Give a short printable reason for each claim in {key}")
     ids = claim["passages"]
+    allowed = _allowed(unit, anchors)
     if (not isinstance(ids, list) or (not ids and verdict != "insufficient")
-            or not all(isinstance(i, str) and i in anchors and anchors[i]["ref"] in unit["refs"] for i in ids)
+            or not all(isinstance(i, str) and i in allowed for i in ids)
             or len(ids) != len(set(ids))):
-        raise ValueError(f"Use distinct passage IDs from refs in {key}. Only insufficient may omit evidence")
+        raise InvalidPassage(f"Use distinct passage IDs from refs in {key}. Choose only from: {', '.join(allowed)}. "
+                             "Only insufficient may omit evidence.")
     return [anchors[i] for i in ids]
 
 

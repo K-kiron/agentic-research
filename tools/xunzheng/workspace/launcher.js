@@ -89,6 +89,7 @@
       if (result.url) {
         const url = new URL(result.url,location.href);
         if (url.protocol !== location.protocol || url.hostname !== location.hostname) throw Error();
+        if (payload.action === 'resume' && saved?.paper_available && !url.hash) url.hash = 'paper';
         window.history.replaceState(null,'','#projects');
         location.assign(url.href);
         leaving = true;
@@ -356,7 +357,8 @@
     const counts = project.profiles?.length || 0;
     $('projectSummary').textContent = project.demo ? '离线演示 · 不调用厂商' :
       counts + ' 个模型配置 · 项目上限 ' + dollars(project.cap) + ' · 写作预留 ' + dollars(project.holdback) +
-      (project.archived ? ' · 只读查看，无需密钥' :
+      (project.paper_available ? ' · 实验已封存，查看论文无需密钥。继续写作或评审需另行授权。' :
+        project.archived ? ' · 只读查看，无需密钥' :
         project.active ? ' · 当前进程已打开' : '。恢复时沿用原有价格、模型与预算，密钥需重新填写。');
     if (!project.active && !project.archived && !project.demo) {
       project.profiles.forEach(row => {
@@ -399,7 +401,7 @@
     if (!session.projects.length) list.append(element('p','暂无项目。开始研究后，可在这里重新打开。'));
     for (const project of session.projects) {
       const row = element('button','','entry');
-      const status = statuses[project.status] || project.status;
+      const status = project.paper_available ? '实验归档 · 论文工作台' : statuses[project.status] || project.status;
       const mode = project.demo ? '离线演示' : project.profiles.every(fixture) ? '本地模拟' : '模型项目';
       row.append(element('small',mode + ' · ' + status + ' · ' + project.id.slice(0,8)),
         element('strong',project.topic));
@@ -427,7 +429,7 @@
     const rows = inputs.map((input,i) => ({...saved.profiles[i],key:input.value.trim()}));
     const payload = {action:'resume',id:saved.id,profiles:rows,allow_execution:allow};
     if (allow) payload.execution_id = saved.execution_id;
-    await submit(payload,'正在打开本地项目…');
+    await submit(payload,saved.paper_available ? '正在打开论文工作台…' : '正在打开本地项目…');
   };
 
   async function start() {

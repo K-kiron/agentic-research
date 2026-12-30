@@ -260,6 +260,14 @@ def test_agenda_excerpt_key_reconstructs_only_its_own_source(http):
         driver.respond("agenda", payload)
 
 
+def test_independent_proposal_lists_only_its_assigned_quote_keys():
+    payload = dict(primary_source="b", independent_proposal=True, sources={
+        "a": {"text": "Other work."}, "b": {"text": "First observation. Second observation."}})
+    system, request, _ = ChatDriver.prepare("agenda", payload)
+    assert system.endswith("@2.1, @2.2")
+    assert "@1.1" in request["payload"]["sources"]["a"]["text"]
+
+
 def test_chat_design_supports_a_single_evaluator_for_disjoint_seed_sets(http):
     driver = ChatDriver(base_url=LOCAL, model="test")
     files = {"search_evaluator": "metric = measure()", "final_evaluator": "@same_as_search"}

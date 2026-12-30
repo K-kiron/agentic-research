@@ -183,23 +183,29 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
 
   function article(source, draft, reading, link, occurrence) {
     const citation = link || draft?.citations?.[source.id];
+    const initial = source.kind === 'article excerpts' && data.sources.find(s => s.id === source.id);
+    const origin = initial?.discovery;
+    const digest = origin?.sha256 ?? source.sha256;
+    const scope = origin ? (origin.status === 'partial' ? '部分原文' : '存档原文') : '全文';
     // A passage may appear under several claims. They need separate disclosure state.
-    const key = JSON.stringify([source.id,source.sha256,draft?.version,reading?.round,occurrence,link?.id,link?.offset,link?.quote]);
+    const key = JSON.stringify([source.id,digest,draft?.version,reading?.round,occurrence,link?.id,link?.offset,link?.quote]);
     if (articles.has(key)) return articles.get(key);
     const panel = el('details',null,'paperFull');
-    const summary = el('summary',!citation ? '阅读存档全文 · 定位摘录' :
-      draft ? '全文定位 · V' + draft.version + ' 引文' : '全文定位 · 字符 ' + citation.offset);
+    const summary = el('summary',!citation ? '阅读存档全文 · 定位摘录' : scope + '定位 · ' +
+      (draft ? 'V' + draft.version + ' 引文' : '字符 ' + citation.offset));
     panel.dataset.source = source.id;
     panel.append(summary);
     panel.ontoggle = async () => {
       if (!panel.open || panel.childElementCount > 1) return;
-      const status = el('small','核对全文与引文位置…');
+      const status = el('small','核对' + scope + '与引文位置…');
       panel.append(status);
       try {
-        const response = await fetch('api/paper/article/' + encodeURIComponent(source.id),
-          {cache:'no-store',redirect:'error'});
+        const path = origin ? 'api/papers/' + encodeURIComponent(origin.paper_id)
+          : 'api/paper/article/' + encodeURIComponent(source.id);
+        const response = await fetch(path,{cache:'no-store',redirect:'error'});
         if (!response.ok) throw new Error();
-        const {text,offsets} = await response.json();
+        const {text,offsets:stored} = await response.json();
+        const offsets = origin ? initial.excerpt.split('\n').map((quote,i) => ({quote,offset:origin.offsets[i]})) : stored;
         // The server counts Unicode code points, not UTF-16 code units.
         const chars = Array.from(text);
         const body = el('div',null,'paperText');
@@ -208,13 +214,13 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
         body.setAttribute('aria-label',source.title);
         const jumps = el('div',null,'paperRow');
         let start = 0;
-        if (link) {
+        if (link || origin) {
           const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
           const hash = Array.from(new Uint8Array(bytes),b => b.toString(16).padStart(2,'0')).join('');
-          if (hash !== link.sha256) throw new Error();
+          if (hash !== digest || (origin && link && link.paper_id !== origin.paper_id)) throw new Error();
         }
         const side = link?.id.match(/\.(before|after)$/)?.[1];
-        if (citation && (citation.sha256 !== source.sha256 || (draft && citation.quote !== draft.quotes[source.id])
+        if (citation && (citation.sha256 !== digest || (draft && citation.quote !== draft.quotes[source.id])
           || !anchored(citation,offsets,chars,side)))
           throw new Error();
         // A later reread can add passages to the same article. Keep each round's highlights separate.
@@ -234,11 +240,11 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
           },'tool'));
         }
         body.append(chars.slice(start).join(''));
-        status.textContent = '全文提取文本 · SHA-256 · ' + source.sha256;
+        status.textContent = scope + '提取文本 · SHA-256 · ' + digest;
         panel.append(jumps,body);
         if (citation && panel.open && panel.isConnected) jumps.firstChild.click();
       } catch {
-        status.textContent = '不能核对全文或摘录位置。请重新加载。';
+        status.textContent = '不能核对' + scope + '或摘录位置。请重新加载。';
         panel.append(button('重试',() => { panel.open = false; panel.replaceChildren(summary); panel.open = true; },'tool'));
       }
     };
@@ -572,6 +578,7 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
         item.append(el('small','V' + draft.version + (note ? ' 引用的笔记摘录' : ' 引用摘录')),el('blockquote',quote));
       }
       if (source.kind === 'full text') comparison(item,source,draft);
+      if (source.discovery && quote) item.append(article(source,draft));
       const excerpt = draft?.excerpts?.[source.id] ?? source.excerpt;
       if (excerpt) {
         const details = el('details');
@@ -1003,12 +1010,34 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     error.textContent = message || '';
   }
 
+  // The project cursor stops at archive. Only the desk can confirm an exportable version.
+  let loadError = '';
+  function overview() {
+    if (loadError || !data) return {
+      status:loadError ? '需检查' : '正在核验', title:'实验已归档', pending:!!loadError,
+      message:loadError || '正在核对写作材料与论文记录。', hint:'查看论文工作台 ›'
+    };
+    const phase = data.phase, saved = approved()?.version;
+    const checking = ['audit','plan','read','repair'].includes(data.claims?.stage);
+    const version = checking ? data.claims.version : latest()?.version;
+    const prefix = phase === 'running' && !checking ? '已提交 V' : 'V';
+    const hints = {
+      ready:'查看证据并授权写作', running:'查看写作与评审进度', decision:'查看评审并决定下一步',
+      gaps:'处理审读缺口', evidence:'检查论断与核证额度', approved:'下载论文与评审记录',
+      blocked:'检查中断原因与预算', stopped:'查看写作记录'
+    };
+    return {phase, events:data.events, status:phases[phase], message:data.message, pending:pending() || phase === 'ready',
+      title:phase === 'ready' ? '实验已归档' : '论文工作台' + (version ? ' · ' + prefix + version : ''),
+      hint:hints[phase] + (saved && phase !== 'approved' ? ' · V' + saved + ' 仍可下载' : '') + ' ›'};
+  }
+
   function paint(result, success = false) {
     const changed = result.version !== data?.version || result.evidence_sha256 !== data?.evidence_sha256;
     if (data && latest()?.version !== result.drafts.at(-1)?.version) feedback = '';
-    const previousLabel = label();
+    const recovered = !!loadError;
+    loadError = '';
     data = result;
-    if (label() !== previousLabel) displayState();
+    if (changed || recovered) displayState();
     if (!desk.open) return;
     const round = $('#paperRound');
     round.hidden = !data.research?.rounds.length;
@@ -1046,7 +1075,8 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
       const response = await fetch('api/paper',{cache:'no-store',redirect:'error',signal});
       const result = await response.json();
       if (!response.ok) {
-        showError(result.error || '无法核验写作材料。');
+        loadError = result.error || '无法核验写作材料。';
+        showError(loadError);
         $('#paperPhase').textContent = '无法核验';
         $('#paperNow').textContent = '';
         versions.hidden = next.hidden = true;
@@ -1059,7 +1089,9 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
       paint(result);
     } catch {
       if (signal.aborted) return;
-      showError('未能读取论文记录，正在重连。');
+      loadError = '未能读取论文记录，正在重连。';
+      showError(loadError);
+      displayState();
       if (desk.open) timer = setTimeout(read,2500);
     } finally {
       if (!signal.aborted) request = null;
@@ -1123,5 +1155,5 @@ window.paperTools = ({el, button, section, sprite, view, clock, refresh, display
     if (tab && !sending && control.dataset.tab !== tab) draw(control.dataset.tab);
   };
   next.onclick = () => draw('pi');
-  return {show,pending,label,update:() => { if (!desk.open) read(); }};
+  return {show,overview,label:() => loadError ? '重新核验 ›' : label(),update:() => { if (!desk.open) read(); }};
 };

@@ -12,7 +12,7 @@ from test_isolated_lab import lab  # noqa: F401
 
 from agentic_research import experiment_contract, isolated_lab, isolated_runner
 from agentic_research.core import _hash
-from agentic_research.paper_evidence import SECTIONS, build_evidence, check_draft
+from agentic_research.paper_evidence import DRAFT_SCHEMA, SECTIONS, build_evidence, check_draft
 
 
 @pytest.fixture
@@ -136,6 +136,18 @@ def _draft():
                 for name in SECTIONS}
     sections["related_work"] = [dict(text="A local note motivates the comparison.", refs=["S1"])]
     return dict(title="Paired comparison", sections=sections, quotes={"S1": "queue"})
+
+
+def test_author_example_and_corrections_distinguish_nested_fields():
+    example = json.loads(DRAFT_SCHEMA.splitlines()[1])
+    assert example.keys() == _draft().keys()
+    assert tuple(example["sections"]) == SECTIONS
+    with pytest.raises(ValueError, match="only three keys"):
+        check_draft(dict(_draft(), role="manuscript"), {})
+    with pytest.raises(ValueError, match="inside sections: .*related_work"):
+        check_draft(dict(_draft(), sections={}), {})
+    with pytest.raises(ValueError, match="quotes object"):
+        check_draft(dict(_draft(), quotes=[]), {})
 
 
 def test_draft_requires_citations_and_exact_quotes(store):

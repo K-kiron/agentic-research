@@ -34,7 +34,10 @@ def register_workspace(sub):
     mode.add_argument("--demo", action="store_true", help="offline rTaste, simulated fees and scripted roles")
     mode.add_argument("--brief", type=Path, help="dated research brief with local sources")
     mode.add_argument("--ideas", type=Path, help="review completed ideate proposals without repeating the jury")
-    mode.add_argument("--topic", help="research direction for a new arXiv snapshot")
+    mode.add_argument("--topic", help="research direction for team discovery or a fixed arXiv snapshot")
+    parser.add_argument("--discover", action="store_true", help="let the team search after PI launch with --topic")
+    parser.add_argument("--agent-calls", type=int, choices=range(6, 17),
+                        help="experiment call allowance for --discover (default 12)")
     parser.add_argument("--arxiv-query", help="explicit query for --topic")
     parser.add_argument("--limit", type=int, help="number of abstracts for --topic (default 5)")
     mode.add_argument("--resume", action="store_true", help="resume this project without replaying calls")
@@ -378,7 +381,12 @@ def serve_project(args):
         raise ValueError("A resume keeps its existing budget")
     if args.resume and not root.is_dir():
         raise ValueError("Missing workspace")
-    if bool(args.topic) != bool(args.arxiv_query) or (args.limit is not None and not args.topic):
+    if args.discover:
+        if not args.topic or args.arxiv_query is not None or args.limit is not None:
+            raise ValueError("Use --discover with --topic and no --arxiv-query or --limit")
+    elif args.agent_calls is not None:
+        raise ValueError("--agent-calls requires --discover")
+    elif bool(args.topic) != bool(args.arxiv_query) or (args.limit is not None and not args.topic):
         raise ValueError("Use --topic with --arxiv-query and optionally --limit")
     root.mkdir(parents=True, exist_ok=True)
     with _lock(root):
@@ -387,16 +395,23 @@ def serve_project(args):
             if args.topic:
                 if not args.models or not args.max_usd:
                     raise ValueError("Supply --models and --max-usd for a new topic")
-                from .retrieval import make_brief
-                brief = make_brief(root / "inputs", args.topic, query=args.arxiv_query,
-                                   limit=args.limit if args.limit is not None else 5)
+                if args.discover:
+                    from .discovery import topic_brief
+                    brief = topic_brief(root / "inputs", args.topic, args.agent_calls or 12)
+                else:
+                    from .retrieval import make_brief
+                    brief = make_brief(root / "inputs", args.topic, query=args.arxiv_query,
+                                       limit=args.limit if args.limit is not None else 5)
             team = _load(Path(args.team)) if isinstance(args.team, str) else args.team
+            if args.discover and team is None:
+                team = True
             if isinstance(args.team, str) and not isinstance(team, dict):
                 raise ValueError("Expected a team configuration object")
             project = Project(root, demo=args.demo, brief=brief, ideas=args.ideas, team=team,
                               models=_load(args.models) if args.models else None,
                               cap=micros(args.max_usd) if args.max_usd is not None else None,
-                              holdback=micros(args.holdback_usd or "0"), allow_execution=args.allow_execution)
+                              holdback=micros(args.holdback_usd or "0"), allow_execution=args.allow_execution,
+                              discovery=args.discover)
             current = project.store.snapshot()
             gate = current.get("decision") or {}
             if (gate.get("kind") == "execution" and not project.demo

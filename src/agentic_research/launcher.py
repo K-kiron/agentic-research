@@ -14,6 +14,7 @@ import webbrowser
 from .budget import Budget
 from .connections import SetupError, make_routes, probe
 from .core import _atomic, _load, _lock
+from .discovery import topic_brief
 from .research_contracts import validate_brief
 from .retrieval import make_brief
 from .workspace import Project
@@ -46,11 +47,7 @@ def _brief(folder, body):
     if body.get("discovery") is True:
         if source is not None or body.get("query"):
             raise SetupError("自主检索模式只需研究方向")
-        today = datetime.now(timezone.utc).date().isoformat()
-        folder.mkdir()
-        _atomic(folder / "brief.json", dict(version=1, name=topic[:80], topic=topic, as_of=today,
-                                           sources=[], budget={"agent_calls": calls}))
-        return folder / "brief.json"
+        return topic_brief(folder, topic, calls)
     if source is None:
         query = _text(body.get("query") or topic, 1024)
         limit = body.get("limit", 5)
@@ -167,7 +164,7 @@ class Library:
                     projects.append(dict(id=pid, topic=state["topic"], status=state["status"],
                                          profiles=_public(_load(path)), cap=budget["cap"], holdback=budget["holdback"],
                                          demo=state["demo"], active=pid in self.sessions, archived=_archived(state),
-                                         execution=can_enable,
+                                         paper_available=PaperDesk.available(state), execution=can_enable,
                                          execution_id=state["decision"]["id"] if can_enable else None))
                 except (ValueError, KeyError, TypeError, OSError, sqlite3.Error):
                     continue
